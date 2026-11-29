@@ -96,6 +96,7 @@ async function up() {
     `spring.datasource.url=jdbc:h2:file:${dataDir}/newsrater;DB_CLOSE_ON_EXIT=FALSE`,
     'spring.h2.console.enabled=false',
     'news-rater.flags.image-backfill=false',
+    'news-rater.flags.ingest=false',
     ''
   ].join('\n'));
   fs.writeFileSync(proxy, JSON.stringify({

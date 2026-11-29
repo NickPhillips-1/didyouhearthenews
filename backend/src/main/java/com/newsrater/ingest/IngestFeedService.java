@@ -1,0 +1,53 @@
+package com.newsrater.ingest;
+
+import com.newsrater.dto.FeedItemDto;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+/**
+ * Recent ingest articles for the home feed: a headline and a canonical URL,
+ * published in the last 24 hours, newest first, at most 20.
+ */
+@Service
+public class IngestFeedService {
+
+    private final JdbcTemplate jdbc;
+
+    public IngestFeedService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<FeedItemDto> list() {
+        Instant cutoff = Instant.now().minus(Duration.ofHours(24));
+        return jdbc.query("""
+                SELECT p.name AS publisher_name,
+                       f.headline,
+                       f.published_at,
+                       a.canonical_url
+                FROM ingest.fact_article f
+                JOIN ingest.dim_article a ON a.article_key = f.article_key
+                JOIN ingest.dim_publisher p
+                    ON p.publisher_code = f.publisher_code
+                   AND p.is_current = TRUE
+                WHERE f.headline IS NOT NULL
+                  AND a.canonical_url IS NOT NULL
+                  AND f.published_at >= ?
+                ORDER BY f.published_at DESC
+                FETCH FIRST 20 ROWS ONLY
+                """,
+                (rs, rowNum) -> new FeedItemDto(
+                        rs.getString("publisher_name"),
+                        rs.getString("headline"),
+                        readInstant(rs.getObject("published_at", OffsetDateTime.class)),
+                        rs.getString("canonical_url")),
+                SqlTime.ts(cutoff));
+    }
+
+    private static Instant readInstant(OffsetDateTime value) {
+        return value == null ? null : value.toInstant();
+    }
+}

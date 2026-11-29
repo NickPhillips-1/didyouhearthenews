@@ -186,9 +186,22 @@ public class IngestPipeline {
 
     private PreparedPage page(SourceRow source, LeaseTicket ticket, long runKey, Long permissionKey,
                               String etag, String lastModified, String archiveUrl, List<PreparedItem> items) {
+        IngestSettings.SourceSpec spec = sourceSpec(source.code());
         return new PreparedPage(
                 source.code(), source.publisherCode(), runKey, ticket.holder(), ticket.generation(),
-                permissionKey, etag, lastModified, archiveUrl, items);
+                permissionKey, etag, lastModified, archiveUrl, items,
+                spec == null ? null : spec.getPermittedFields(),
+                spec == null ? null : spec.getRequireHost(),
+                spec == null ? null : spec.getRequirePath());
+    }
+
+    private IngestSettings.SourceSpec sourceSpec(String sourceCode) {
+        for (IngestSettings.SourceSpec spec : settings.getSources()) {
+            if (sourceCode.equals(spec.getCode())) {
+                return spec;
+            }
+        }
+        return null;
     }
 
     private SourceRow load(String sourceCode) {

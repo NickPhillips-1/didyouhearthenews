@@ -214,7 +214,7 @@ class IngestEngineTest {
                 Instant.parse("2024-06-01T15:00:00Z"), Instant.parse("2024-06-03T15:00:00Z"), null);
         box.writer.apply(new PreparedPage(
                 "wire-b", "example", otherRun, otherTicket.holder(), otherTicket.generation(),
-                other, null, null, null, List.of(different)));
+                other, null, null, null, List.of(different), null, null, null));
         box.purge.purgePermission(other);
         assertThat(box.jdbc.queryForObject("SELECT headline FROM ingest.fact_article", String.class)).isNull();
 
@@ -325,13 +325,173 @@ class IngestEngineTest {
                 "g1", "https://example.com/g1", "Newer", "lede", null, null, null,
                 Instant.parse("2024-06-02T15:00:00Z"), Instant.parse("2024-06-02T15:00:00Z"), null);
         box.writer.apply(page(ticket, run, List.of(newer), "e1"));
+        box.jdbc.update("""
+                UPDATE ingest.bridge_article_source
+                SET headline_hash = ?
+                WHERE dedup_key = 'g1'
+                """, ContentHash.sha256("stale"));
         long second = box.writer.openRun(ticket);
         PreparedItem older = new PreparedItem(
-                "g1", "https://example.com/g1", "Older", "lede", null, null, null,
+                "g1", "https://example.com/g1", "Older", "other lede", null, null, null,
                 Instant.parse("2024-06-01T15:00:00Z"), Instant.parse("2024-06-01T15:00:00Z"), null);
         box.writer.apply(page(ticket, second, List.of(older), "e2"));
         assertThat(box.jdbc.queryForObject("SELECT headline FROM ingest.fact_article", String.class))
                 .isEqualTo("Newer");
+        assertThat(box.jdbc.queryForObject(
+                "SELECT headline_hash FROM ingest.bridge_article_source WHERE dedup_key = 'g1'",
+                String.class)).isEqualTo(ContentHash.sha256("Newer"));
+        assertThat(box.jdbc.queryForObject(
+                "SELECT excerpt_hash FROM ingest.bridge_article_source WHERE dedup_key = 'g1'",
+                String.class)).isEqualTo(ContentHash.sha256("lede"));
+    }
+
+    @Test
+    void omittedPermittedFieldsStoresExcerpt() {
+        SourceSpec source = spec("wire", "Example", "classpath:ingest/fixtures/briefing.json");
+        assertThat(source.getPermittedFields()).isNull();
+        reconcileAndRun(source);
+        assertThat(box.jdbc.queryForObject("""
+                SELECT excerpt FROM ingest.fact_article WHERE headline = 'Council adopts the budget'
+                """, String.class)).isEqualTo("Members voted 7 to 2.");
+    }
+
+    @Test
+    void emptyPermittedFieldsStoresNoText() {
+        SourceSpec source = spec("wire", "Example", "classpath:ingest/fixtures/briefing.json");
+        source.setPermittedFields(List.of());
+        reconcileAndRun(source);
+        assertThat(count("ingest.fact_article")).isEqualTo(2);
+        assertThat(box.jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ingest.fact_article
+                WHERE headline IS NOT NULL
+                   OR excerpt IS NOT NULL
+                   OR image_url IS NOT NULL
+                   OR byline IS NOT NULL
+                   OR body IS NOT NULL
+                """, Integer.class)).isZero();
+        assertThat(box.jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ingest.bridge_article_source
+                WHERE headline_hash IS NOT NULL
+                   OR excerpt_hash IS NOT NULL
+                   OR image_url_hash IS NOT NULL
+                   OR byline_hash IS NOT NULL
+                   OR body_hash IS NOT NULL
+                """, Integer.class)).isZero();
+    }
+
+    @Test
+    void headlineOnlyListStoresHeadlineAndNullsTheOtherTextOnInsertAndUpdate() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        box.writer.apply(page(ticket, run, List.of(textItem("g1", "First")), "e1",
+                List.of("headline"), null, null));
+        assertStoredText("First", null, null, null, null);
+        assertThat(box.jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ingest.fact_row_audit
+                WHERE action = 'INSERT'
+                  AND field_name IN ('excerpt', 'image_url', 'byline', 'body')
+                """, Integer.class)).isZero();
+        assertThat(box.jdbc.queryForObject(
+                "SELECT headline_hash FROM ingest.bridge_article_source WHERE dedup_key = 'g1'",
+                String.class)).isEqualTo(ContentHash.sha256("First"));
+        assertThat(box.jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ingest.bridge_article_source
+                WHERE dedup_key = 'g1'
+                  AND (excerpt_hash IS NOT NULL
+                    OR image_url_hash IS NOT NULL
+                    OR byline_hash IS NOT NULL
+                    OR body_hash IS NOT NULL)
+                """, Integer.class)).isZero();
+
+        long second = box.writer.openRun(ticket);
+        box.writer.apply(page(ticket, second, List.of(textItem("g2", "Kept")), "e2"));
+        assertThat(box.jdbc.queryForObject(
+                "SELECT excerpt FROM ingest.fact_article WHERE headline = 'Kept'", String.class))
+                .isEqualTo("lede");
+        int articles = count("ingest.dim_article");
+        int bridges = count("ingest.bridge_article_source");
+
+        long third = box.writer.openRun(ticket);
+        PreparedItem edited = new PreparedItem(
+                "g2", "https://example.com/g2", "Kept again", "replacement lede",
+                "https://example.com/images/g2b.jpg", "Grace Hopper", "Replacement body.",
+                Instant.parse("2024-06-03T15:00:00Z"), Instant.parse("2024-06-03T15:00:00Z"), null);
+        box.writer.apply(page(ticket, third, List.of(edited), "e3", List.of("headline"), null, null));
+        assertStoredText("Kept again", null, null, null, null);
+        assertThat(box.jdbc.queryForObject(
+                "SELECT headline_hash FROM ingest.bridge_article_source WHERE dedup_key = 'g2'",
+                String.class)).isEqualTo(ContentHash.sha256("Kept again"));
+        assertThat(box.jdbc.queryForObject(
+                "SELECT excerpt_hash FROM ingest.bridge_article_source WHERE dedup_key = 'g2'",
+                String.class)).isNull();
+        assertThat(count("ingest.dim_article")).isEqualTo(articles);
+        assertThat(count("ingest.bridge_article_source")).isEqualTo(bridges);
+
+        long fourth = box.writer.openRun(ticket);
+        box.writer.apply(page(ticket, fourth, List.of(edited), "e3", List.of("headline"), null, null));
+        assertStoredText("Kept again", null, null, null, null);
+        assertThat(count("ingest.dim_article")).isEqualTo(articles);
+        assertThat(count("ingest.bridge_article_source")).isEqualTo(bridges);
+    }
+
+    @Test
+    void hostPathRejectsAMatchingHostOnAnotherPath() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        PreparedItem otherPath = new PreparedItem(
+                "apod", "https://www.example.com/apod/today", "Astronomy picture", "lede", null, null, null,
+                Instant.parse("2024-06-01T15:00:00Z"), Instant.parse("2024-06-01T15:00:00Z"), null);
+        PreparedItem release = new PreparedItem(
+                "release", "https://www.example.com/news-release/harbor", "Harbor plan", "lede", null, null, null,
+                Instant.parse("2024-06-01T15:00:00Z"), Instant.parse("2024-06-01T15:00:00Z"), null);
+        box.writer.apply(page(ticket, run, List.of(otherPath, release), "e1",
+                null, "example.com", "/news-release/"));
+        assertThat(box.jdbc.queryForObject("""
+                SELECT error_code FROM ingest.fact_article_observation WHERE dedup_key = 'apod'
+                """, String.class)).isEqualTo(RejectCodes.HOST_PATH);
+        assertThat(box.jdbc.queryForObject("""
+                SELECT outcome FROM ingest.fact_article_observation WHERE dedup_key = 'release'
+                """, String.class)).isEqualTo("UPDATED");
+        assertThat(count("ingest.fact_article")).isEqualTo(1);
+        assertThat(box.jdbc.queryForObject(
+                "SELECT canonical_url FROM ingest.dim_article", String.class))
+                .isEqualTo("https://www.example.com/news-release/harbor");
+    }
+
+    @Test
+    void sourceRequireHostAndPathRejectsADifferentPath() {
+        SourceSpec source = spec("wire", "Example", "classpath:ingest/fixtures/briefing.json");
+        source.setRequireHost("example.com");
+        source.setRequirePath("/city-council");
+        reconcileAndRun(source);
+        assertThat(box.jdbc.queryForObject("""
+                SELECT outcome FROM ingest.fact_article_observation WHERE dedup_key = 'story-1'
+                """, String.class)).isEqualTo("UPDATED");
+        assertThat(box.jdbc.queryForObject("""
+                SELECT error_code FROM ingest.fact_article_observation WHERE dedup_key = 'story-2'
+                """, String.class)).isEqualTo(RejectCodes.HOST_PATH);
+        assertThat(count("ingest.fact_article")).isEqualTo(1);
+        assertThat(box.jdbc.queryForObject(
+                "SELECT canonical_url FROM ingest.dim_article", String.class))
+                .isEqualTo("https://example.com/city-council");
+    }
+
+    @Test
+    void unsetRequireFieldsStillInsertAnOffHostItemWithNullCanonicalUrl() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        PreparedItem offHost = new PreparedItem(
+                "off", "https://www.nasa.gov/news-release/story", "Elsewhere", "lede", null, null, null,
+                Instant.parse("2024-06-01T15:00:00Z"), Instant.parse("2024-06-01T15:00:00Z"), null);
+        box.writer.apply(page(ticket, run, List.of(offHost), "e1"));
+        assertThat(count("ingest.fact_article")).isEqualTo(1);
+        assertThat(box.jdbc.queryForObject(
+                "SELECT canonical_url FROM ingest.dim_article", String.class)).isNull();
+        assertThat(box.jdbc.queryForObject(
+                "SELECT headline FROM ingest.fact_article", String.class)).isEqualTo("Elsewhere");
+        assertThat(box.jdbc.queryForObject("""
+                SELECT outcome FROM ingest.fact_article_observation WHERE dedup_key = 'off'
+                """, String.class)).isEqualTo("UPDATED");
     }
 
     private void applyRacing(LeaseTicket ticket, long run, CyclicBarrier barrier, AtomicReference<Throwable> error) {
@@ -412,18 +572,59 @@ class IngestEngineTest {
                 Instant.parse("2024-06-01T15:00:00Z"), Instant.parse("2024-06-01T15:00:00Z"), null);
     }
 
+    private PreparedItem textItem(String dedup, String headline) {
+        return new PreparedItem(
+                dedup, "https://example.com/" + dedup, headline, "lede",
+                "https://example.com/images/" + dedup + ".jpg", "Ada Lovelace", "Full body.",
+                Instant.parse("2024-06-01T15:00:00Z"), Instant.parse("2024-06-01T15:00:00Z"), null);
+    }
+
     private PreparedPage page(LeaseTicket ticket, long run, List<PreparedItem> items, String etag) {
+        return page(ticket, run, items, etag, null, null, null);
+    }
+
+    private PreparedPage page(LeaseTicket ticket, long run, List<PreparedItem> items, String etag,
+                              List<String> permitted, String requireHost, String requirePath) {
         Long permission = box.jdbc.queryForObject("""
                 SELECT permission_key FROM ingest.dim_permission
                 WHERE publisher_code IS NULL AND is_current = TRUE
                 """, Long.class);
-        return page(ticket, run, permission, items, etag);
+        return page(ticket, run, permission, items, etag, permitted, requireHost, requirePath);
     }
 
     private PreparedPage page(LeaseTicket ticket, long run, Long permission, List<PreparedItem> items, String etag) {
+        return page(ticket, run, permission, items, etag, null, null, null);
+    }
+
+    private PreparedPage page(LeaseTicket ticket, long run, Long permission, List<PreparedItem> items, String etag,
+                              List<String> permitted, String requireHost, String requirePath) {
         return new PreparedPage(
                 ticket.sourceCode(), "example", run, ticket.holder(), ticket.generation(),
-                permission, etag, null, null, items);
+                permission, etag, null, null, items, permitted, requireHost, requirePath);
+    }
+
+    private void reconcileAndRun(SourceSpec source) {
+        box.close();
+        IngestSettings settings = new IngestSettings();
+        settings.setSources(new ArrayList<>(List.of(source)));
+        box = IngestTestBox.open(settings);
+        box.reconciler.reconcile();
+        box.pipeline.runOne(source.getCode());
+    }
+
+    private void assertStoredText(String headline, String excerpt, String imageUrl, String byline, String body) {
+        String[] stored = box.jdbc.queryForObject("""
+                SELECT excerpt, image_url, byline, body
+                FROM ingest.fact_article WHERE headline = ?
+                """,
+                (rs, row) -> new String[] {
+                    rs.getString("excerpt"),
+                    rs.getString("image_url"),
+                    rs.getString("byline"),
+                    rs.getString("body")
+                },
+                headline);
+        assertThat(stored).containsExactly(excerpt, imageUrl, byline, body);
     }
 
     private int count(String table) {

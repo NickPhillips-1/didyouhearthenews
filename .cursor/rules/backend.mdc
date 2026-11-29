@@ -7,7 +7,7 @@ alwaysApply: false
 # Backend
 
 - Serve an intelligent news platform: one event, articles, and a short summary. Outlet labels arrange coverage. Do not add endpoints whose job is fact-checking or scoring media bias.
-- `controller` calls `StoryService` only. It does not touch repositories. ArchUnit fails the other way.
+- A controller calls a service and not a repository. `StoryController` → `StoryService`. `FeedController` → `IngestFeedService`. ArchUnit fails a controller that calls a repository.
 - Fetch failure is stored on the article. It does not abort `StoryService.create`.
 - Bias is the outlet's. Untracked domains stay out of the percentage base.
 - `news-rater.flags.image-backfill` and `news-rater.flags.open-api-ui` gate startup refetch and Swagger. Canary uses `application-canary.properties` and its own H2 file.

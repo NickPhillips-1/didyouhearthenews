@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -42,6 +43,7 @@ public class SourceReconciler {
     }
 
     @EventListener(ApplicationReadyEvent.class)
+    @Order(0)
     public void onReady() {
         reconcile();
     }

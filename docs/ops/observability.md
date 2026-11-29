@@ -27,7 +27,7 @@ Search those strings in the process log. A create that never logs `story.create`
 
 `news-rater.flags.open-api-ui` turns Swagger and the OpenAPI document on or off (`springdoc.*.enabled` follows it).
 
-`news-rater.flags.ingest` polls approved sources when true. It defaults to false, including the canary profile.
+`news-rater.flags.ingest` polls approved sources when true. The main file sets it true. The canary profile keeps it false.
 
 ## Canary
 

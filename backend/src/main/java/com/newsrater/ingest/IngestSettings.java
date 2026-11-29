@@ -50,6 +50,18 @@ public class IngestSettings {
         private boolean approved;
         private String credentialEnv;
         private Instant grantExpiresAt;
+        /**
+         * Operator notes. Reconciliation does not read them.
+         * {@code permittedFields} stays null when unset so an omitted list does not mask.
+         * {@code termsReviewedAt} is not {@code dim_source.reviewed_at}.
+         */
+        private String termsUrl;
+        private String termsReviewedAt;
+        private List<String> permittedFields;
+        private String retentionLimit;
+        private String termsNote;
+        private String requireHost;
+        private String requirePath;
 
         public String getCode() {
             return code;
@@ -121,6 +133,62 @@ public class IngestSettings {
 
         public void setGrantExpiresAt(Instant grantExpiresAt) {
             this.grantExpiresAt = grantExpiresAt;
+        }
+
+        public String getTermsUrl() {
+            return termsUrl;
+        }
+
+        public void setTermsUrl(String termsUrl) {
+            this.termsUrl = termsUrl;
+        }
+
+        public String getTermsReviewedAt() {
+            return termsReviewedAt;
+        }
+
+        public void setTermsReviewedAt(String termsReviewedAt) {
+            this.termsReviewedAt = termsReviewedAt;
+        }
+
+        public List<String> getPermittedFields() {
+            return permittedFields;
+        }
+
+        public void setPermittedFields(List<String> permittedFields) {
+            this.permittedFields = permittedFields;
+        }
+
+        public String getRetentionLimit() {
+            return retentionLimit;
+        }
+
+        public void setRetentionLimit(String retentionLimit) {
+            this.retentionLimit = retentionLimit;
+        }
+
+        public String getTermsNote() {
+            return termsNote;
+        }
+
+        public void setTermsNote(String termsNote) {
+            this.termsNote = termsNote;
+        }
+
+        public String getRequireHost() {
+            return requireHost;
+        }
+
+        public void setRequireHost(String requireHost) {
+            this.requireHost = requireHost;
+        }
+
+        public String getRequirePath() {
+            return requirePath;
+        }
+
+        public void setRequirePath(String requirePath) {
+            this.requirePath = requirePath;
         }
     }
 }

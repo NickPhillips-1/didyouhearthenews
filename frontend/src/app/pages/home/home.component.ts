@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StoryApiService } from '../../story-api.service';
-import { CoveragePoint, StorySummary } from '../../models';
+import { CoveragePoint, FeedItem, StorySummary } from '../../models';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
 import { FOR_YOU_TOPIC_ID, storyMatchesTopic, topicLabel, TOPICS } from '../../topics';
 
@@ -18,6 +18,9 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   stories: StorySummary[] = [];
   loadingList = true;
+  feedItems: FeedItem[] = [];
+  loadingFeed = true;
+  feedError: string | null = null;
   topicId = FOR_YOU_TOPIC_ID;
   subtopicId: string | null = null;
   query = '';
@@ -37,6 +40,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       this.query = (params.get('q') ?? '').trim();
     });
     this.loadStories();
+    this.loadFeed();
   }
 
   ngOnDestroy(): void {
@@ -133,6 +137,21 @@ export class HomeComponent implements OnInit, OnDestroy {
         this.stories = [];
         this.loadingList = false;
         this.listError = 'Could not load stories. Is the backend running?';
+      }
+    });
+  }
+
+  loadFeed(): void {
+    this.loadingFeed = true;
+    this.feedError = null;
+    this.api.feed().subscribe({
+      next: (items) => {
+        this.feedItems = items;
+        this.loadingFeed = false;
+      },
+      error: () => {
+        this.loadingFeed = false;
+        this.feedError = 'Could not load articles.';
       }
     });
   }

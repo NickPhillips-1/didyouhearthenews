@@ -39,7 +39,7 @@ Package `com.newsrater`:
 
 | Layer | Role |
 | --- | --- |
-| `controller` | HTTP only. `StoryController` is the only API. |
+| `controller` | HTTP only. `StoryController` at `/api/stories`. `FeedController` serves `GET /api/feed`. |
 | `service` | Orchestration, fetch, matching, bias math, summarization. |
 | `repository` | Spring Data JPA. |
 | `model` | JPA entities and enums. |
@@ -49,6 +49,8 @@ Package `com.newsrater`:
 Constructor injection. No field `@Autowired`.
 
 ## API
+
+`FeedController` serves `GET /api/feed`.
 
 `StoryController` at `/api/stories`:
 

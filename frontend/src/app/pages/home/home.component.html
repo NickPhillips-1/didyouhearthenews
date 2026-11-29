@@ -75,6 +75,33 @@
       </section>
     }
   }
+
+  <section class="band" aria-label="Latest">
+    <div class="section-rule">
+      <h2>Latest</h2>
+    </div>
+    @if (loadingFeed) {
+      <p class="muted">Loading articles…</p>
+    } @else if (feedError) {
+      <p class="error" role="alert">{{ feedError }}</p>
+    } @else if (feedItems.length === 0) {
+      <p class="muted">No articles in the last day.</p>
+    } @else {
+      <ul class="latest-list">
+        @for (item of feedItems; track item.url) {
+          <li class="latest-item">
+            <p class="latest-meta muted">
+              <span>{{ item.publisherName }}</span>
+              @if (item.publishedAt) {
+                <time [attr.datetime]="item.publishedAt">{{ item.publishedAt | date: 'short' }}</time>
+              }
+            </p>
+            <a class="latest-headline" [href]="item.url" target="_blank" rel="noopener">{{ item.headline }}</a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
 </section>
 
 <ng-template #storyCard let-story>

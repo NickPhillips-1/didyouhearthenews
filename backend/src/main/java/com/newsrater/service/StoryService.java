@@ -8,6 +8,7 @@ import com.newsrater.model.Article;
 import com.newsrater.model.Bias;
 import com.newsrater.model.Outlet;
 import com.newsrater.model.Story;
+import com.newsrater.repository.ArticleRepository;
 import com.newsrater.repository.StoryRepository;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -27,17 +28,20 @@ public class StoryService {
     private static final Logger log = LoggerFactory.getLogger(StoryService.class);
 
     private final StoryRepository stories;
+    private final ArticleRepository articles;
     private final ArticleFetchService fetchService;
     private final OutletMatcher outletMatcher;
     private final Summarizer summarizer;
     private final BiasDistributionService distributionService;
 
     public StoryService(StoryRepository stories,
+                        ArticleRepository articles,
                         ArticleFetchService fetchService,
                         OutletMatcher outletMatcher,
                         Summarizer summarizer,
                         BiasDistributionService distributionService) {
         this.stories = stories;
+        this.articles = articles;
         this.fetchService = fetchService;
         this.outletMatcher = outletMatcher;
         this.summarizer = summarizer;
@@ -72,6 +76,20 @@ public class StoryService {
         var distribution = distributionService.compute(saved.getArticles());
         log.info("story.create urls={} untracked={}", urls.size(), distribution.untracked());
         return StoryDto.from(saved, distribution);
+    }
+
+    /**
+     * One briefing for a feed headline. Skips a URL already stored on a story.
+     * Returns false when the URL is blank or already used.
+     */
+    @Transactional
+    public boolean openHeadline(String title, String url) {
+        List<String> urls = normalizeUrls(List.of(url));
+        if (urls.isEmpty() || articles.existsByUrl(urls.get(0))) {
+            return false;
+        }
+        create(new CreateStoryRequest(isBlank(title) ? null : title.trim(), List.of(urls.get(0))));
+        return true;
     }
 
     @Transactional(readOnly = true)

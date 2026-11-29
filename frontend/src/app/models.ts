@@ -74,3 +74,10 @@ export interface CreateStoryRequest {
   title?: string;
   urls: string[];
 }
+
+export interface FeedItem {
+  publisherName: string;
+  headline: string;
+  publishedAt: string | null;
+  url: string;
+}

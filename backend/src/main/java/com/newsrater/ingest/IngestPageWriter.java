@@ -6,6 +6,7 @@ import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -157,11 +158,11 @@ public class IngestPageWriter {
         if (older) {
             return false;
         }
-        String headline = incoming(fact.headline(), item.headline());
-        String excerpt = incoming(fact.excerpt(), item.excerpt());
-        String imageUrl = incoming(fact.imageUrl(), item.imageUrl());
-        String byline = incoming(fact.byline(), item.byline());
-        String body = incoming(fact.body(), item.body());
+        String headline = masked(page, "headline", incoming(fact.headline(), item.headline()));
+        String excerpt = masked(page, "excerpt", incoming(fact.excerpt(), item.excerpt()));
+        String imageUrl = masked(page, "image_url", incoming(fact.imageUrl(), item.imageUrl()));
+        String byline = masked(page, "byline", incoming(fact.byline(), item.byline()));
+        String body = masked(page, "body", incoming(fact.body(), item.body()));
         boolean any = false;
         any |= replace(page, articleKey, "headline", fact.headline(), headline, now);
         any |= replace(page, articleKey, "excerpt", fact.excerpt(), excerpt, now);
@@ -199,6 +200,15 @@ public class IngestPageWriter {
         return next == null ? current : next;
     }
 
+    /** Null permitted fields skip the mask. An empty list clears every text column. */
+    private static String masked(PreparedPage page, String token, String value) {
+        List<String> permitted = page.permittedFields();
+        if (permitted == null) {
+            return value;
+        }
+        return permitted.contains(token) ? value : null;
+    }
+
     private boolean replace(PreparedPage page, long articleKey, String field, String current, String incoming,
                             Instant now) {
         if (Objects.equals(current, incoming)) {
@@ -213,8 +223,8 @@ public class IngestPageWriter {
     }
 
     private void touchBridge(long bridgeKey, long articleKey, PreparedPage page, Instant now, boolean hashes) {
+        FactRow stored = loadFact(articleKey);
         if (hashes) {
-            FactRow stored = loadFact(articleKey);
             jdbc.update("""
                     UPDATE ingest.bridge_article_source
                     SET last_seen = ?,
@@ -239,15 +249,29 @@ public class IngestPageWriter {
         } else {
             jdbc.update("""
                     UPDATE ingest.bridge_article_source
-                    SET last_seen = ?, updated_at = ?, updated_by = 'ingest',
+                    SET last_seen = ?,
+                        headline_hash = ?,
+                        excerpt_hash = ?,
+                        image_url_hash = ?,
+                        byline_hash = ?,
+                        body_hash = ?,
+                        updated_at = ?,
+                        updated_by = 'ingest',
                         record_version = record_version + 1
                     WHERE bridge_key = ?
                     """,
-                    SqlTime.ts(now), SqlTime.ts(now), bridgeKey);
+                    SqlTime.ts(now),
+                    ContentHash.sha256(stored.headline()),
+                    ContentHash.sha256(stored.excerpt()),
+                    ContentHash.sha256(stored.imageUrl()),
+                    ContentHash.sha256(stored.byline()),
+                    ContentHash.sha256(stored.body()),
+                    SqlTime.ts(now), bridgeKey);
         }
     }
 
     private void mergeBridge(PreparedPage page, PreparedItem item, long articleKey, Instant now) {
+        FactRow stored = loadFact(articleKey);
         jdbc.update("""
                 MERGE INTO ingest.bridge_article_source (
                     source_code, dedup_key, article_key, permission_key, first_seen, last_seen,
@@ -258,11 +282,11 @@ public class IngestPageWriter {
                 """,
                 page.sourceCode(), item.dedupKey(), articleKey, page.permissionKey(),
                 SqlTime.ts(now), SqlTime.ts(now),
-                ContentHash.sha256(item.headline()),
-                ContentHash.sha256(item.excerpt()),
-                ContentHash.sha256(item.imageUrl()),
-                ContentHash.sha256(item.byline()),
-                ContentHash.sha256(item.body()),
+                ContentHash.sha256(stored.headline()),
+                ContentHash.sha256(stored.excerpt()),
+                ContentHash.sha256(stored.imageUrl()),
+                ContentHash.sha256(stored.byline()),
+                ContentHash.sha256(stored.body()),
                 SqlTime.ts(now), SqlTime.ts(now), page.runKey());
     }
 
@@ -294,17 +318,21 @@ public class IngestPageWriter {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ingest', 'ingest', ?, 1)
                 """,
                 articleKey, page.publisherCode(), page.permissionKey(),
-                item.headline(), item.excerpt(), item.imageUrl(), item.byline(), item.body(),
+                masked(page, "headline", item.headline()),
+                masked(page, "excerpt", item.excerpt()),
+                masked(page, "image_url", item.imageUrl()),
+                masked(page, "byline", item.byline()),
+                masked(page, "body", item.body()),
                 SqlTime.ts(item.contentUpdatedAt()), SqlTime.ts(item.publishedAt()), dateKey(item.publishedAt()),
                 SqlTime.ts(now), SqlTime.ts(now), page.runKey());
     }
 
     private void auditInserts(PreparedPage page, PreparedItem item, long articleKey, Instant now) {
-        auditColumn(page, articleKey, "headline", item.headline(), now);
-        auditColumn(page, articleKey, "excerpt", item.excerpt(), now);
-        auditColumn(page, articleKey, "image_url", item.imageUrl(), now);
-        auditColumn(page, articleKey, "byline", item.byline(), now);
-        auditColumn(page, articleKey, "body", item.body(), now);
+        auditColumn(page, articleKey, "headline", masked(page, "headline", item.headline()), now);
+        auditColumn(page, articleKey, "excerpt", masked(page, "excerpt", item.excerpt()), now);
+        auditColumn(page, articleKey, "image_url", masked(page, "image_url", item.imageUrl()), now);
+        auditColumn(page, articleKey, "byline", masked(page, "byline", item.byline()), now);
+        auditColumn(page, articleKey, "body", masked(page, "body", item.body()), now);
     }
 
     private void auditColumn(PreparedPage page, long articleKey, String field, String value, Instant now) {

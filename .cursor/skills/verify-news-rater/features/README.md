@@ -26,6 +26,7 @@ Read this index, then the feature file. The harness is `scripts/control-news-rat
 ## Features
 
 - [Home list](home-list.md) covers empty, load error, and a populated front page.
+- [Daily feed](daily-feed.md) covers Latest with no articles in the last day, and a populated list when ingest rows exist.
 - [Topic filter](topic-filter.md) covers `?topic=` and subtopics.
 - [Story detail](story-detail.md) covers the story page and the article track.
 - [Bias distribution](bias-distribution.md) covers percents of tracked outlets only.

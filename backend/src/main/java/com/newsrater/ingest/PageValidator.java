@@ -1,6 +1,7 @@
 package com.newsrater.ingest;
 
 import com.newsrater.model.DateKeys;
+import com.newsrater.service.DomainUtil;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +16,7 @@ public final class PageValidator {
         List<PreparedItem> items = new ArrayList<>();
         int rejects = 0;
         for (PreparedItem item : page.items()) {
-            PreparedItem checked = check(item);
+            PreparedItem checked = check(item, page.requireHost(), page.requirePath());
             if (checked.rejected() && (checked.dedupKey() == null || checked.dedupKey().isBlank())) {
                 checked = checked.withDedup("urn:ingest:reject:" + rejects);
                 rejects++;
@@ -25,7 +26,7 @@ public final class PageValidator {
         return page.withItems(List.copyOf(items));
     }
 
-    private static PreparedItem check(PreparedItem item) {
+    private static PreparedItem check(PreparedItem item, String requireHost, String requirePath) {
         if (item.rejected()) {
             return item;
         }
@@ -35,10 +36,34 @@ public final class PageValidator {
         if (item.canonicalUrl() != null && !acceptableUrl(item.canonicalUrl())) {
             return item.reject(RejectCodes.BROKEN_URL);
         }
+        if (requiresHostAndPath(requireHost, requirePath)
+                && !hostAndPath(item.canonicalUrl(), requireHost, requirePath)) {
+            return item.reject(RejectCodes.HOST_PATH);
+        }
         if (!DateKeys.inCatalog(item.publishedAt())) {
             return item.reject(RejectCodes.DATE_OUT_OF_RANGE);
         }
         return item;
+    }
+
+    private static boolean requiresHostAndPath(String host, String path) {
+        return host != null && !host.isBlank() && path != null && !path.isBlank();
+    }
+
+    /** Registrable host must equal {@code requireHost}, and the path must start with {@code requirePath}. */
+    private static boolean hostAndPath(String url, String requireHost, String requirePath) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        if (!requireHost.equals(DomainUtil.registrableDomain(url))) {
+            return false;
+        }
+        try {
+            String path = URI.create(url.trim()).getPath();
+            return path != null && path.startsWith(requirePath);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     static boolean acceptableUrl(String url) {

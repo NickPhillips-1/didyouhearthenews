@@ -11,22 +11,27 @@ import com.newsrater.model.Article;
 import com.newsrater.model.Bias;
 import com.newsrater.model.Outlet;
 import com.newsrater.model.Story;
+import com.newsrater.repository.ArticleRepository;
 import com.newsrater.repository.OutletRepository;
 import com.newsrater.repository.StoryRepository;
 import java.lang.reflect.Proxy;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class StoryServiceTest {
 
     private final java.util.Map<String, ArticleFetchService.FetchResult> fetches = new java.util.HashMap<>();
+    private final Set<String> knownUrls = new HashSet<>();
     private StoryService service;
 
     @BeforeEach
     void setUp() {
         fetches.clear();
+        knownUrls.clear();
         ArticleFetchService fetchService = new ArticleFetchService() {
             @Override
             public FetchResult fetch(String url) {
@@ -35,6 +40,7 @@ class StoryServiceTest {
         };
         service = new StoryService(
                 stories(),
+                articles(),
                 fetchService,
                 new OutletMatcher(outlets()),
                 (title, articles) -> "summary",
@@ -104,6 +110,12 @@ class StoryServiceTest {
     }
 
     @Test
+    void openHeadlineSkipsAUrlAlreadyOnAStory() {
+        assertThat(service.openHeadline("First", "https://example.com/a")).isTrue();
+        assertThat(service.openHeadline("Again", "https://example.com/a")).isFalse();
+    }
+
+    @Test
     void blankUrlsAreRejected() {
         assertThatThrownBy(() -> service.create(new CreateStoryRequest("T", List.of("  \n"))))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -128,10 +140,21 @@ class StoryServiceTest {
         return new ArticleFetchService.FetchResult(true, title, "excerpt", null, null, null);
     }
 
-    private static StoryRepository stories() {
+    private StoryRepository stories() {
         return proxy(StoryRepository.class, (method, args) -> {
             if ("save".equals(method.getName())) {
-                return args[0];
+                Story story = (Story) args[0];
+                story.getArticles().forEach(article -> knownUrls.add(article.getUrl()));
+                return story;
+            }
+            return defaultValue(method.getReturnType());
+        });
+    }
+
+    private ArticleRepository articles() {
+        return proxy(ArticleRepository.class, (method, args) -> {
+            if ("existsByUrl".equals(method.getName())) {
+                return knownUrls.contains(args[0]);
             }
             return defaultValue(method.getReturnType());
         });

@@ -20,9 +20,9 @@ A change is done when the check that defines it passes.
 
 | Work | Path | Call |
 | --- | --- | --- |
-| HTTP from the UI | `frontend/src/app/story-api.service.ts` | `list`, `get`, `create` |
+| HTTP from the UI | `frontend/src/app/story-api.service.ts` | `list`, `get`, `create`, `feed` |
 | Screens | `frontend/src/app/pages/` and the components next to them | `StoryApiService` only |
-| HTTP in | `backend/.../controller/` | `StoryService` |
+| HTTP in | `backend/.../controller/` | `StoryController` → `StoryService` and `FeedController` → `IngestFeedService` |
 | Create, fetch, bias, summary | `backend/.../service/` | repositories and each other |
 | Rows | `backend/.../model/`, `repository/` | not from controllers |
 | Wire shapes | Java records in `dto/` and `frontend/src/app/models.ts` | change both in the same commit |

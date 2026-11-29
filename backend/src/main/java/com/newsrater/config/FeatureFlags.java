@@ -17,7 +17,7 @@ public class FeatureFlags {
     /** Swagger UI and the OpenAPI document. */
     private boolean openApiUi = true;
 
-    /** Poll approved sources. Off until an operator turns it on. */
+    /** Poll approved sources. The main file turns this on. Canary keeps it off. The field default stays off. */
     private boolean ingest = false;
 
     public boolean isImageBackfill() {

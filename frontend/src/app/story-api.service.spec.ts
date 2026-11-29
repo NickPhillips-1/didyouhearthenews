@@ -39,4 +39,17 @@ describe('StoryApiService', () => {
     expect(req.request.body).toEqual(body);
     req.flush({ id: 9 });
   });
+
+  it('GET /api/feed for the latest articles', () => {
+    const item = {
+      publisherName: 'Example',
+      headline: 'City housing plan',
+      publishedAt: null,
+      url: 'https://example.com/a'
+    };
+    service.feed().subscribe((items) => expect(items).toEqual([item]));
+    const req = http.expectOne('/api/feed');
+    expect(req.request.method).toBe('GET');
+    req.flush([item]);
+  });
 });
