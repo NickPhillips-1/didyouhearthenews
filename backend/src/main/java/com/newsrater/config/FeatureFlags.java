@@ -4,8 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Switches that limit startup work and the public API document.
- * Canary sets both off in {@code application-canary.properties}.
+ * Switches that limit startup work, the public API document, and ingestion.
+ * Canary sets these off in {@code application-canary.properties}.
  */
 @Component
 @ConfigurationProperties(prefix = "news-rater.flags")
@@ -16,6 +16,9 @@ public class FeatureFlags {
 
     /** Swagger UI and the OpenAPI document. */
     private boolean openApiUi = true;
+
+    /** Poll approved sources. Off until an operator turns it on. */
+    private boolean ingest = false;
 
     public boolean isImageBackfill() {
         return imageBackfill;
@@ -31,5 +34,13 @@ public class FeatureFlags {
 
     public void setOpenApiUi(boolean openApiUi) {
         this.openApiUi = openApiUi;
+    }
+
+    public boolean isIngest() {
+        return ingest;
+    }
+
+    public void setIngest(boolean ingest) {
+        this.ingest = ingest;
     }
 }

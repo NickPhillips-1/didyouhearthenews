@@ -1,0 +1,126 @@
+package com.newsrater.ingest;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+/** Operator source list. New sources stay disabled until {@code approved} is set. */
+@Component
+@ConfigurationProperties(prefix = "news-rater.ingest")
+public class IngestSettings {
+
+    private Duration pollDelay = Duration.ofSeconds(60);
+    private Duration leaseFor = Duration.ofMinutes(5);
+    private List<SourceSpec> sources = new ArrayList<>();
+
+    public Duration getPollDelay() {
+        return pollDelay;
+    }
+
+    public void setPollDelay(Duration pollDelay) {
+        this.pollDelay = pollDelay;
+    }
+
+    public Duration getLeaseFor() {
+        return leaseFor;
+    }
+
+    public void setLeaseFor(Duration leaseFor) {
+        this.leaseFor = leaseFor;
+    }
+
+    public List<SourceSpec> getSources() {
+        return sources;
+    }
+
+    public void setSources(List<SourceSpec> sources) {
+        this.sources = sources;
+    }
+
+    public static class SourceSpec {
+        private String code;
+        private String publisherCode;
+        private String publisherName;
+        private List<String> domains = new ArrayList<>();
+        private String kind = "RSS";
+        private String endpoint;
+        private boolean approved;
+        private String credentialEnv;
+        private Instant grantExpiresAt;
+
+        public String getCode() {
+            return code;
+        }
+
+        public void setCode(String code) {
+            this.code = code;
+        }
+
+        public String getPublisherCode() {
+            return publisherCode;
+        }
+
+        public void setPublisherCode(String publisherCode) {
+            this.publisherCode = publisherCode;
+        }
+
+        public String getPublisherName() {
+            return publisherName;
+        }
+
+        public void setPublisherName(String publisherName) {
+            this.publisherName = publisherName;
+        }
+
+        public List<String> getDomains() {
+            return domains;
+        }
+
+        public void setDomains(List<String> domains) {
+            this.domains = domains;
+        }
+
+        public String getKind() {
+            return kind;
+        }
+
+        public void setKind(String kind) {
+            this.kind = kind;
+        }
+
+        public String getEndpoint() {
+            return endpoint;
+        }
+
+        public void setEndpoint(String endpoint) {
+            this.endpoint = endpoint;
+        }
+
+        public boolean isApproved() {
+            return approved;
+        }
+
+        public void setApproved(boolean approved) {
+            this.approved = approved;
+        }
+
+        public String getCredentialEnv() {
+            return credentialEnv;
+        }
+
+        public void setCredentialEnv(String credentialEnv) {
+            this.credentialEnv = credentialEnv;
+        }
+
+        public Instant getGrantExpiresAt() {
+            return grantExpiresAt;
+        }
+
+        public void setGrantExpiresAt(Instant grantExpiresAt) {
+            this.grantExpiresAt = grantExpiresAt;
+        }
+    }
+}

@@ -8,11 +8,10 @@ import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
 import { FOR_YOU_TOPIC_ID, storyMatchesTopic, topicLabel, TOPICS } from '../../topics';
 
 @Component({
-  selector: 'app-home',
-  standalone: true,
-  imports: [CommonModule, RouterLink, BiasBarComponent],
-  templateUrl: './home.component.html',
-  styleUrl: './home.component.css'
+    selector: 'app-home',
+    imports: [CommonModule, RouterLink, BiasBarComponent],
+    templateUrl: './home.component.html',
+    styleUrl: './home.component.css'
 })
 export class HomeComponent implements OnInit, OnDestroy {
   listError: string | null = null;

@@ -23,4 +23,12 @@ class LayerRulesTest {
                     .that().resideInAPackage("..service..")
                     .should().dependOnClassesThat().resideInAPackage("..controller..")
                     .because("services do not import the HTTP layer.");
+
+    @ArchTest
+    static final ArchRule reader_services_do_not_depend_on_ingest =
+            noClasses()
+                    .that().resideInAPackage("com.newsrater.service")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage("com.newsrater.ingest", "com.newsrater.ingest..")
+                    .because("paste-a-story stays on the briefing star. The package is exact so ingest.service may use the ingest model.");
 }

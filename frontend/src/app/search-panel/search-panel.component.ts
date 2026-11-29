@@ -1,5 +1,14 @@
-import { AfterViewInit, Component, ElementRef, EventEmitter, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  EventEmitter,
+  OnDestroy,
+  OnInit,
+  Output,
+  ViewChild,
+} from '@angular/core';
+
 import { Router, RouterLink } from '@angular/router';
 import { StoryApiService } from '../story-api.service';
 import { StorySummary } from '../models';
@@ -14,10 +23,9 @@ interface TopicHit {
 
 @Component({
   selector: 'app-search-panel',
-  standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [RouterLink],
   templateUrl: './search-panel.component.html',
-  styleUrl: './search-panel.component.css'
+  styleUrl: './search-panel.component.css',
 })
 export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
   @Output() closed = new EventEmitter<void>();
@@ -39,20 +47,22 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
 
   constructor(
     private api: StoryApiService,
-    private router: Router
+    private router: Router,
   ) {}
 
   ngOnInit(): void {
     this.api.list().subscribe({
       next: (stories) => {
-        this.stories = [...stories].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        this.stories = [...stories].sort(
+          (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+        );
         this.loading = false;
       },
       error: () => {
         this.stories = [];
         this.loading = false;
         this.error = 'Could not load stories.';
-      }
+      },
     });
   }
 
@@ -182,14 +192,17 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     this.closing = true;
     const panel = this.panelRef?.nativeElement;
-    if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      !panel ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
       this.finish();
       return;
     }
     let panelAnim: Animation;
     try {
       panelAnim = this.playOut(panel, [
-        { opacity: 0, transform: 'translate3d(0, -6px, 0) scale(0.988)' }
+        { opacity: 0, transform: 'translate3d(0, -6px, 0) scale(0.988)' },
       ]);
       const backdrop = this.backdropRef?.nativeElement;
       if (backdrop) {
@@ -238,7 +251,7 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     return el.animate(keyframes, {
       duration: 240,
       easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-      fill: 'forwards'
+      fill: 'forwards',
     });
   }
 
@@ -259,7 +272,9 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private scrollActive(): void {
     const id = `search-hit-${this.activeIndex}`;
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' }));
+    requestAnimationFrame(() =>
+      document.getElementById(id)?.scrollIntoView({ block: 'nearest' }),
+    );
   }
 
   private storyMatches(story: StorySummary, query: string): boolean {
@@ -269,7 +284,9 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     if ((story.summary ?? '').toLowerCase().includes(query)) {
       return true;
     }
-    return (story.sources ?? []).some((source) => source.outletName.toLowerCase().includes(query));
+    return (story.sources ?? []).some((source) =>
+      source.outletName.toLowerCase().includes(query),
+    );
   }
 }
 
@@ -282,7 +299,10 @@ function labelMatches(label: string, query: string): boolean {
   if (compact.startsWith(q)) {
     return true;
   }
-  return label.toLowerCase().split(/[^a-z0-9]+/).some((word) => word.startsWith(q));
+  return label
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .some((word) => word.startsWith(q));
 }
 
 function relativeTime(iso: string): string {
@@ -305,5 +325,8 @@ function relativeTime(iso: string): string {
   if (days < 7) {
     return `${days}d ago`;
   }
-  return new Date(then).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(then).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
 }

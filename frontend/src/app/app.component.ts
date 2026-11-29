@@ -7,11 +7,10 @@ import { SearchPanelComponent } from './search-panel/search-panel.component';
 import { FOR_YOU_TOPIC_ID, findSubtopic, TOPICS, Subtopic, Topic } from './topics';
 
 @Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SearchPanelComponent],
-  templateUrl: './app.component.html',
-  styleUrl: './app.component.css'
+    selector: 'app-root',
+    imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SearchPanelComponent],
+    templateUrl: './app.component.html',
+    styleUrl: './app.component.css'
 })
 export class AppComponent implements OnInit, OnDestroy {
   title = 'Did you hear the news';

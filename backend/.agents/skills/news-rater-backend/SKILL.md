@@ -27,7 +27,7 @@ mvn spring-boot:run
 
 - Port **8080** (`src/main/resources/application.properties`).
 - H2 file DB: `jdbc:h2:file:./data/newsrater` (relative to `backend/`). `backend/data/` is gitignored. Do not commit `*.mv.db` or lock files.
-- `spring.jpa.hibernate.ddl-auto=update`, `open-in-view=false`.
+- Flyway owns the schema. `spring.jpa.hibernate.ddl-auto=validate`, `open-in-view=false`. `spring.flyway.baseline-on-migrate=true` and `baseline-version=0`. V1 copies a legacy `OUTLETS` / `STORIES` / `ARTICLES` file into the PUBLIC star.
 - H2 console at `/h2-console` (user `sa`, empty password).
 - Java 21, Spring Boot 3.3. Dependencies: web, data-jpa, validation, H2, jsoup, readability4j, Guava.
 
@@ -91,7 +91,7 @@ Keep DTO records and `frontend/src/app/models.ts` in sync when adding fields.
 5. `Summarizer.summarize` sets the story summary.
 6. Save and return `StoryDto` with `BiasDistributionService.compute`.
 
-`Article.story` may be null for a future RSS ingest. Manual paste always sets the story via `Story.addArticle`.
+`Article.story` is required. Ingest does not write this table. Manual paste always sets the story via `Story.addArticle`.
 
 ## Outlet labels
 

@@ -15,11 +15,12 @@ import jakarta.persistence.Table;
  * future data source and stay null until then.
  */
 @Entity
-@Table(name = "outlets")
+@Table(name = "dim_outlet")
 public class Outlet {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "outlet_key")
     private Long id;
 
     @Column(nullable = false, unique = true)

@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "dedupKey": "story-2",
+      "canonicalUrl": "https://example.com/river",
+      "headline": "River crests downtown",
+      "excerpt": "The river reached 18 feet.",
+      "publishedAt": "2024-06-02T15:00:00Z",
+      "contentUpdatedAt": "2024-06-02T15:00:00Z"
+    }
+  ]
+}

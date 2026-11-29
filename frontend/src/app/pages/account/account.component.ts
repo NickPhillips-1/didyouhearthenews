@@ -3,11 +3,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 @Component({
-  selector: 'app-account',
-  standalone: true,
-  imports: [RouterLink],
-  templateUrl: './account.component.html',
-  styleUrl: './account.component.css'
+    selector: 'app-account',
+    imports: [RouterLink],
+    templateUrl: './account.component.html',
+    styleUrl: './account.component.css'
 })
 export class AccountComponent implements OnInit, OnDestroy {
   mode: 'login' | 'signup' = 'login';

@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { BiasDistribution, BiasSide } from '../models';
 
 interface BarSide {
@@ -12,10 +12,9 @@ interface BarSide {
 /** Left / Center / Right coverage bar with an untracked note. */
 @Component({
   selector: 'app-bias-bar',
-  standalone: true,
-  imports: [CommonModule],
+  imports: [],
   templateUrl: './bias-bar.component.html',
-  styleUrl: './bias-bar.component.css'
+  styleUrl: './bias-bar.component.css',
 })
 export class BiasBarComponent {
   @Input({ required: true }) distribution!: BiasDistribution;
@@ -30,7 +29,7 @@ export class BiasBarComponent {
   readonly sides: readonly BarSide[] = [
     { id: 'LEFT', label: 'Left', short: 'L', pct: (d) => d.leftPct },
     { id: 'CENTER', label: 'Center', short: 'C', pct: (d) => d.centerPct },
-    { id: 'RIGHT', label: 'Right', short: 'R', pct: (d) => d.rightPct }
+    { id: 'RIGHT', label: 'Right', short: 'R', pct: (d) => d.rightPct },
   ];
 
   get isStrip(): boolean {

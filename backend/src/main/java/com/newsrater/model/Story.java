@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -20,7 +21,7 @@ import java.util.List;
  * now; a clustering job may create CLUSTERED stories later.
  */
 @Entity
-@Table(name = "stories")
+@Table(name = "dim_story")
 public class Story {
 
     public enum Origin {
@@ -29,7 +30,12 @@ public class Story {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "story_key")
     private Long id;
+
+    /** UTC date key ({@code YYYYMMDD}) for {@link #createdAt}. */
+    @Column(name = "created_date_key", nullable = false)
+    private Integer createdDateKey;
 
     @Column(nullable = false)
     private String title;
@@ -59,6 +65,14 @@ public class Story {
     public void addArticle(Article article) {
         articles.add(article);
         article.setStory(this);
+    }
+
+    @PrePersist
+    void fillCreatedDate() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+        createdDateKey = DateKeys.toKey(createdAt);
     }
 
     public Long getId() {
@@ -91,6 +105,10 @@ public class Story {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Integer getCreatedDateKey() {
+        return createdDateKey;
     }
 
     public List<Article> getArticles() {

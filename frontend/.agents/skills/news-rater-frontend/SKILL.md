@@ -1,7 +1,7 @@
 ---
 name: news-rater-frontend
 description: >
-  Angular 18 frontend for Did you hear the news, an intelligent news platform:
+  Angular 21 frontend for Did you hear the news, an intelligent news platform:
   one event read once, with outlets arranged around that briefing. Story list
   and detail, article track, coverage curve as a reading aid. Use when
   editing frontend/, Angular components, StoryApiService, bias-bar,
@@ -16,7 +16,7 @@ Intelligent news platform. The reader opens one event and reads it. Outlets sit 
 
 Copy, empty states, and new surfaces should sound like a place to read the news. Keep fact-check links and Left/Center/Right labels as quiet utilities. Do not add screens whose purpose is rating outlets or checking claims.
 
-Angular 18 app that lists stories, creates one from pasted URLs, and shows that reading. The API is the Spring app in `backend/`. See `backend/.agents/skills/news-rater-backend` for DTOs, ingestion, and how outlet labels are stored.
+Angular 21 app that lists stories, creates one from pasted URLs, and shows that reading. The API is the Spring app in `backend/`. See `backend/.agents/skills/news-rater-backend` for DTOs, ingestion, and how outlet labels are stored.
 
 ## Run
 

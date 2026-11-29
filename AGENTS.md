@@ -1,6 +1,6 @@
 # Did you hear the news
 
-Angular 18 UI in `frontend/`. Spring Boot 3 / Java 21 API in `backend/`. An intelligent news platform: one event, read once, with the outlets that covered it arranged around that reading. The brand is "Did you hear the news". Packages stay `com.newsrater`.
+Angular 21 UI in `frontend/`. Spring Boot 3 / Java 21 API in `backend/`. An intelligent news platform: one event, read once, with the outlets that covered it arranged around that reading. The brand is "Did you hear the news". Packages stay `com.newsrater`.
 
 Write and design for a platform a reader opens to understand an event. The briefing is the product. Sources, the coverage curve, and outlet labels exist so the reader can move from that briefing into the original reporting. Outlet lean is a demo catalog used to arrange coverage. Keep it in the background. Do not make the surface a bias chart, a media-rating guide, or a fact checker. A "search fact checks" link may stay as a utility; it is not the job of the product.
 
@@ -67,6 +67,7 @@ PR body: `.github/pull_request_template.md`.
 
 - Babysit CI and review threads with `.cursor/skills/babysit-pr` (pstack babysit). Do not merge from babysit.
 - Ship with `.cursor/skills/ship-pr` (pstack shipping). An independent verifier runs `verify-news-rater` against parent and head and posts `PASS`, `PASS+NOTES`, or `FAIL`. Reuse a verdict only when `git patch-id` still matches. Land bottom-up with `gh pr merge --squash`.
+- Close a pasted GitHub dependency-alert list with `.cursor/skills/fix-vulnerabilities`.
 - Workers follow pstack `poteto-mode` `worker.md`. Model choices stay in the user rule `pstack-models.mdc`. Do not copy those skills into this repo.
 - `/blast-radius` when a change is safe only because something else is true. `/interrogate` for a second look at a diff or design. `/benchmark-checklist` before quoting a performance number.
 - `/loop` rechecks CI or review. Autopilot-stack may prepare a PR a person lands. Do not arm Autopilot-full until `verify-news-rater` has been run on the change.
