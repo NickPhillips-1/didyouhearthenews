@@ -272,7 +272,7 @@ class IngestEngineTest {
                 INSERT INTO ingest.dim_source (
                     source_code, publisher_code, kind, approved, enabled, is_current, valid_from,
                     inserted_at, updated_at, inserted_by, updated_by, record_version)
-                VALUES ('dup', 'example', 'RSS', FALSE, FALSE, TRUE, CURRENT_TIMESTAMP(6),
+                VALUES ('wire', 'example', 'RSS', FALSE, FALSE, TRUE, CURRENT_TIMESTAMP(6),
                     CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6), 'ingest', 'ingest', 1)
                 """)).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> box.jdbc.update("""
@@ -295,7 +295,7 @@ class IngestEngineTest {
     void reimportAfterEndpointOrNameChangeDoesNotOpenAnotherArticle() {
         box.close();
         IngestSettings settings = new IngestSettings();
-        SourceSpec spec = spec("wire", "Example", "https://example.com/first");
+        SourceSpec spec = spec("wire", "Example", "classpath:ingest/fixtures/briefing.json");
         settings.setSources(new ArrayList<>(List.of(spec)));
         box = IngestTestBox.open(settings);
         box.reconciler.reconcile();

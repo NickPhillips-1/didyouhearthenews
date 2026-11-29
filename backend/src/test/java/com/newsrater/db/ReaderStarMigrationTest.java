@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.newsrater.ingest.IngestTestBox;
 import com.newsrater.model.DateKeys;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.temporal.ChronoUnit;
 import java.util.TreeSet;
@@ -163,10 +162,11 @@ class ReaderStarMigrationTest {
         return tableExists(ds, "PUBLIC", table);
     }
 
-    private static boolean tableExists(DataSource ds, String schema, String table) throws Exception {
-        try (Connection conn = ds.getConnection();
-             ResultSet rs = conn.getMetaData().getTables(null, schema.toUpperCase(), table.toUpperCase(), null)) {
-            return rs.next();
-        }
+    private static boolean tableExists(DataSource ds, String schema, String table) {
+        Integer count = new JdbcTemplate(ds).queryForObject("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+                WHERE UPPER(TABLE_SCHEMA) = ? AND UPPER(TABLE_NAME) = ?
+                """, Integer.class, schema.toUpperCase(), table.toUpperCase());
+        return count != null && count > 0;
     }
 }
