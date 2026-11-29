@@ -3,32 +3,26 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StoryApiService } from '../../story-api.service';
-import { Story, StorySummary } from '../../models';
+import { CoveragePoint, StorySummary } from '../../models';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
-import { BiasDistributionComponent } from '../../bias-distribution/bias-distribution.component';
 import { FOR_YOU_TOPIC_ID, storyMatchesTopic, topicLabel, TOPICS } from '../../topics';
 
 @Component({
-  selector: 'app-home',
-  standalone: true,
-  imports: [CommonModule, RouterLink, BiasBarComponent, BiasDistributionComponent],
-  templateUrl: './home.component.html',
-  styleUrl: './home.component.css'
+    selector: 'app-home',
+    imports: [CommonModule, RouterLink, BiasBarComponent],
+    templateUrl: './home.component.html',
+    styleUrl: './home.component.css'
 })
 export class HomeComponent implements OnInit, OnDestroy {
   listError: string | null = null;
 
   stories: StorySummary[] = [];
   loadingList = true;
-  /** Lead story with articles, when that story has tracked sources. */
-  leadCurve: Story | null = null;
   topicId = FOR_YOU_TOPIC_ID;
   subtopicId: string | null = null;
+  query = '';
   private hiddenImages = new Set<number>();
   private querySub?: Subscription;
-  private leadSub?: Subscription;
-  private leadRequest = 0;
-  private fetchingLeadId: number | null = null;
 
   constructor(
     private api: StoryApiService,
@@ -40,43 +34,49 @@ export class HomeComponent implements OnInit, OnDestroy {
       const id = params.get('topic');
       this.topicId = id && TOPICS.some((topic) => topic.id === id) ? id : FOR_YOU_TOPIC_ID;
       this.subtopicId = params.get('subtopic');
-      this.syncLeadCurve();
+      this.query = (params.get('q') ?? '').trim();
     });
     this.loadStories();
   }
 
   ngOnDestroy(): void {
-    this.leadRequest++;
     this.querySub?.unsubscribe();
-    this.leadSub?.unsubscribe();
   }
 
   get visibleStories(): StorySummary[] {
-    return this.stories.filter((story) => storyMatchesTopic(story.title, this.topicId, this.subtopicId));
+    const q = this.query.toLowerCase();
+    return this.stories.filter((story) => {
+      if (!storyMatchesTopic(story.title, this.topicId, this.subtopicId)) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      return story.title.toLowerCase().includes(q) || (story.summary ?? '').toLowerCase().includes(q);
+    });
   }
 
   get activeTopicLabel(): string {
     return topicLabel(this.topicId, this.subtopicId);
   }
 
+  get emptyMatchLabel(): string {
+    if (this.query && this.topicId !== FOR_YOU_TOPIC_ID) {
+      return `${this.activeTopicLabel} for “${this.query}”`;
+    }
+    return this.query ? `“${this.query}”` : this.activeTopicLabel;
+  }
+
   get lead(): StorySummary | undefined {
     return this.visibleStories[0];
   }
 
-  get developingStories(): StorySummary[] {
-    return this.visibleStories.slice(1, 4);
+  get blindspotStories(): StorySummary[] {
+    return this.visibleStories.slice(1).filter((story) => this.isBlindspot(story));
   }
 
-  get columnStories(): StorySummary[] {
-    return this.visibleStories.slice(4, 8);
-  }
-
-  get restStories(): StorySummary[] {
-    return this.visibleStories.slice(8);
-  }
-
-  get railStories(): StorySummary[] {
-    return this.visibleStories.slice(0, 10);
+  get feedStories(): StorySummary[] {
+    return this.visibleStories.slice(1).filter((story) => !this.isBlindspot(story));
   }
 
   showImage(story: StorySummary): boolean {
@@ -87,62 +87,35 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.hiddenImages.add(id);
   }
 
-  sourceCount(count: number): string {
-    return `${count} ${count === 1 ? 'source' : 'sources'}`;
-  }
-
-  /** Leading side of the coverage, e.g. "50% Center coverage: 6 sources". */
-  coverageLine(story: StorySummary): string {
-    const count = this.sourceCount(story.articleCount);
+  /** Rated outlets on the bar, e.g. "1 Center · 1 Right". */
+  countLine(story: StorySummary): string | null {
     const dist = story.distribution;
     if (!dist || dist.trackedTotal === 0) {
-      return `Coverage: ${count}`;
+      return null;
     }
-    const sides = [
-      { side: 'Left', pct: dist.leftPct },
-      { side: 'Center', pct: dist.centerPct },
-      { side: 'Right', pct: dist.rightPct }
-    ];
-    const top = sides.reduce((a, b) => (b.pct > a.pct ? b : a));
-    if (top.pct <= 0) {
-      return `Coverage: ${count}`;
-    }
-    return `${top.pct}% ${top.side} coverage: ${count}`;
+    const parts = [
+      dist.left > 0 ? `${dist.left} Left` : null,
+      dist.center > 0 ? `${dist.center} Center` : null,
+      dist.right > 0 ? `${dist.right} Right` : null
+    ].filter((part): part is string => part != null);
+    return parts.length > 0 ? parts.join(' · ') : null;
   }
 
-  /** Load outlets for the visible lead. A newer lead drops the previous response. */
-  private syncLeadCurve(): void {
-    const id = this.lead?.id ?? null;
-    if (id == null) {
-      this.leadRequest++;
-      this.fetchingLeadId = null;
-      this.leadSub?.unsubscribe();
-      this.leadCurve = null;
-      return;
-    }
-    if (this.leadCurve?.id === id || this.fetchingLeadId === id) {
-      return;
-    }
-    const request = ++this.leadRequest;
-    this.fetchingLeadId = id;
-    this.leadCurve = null;
-    this.leadSub?.unsubscribe();
-    this.leadSub = this.api.get(id).subscribe({
-      next: (story) => {
-        if (request !== this.leadRequest) {
-          return;
-        }
-        this.fetchingLeadId = null;
-        this.leadCurve = story.distribution.trackedTotal > 0 ? story : null;
-      },
-      error: () => {
-        if (request !== this.leadRequest) {
-          return;
-        }
-        this.fetchingLeadId = null;
-        this.leadCurve = null;
-      }
-    });
+  /** Two sourced ledes, or null when the list has none. */
+  differences(story: StorySummary): CoveragePoint[] | null {
+    const points = story.difference ?? [];
+    return points.length >= 2 ? points : null;
+  }
+
+  /** Outlet names for the same rated articles the bar counts. */
+  sourceNames(story: StorySummary): string | null {
+    const names = (story.sources ?? []).map((source) => source.outletName).filter((name) => !!name);
+    return names.length > 0 ? names.join(' · ') : null;
+  }
+
+  unratedLine(story: StorySummary): string | null {
+    const untracked = story.distribution?.untracked ?? 0;
+    return untracked > 0 ? `${untracked} unrated` : null;
   }
 
   loadStories(): void {
@@ -152,14 +125,26 @@ export class HomeComponent implements OnInit, OnDestroy {
       next: (stories) => {
         this.stories = stories;
         this.loadingList = false;
-        this.syncLeadCurve();
+        if (this.route.snapshot.fragment === 'blindspot') {
+          requestAnimationFrame(() => document.getElementById('blindspot')?.scrollIntoView({ block: 'start' }));
+        }
       },
       error: () => {
         this.stories = [];
         this.loadingList = false;
         this.listError = 'Could not load stories. Is the backend running?';
-        this.syncLeadCurve();
       }
     });
+  }
+
+  /** One side has at least 60% and is strictly the largest. The lead is excluded by the caller. */
+  private isBlindspot(story: StorySummary): boolean {
+    const dist = story.distribution;
+    if (!dist || dist.trackedTotal === 0) {
+      return false;
+    }
+    const leftWins = dist.leftPct >= 60 && dist.leftPct > dist.centerPct && dist.leftPct > dist.rightPct;
+    const rightWins = dist.rightPct >= 60 && dist.rightPct > dist.centerPct && dist.rightPct > dist.leftPct;
+    return leftWins || rightWins;
   }
 }

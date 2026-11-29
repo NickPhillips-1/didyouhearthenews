@@ -2,17 +2,18 @@
 name: news-rater-backend
 description: >
   Spring Boot 3 / Java 21 backend for Did you hear the news, an intelligent
-  news product: one event, several outlet URLs, bias on the outlet, a short
-  summary. H2 JPA, story CRUD, article fetch (readability4j/jsoup), outlet
-  bias catalog. Use when editing backend/, com.newsrater, /api/stories,
-  ArticleFetchService, StoryService, OutletCatalog, or outlet/domain matching.
+  news platform: one event, several outlet URLs, a short briefing, outlet
+  labels used only to arrange coverage. H2 JPA, story CRUD, article fetch
+  (readability4j/jsoup). Use when editing backend/, com.newsrater,
+  /api/stories, ArticleFetchService, StoryService, OutletCatalog, or
+  outlet/domain matching.
 ---
 
 # Did you hear the news — backend
 
 Repo-wide rules, the rule table, and how to prove a change live in the root [AGENTS.md](../../../../AGENTS.md). This file is the backend map. If they disagree, AGENTS.md and the ArchUnit / test checks win.
 
-Intelligent news. A story is one event covered by several outlets. The API returns that event once: fetched articles, a short summary, and how coverage splits Left, Center, and Right. Bias belongs to the outlet, not the article text. The UI brand is "Did you hear the news". The repo, package, and database stay `news-rater` / `com.newsrater`.
+Intelligent news platform. A story is one event. The API returns that event once: fetched articles and a short summary the reader can start from. Outlet lean is stored on the outlet so the UI can arrange coverage. It is not a verdict on the article, and the API does not fact-check claims. The UI brand is "Did you hear the news". The repo, package, and database stay `news-rater` / `com.newsrater`.
 
 The Angular UI lives in `frontend/` and calls this API. See `frontend/.agents/skills/news-rater-frontend` for component and client patterns.
 
@@ -26,7 +27,7 @@ mvn spring-boot:run
 
 - Port **8080** (`src/main/resources/application.properties`).
 - H2 file DB: `jdbc:h2:file:./data/newsrater` (relative to `backend/`). `backend/data/` is gitignored. Do not commit `*.mv.db` or lock files.
-- `spring.jpa.hibernate.ddl-auto=update`, `open-in-view=false`.
+- Flyway owns the schema. `spring.jpa.hibernate.ddl-auto=validate`, `open-in-view=false`. `spring.flyway.baseline-on-migrate=true` and `baseline-version=0`. V1 copies a legacy `OUTLETS` / `STORIES` / `ARTICLES` file into the PUBLIC star.
 - H2 console at `/h2-console` (user `sa`, empty password).
 - Java 21, Spring Boot 3.3. Dependencies: web, data-jpa, validation, H2, jsoup, readability4j, Guava.
 
@@ -65,7 +66,13 @@ Constructor injection. No field `@Autowired`.
 
 `StoryDto`: `id`, `title`, `summary`, `origin` (`MANUAL` or `CLUSTERED`), `createdAt`, `distribution`, `articles`.
 
-`StorySummaryDto`: `id`, `title`, `createdAt`, `articleCount`, `distribution`, `imageUrl` (lead image from the first OK article that has one).
+`StorySummaryDto`: `id`, `title`, `createdAt`, `articleCount`, `distribution`, `imageUrl` (lead image from the first OK article that has one), `summary` (one sentence from fetched reporting, or null), `difference`, `sources`, `sides`.
+
+`CoveragePointDto`: `side`, `outletName`, `text`, `url`. `difference` has two points when two sides lead with different facts, and is empty when the ledes overlap or only one side was fetched.
+
+`RatedSourceDto`: `side`, `outletName`. One entry per rated article, including a failed fetch. Unrated domains are omitted. These are the outlets behind the bar counts.
+
+`SideHeadlineDto`: `side` (`LEFT`, `CENTER`, or `RIGHT`), `outletName`, `title`. One headline per side: the first fetched-ok article with a title. Lean Left counts as Left, Lean Right as Right. Untracked and failed fetches are omitted.
 
 `ArticleDto`: `id`, `url`, `domain`, `title`, `excerpt`, `imageUrl`, `publishedAt`, `outletName`, `bias` (enum name), `biasLabel`, `fetchStatus` (`OK` or `FAILED`), `fetchError`.
 
@@ -84,9 +91,11 @@ Keep DTO records and `frontend/src/app/models.ts` in sync when adding fields.
 5. `Summarizer.summarize` sets the story summary.
 6. Save and return `StoryDto` with `BiasDistributionService.compute`.
 
-`Article.story` may be null for a future RSS ingest. Manual paste always sets the story via `Story.addArticle`.
+`Article.story` is required. Ingest does not write this table. Manual paste always sets the story via `Story.addArticle`.
 
-## Bias and outlets
+## Outlet labels
+
+These labels arrange coverage on the platform. They are not a bias product and not a factuality score.
 
 `Bias`: `LEFT`, `LEAN_LEFT`, `CENTER`, `LEAN_RIGHT`, `RIGHT`, `UNTRACKED`.
 

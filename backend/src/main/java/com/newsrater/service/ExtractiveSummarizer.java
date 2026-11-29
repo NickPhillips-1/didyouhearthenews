@@ -59,7 +59,7 @@ public class ExtractiveSummarizer implements Summarizer {
         int end = -1;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if ((c == '.' || c == '!' || c == '?') && i >= 40) {
+            if ((c == '.' || c == '!' || c == '?') && i >= 40 && (i + 1 >= text.length() || Character.isWhitespace(text.charAt(i + 1)))) {
                 end = i + 1;
                 break;
             }

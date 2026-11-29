@@ -36,6 +36,24 @@ export interface Story {
   articles: Article[];
 }
 
+export interface SideHeadline {
+  side: BiasSide;
+  outletName: string;
+  title: string;
+}
+
+export interface CoveragePoint {
+  side: BiasSide;
+  outletName: string;
+  text: string;
+  url: string;
+}
+
+export interface RatedSource {
+  side: BiasSide;
+  outletName: string;
+}
+
 export interface StorySummary {
   id: number;
   title: string;
@@ -43,6 +61,13 @@ export interface StorySummary {
   articleCount: number;
   distribution: BiasDistribution;
   imageUrl: string | null;
+  /** One sentence from the reporting. Null when nothing was fetched. */
+  summary: string | null;
+  /** Two sourced ledes when the sides emphasize different facts. Otherwise empty. */
+  difference: CoveragePoint[];
+  /** Rated outlets behind the bar, one per tracked article. */
+  sources: RatedSource[];
+  sides: SideHeadline[];
 }
 
 export interface CreateStoryRequest {

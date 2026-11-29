@@ -2,10 +2,13 @@ package com.newsrater.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.newsrater.dto.CreateStoryRequest;
+import com.newsrater.dto.SideHeadlineDto;
 import com.newsrater.dto.StoryDto;
 import com.newsrater.model.Article;
+import com.newsrater.model.Bias;
 import com.newsrater.model.Outlet;
 import com.newsrater.model.Story;
 import com.newsrater.repository.OutletRepository;
@@ -69,10 +72,56 @@ class StoryServiceTest {
     }
 
     @Test
+    void sideHeadlinesPickTheFirstOkTitlePerSide() {
+        Article failedLeft = article(
+                "https://left.example/fail", "nytimes.com", Bias.LEFT, "New York Times",
+                "Failed left", Article.FetchStatus.FAILED);
+        Article leanLeft = article(
+                "https://left.example/a", "cnn.com", Bias.LEAN_LEFT, "CNN",
+                "Lean left headline", Article.FetchStatus.OK);
+        Article laterLeft = article(
+                "https://left.example/b", "nytimes.com", Bias.LEFT, "New York Times",
+                "Later left headline", Article.FetchStatus.OK);
+        Article blankCenter = article(
+                "https://center.example/a", "reuters.com", Bias.CENTER, "Reuters",
+                "  ", Article.FetchStatus.OK);
+        Article center = article(
+                "https://center.example/b", "reuters.com", Bias.CENTER, "Reuters",
+                "Center headline", Article.FetchStatus.OK);
+        Article untracked = new Article("https://blog.example/a", "blog.example");
+        untracked.setTitle("Untracked headline");
+        Article right = article(
+                "https://right.example/a", "foxnews.com", Bias.RIGHT, "Fox News",
+                "Right headline", Article.FetchStatus.OK);
+
+        assertThat(StoryService.sideHeadlines(List.of(
+                failedLeft, leanLeft, laterLeft, blankCenter, center, untracked, right)))
+                .extracting(SideHeadlineDto::side, SideHeadlineDto::outletName, SideHeadlineDto::title)
+                .containsExactly(
+                        tuple("LEFT", "CNN", "Lean left headline"),
+                        tuple("CENTER", "Reuters", "Center headline"),
+                        tuple("RIGHT", "Fox News", "Right headline"));
+    }
+
+    @Test
     void blankUrlsAreRejected() {
         assertThatThrownBy(() -> service.create(new CreateStoryRequest("T", List.of("  \n"))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("URL");
+    }
+
+    private static Article article(
+            String url,
+            String domain,
+            Bias bias,
+            String outletName,
+            String title,
+            Article.FetchStatus status) {
+        Article article = new Article(url, domain);
+        article.setOutlet(new Outlet(domain, outletName, bias));
+        article.setTitle(title);
+        article.setFetchStatus(status);
+        return article;
     }
 
     private static ArticleFetchService.FetchResult ok(String title) {

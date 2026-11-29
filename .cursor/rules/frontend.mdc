@@ -6,6 +6,7 @@ alwaysApply: false
 
 # Frontend
 
+- The screen is an intelligent news platform: a briefing first, sources around it. Outlet labels and the coverage curve arrange that reading. Do not add copy or views whose job is fact-checking or rating bias.
 - Standalone components. HTTP only in `story-api.service.ts` (`list`, `get`, `create`). `app.config.ts` may call `provideHttpClient`.
 - Do not import `@angular/common/http` from a component. ESLint says to use `StoryApiService`.
 - Bias percents come from `BiasDistribution` (`leftPct`, `centerPct`, `rightPct`). Do not divide counts in a template.

@@ -7,7 +7,7 @@ import {
   defaultArticle,
   factCheckUrl,
   leadSentence,
-  spectrumOrder
+  spectrumOrder,
 } from '../../bias-axis';
 import { BiasDistributionComponent } from '../../bias-distribution/bias-distribution.component';
 import { Article, BiasSide, Story } from '../../models';
@@ -24,10 +24,9 @@ interface BriefingLine {
 
 @Component({
   selector: 'app-story',
-  standalone: true,
   imports: [RouterLink, StoryArticleTrackComponent, BiasDistributionComponent],
   templateUrl: './story.component.html',
-  styleUrl: './story.component.css'
+  styleUrl: './story.component.css',
 })
 export class StoryComponent implements OnInit, OnDestroy {
   story: Story | null = null;
@@ -40,44 +39,46 @@ export class StoryComponent implements OnInit, OnDestroy {
   readonly overviewSides: { id: BiasSide; label: string }[] = [
     { id: 'LEFT', label: 'Left' },
     { id: 'CENTER', label: 'Center' },
-    { id: 'RIGHT', label: 'Right' }
+    { id: 'RIGHT', label: 'Right' },
   ];
 
   private routeSub?: Subscription;
 
   constructor(
     private route: ActivatedRoute,
-    private api: StoryApiService
+    private api: StoryApiService,
   ) {}
 
   ngOnInit(): void {
-    this.routeSub = this.route.paramMap.pipe(
-      switchMap((params) => {
-        const raw = params.get('id');
-        const id = Number(raw);
-        this.resetForNavigation();
-        if (!raw || !Number.isFinite(id) || id <= 0) {
-          this.loading = false;
-          this.error = 'Story not found.';
-          return EMPTY;
-        }
-        return this.api.get(id).pipe(
-          catchError(() => {
-            this.story = null;
+    this.routeSub = this.route.paramMap
+      .pipe(
+        switchMap((params) => {
+          const raw = params.get('id');
+          const id = Number(raw);
+          this.resetForNavigation();
+          if (!raw || !Number.isFinite(id) || id <= 0) {
             this.loading = false;
             this.error = 'Story not found.';
             return EMPTY;
-          })
-        );
-      })
-    ).subscribe((story) => {
-      this.story = story;
-      this.articles = spectrumOrder(story.articles);
-      const picked = defaultArticle(this.articles);
-      this.selectedArticleId = picked?.id ?? null;
-      this.overviewSide = (picked && biasSide(picked.bias)) || 'CENTER';
-      this.loading = false;
-    });
+          }
+          return this.api.get(id).pipe(
+            catchError(() => {
+              this.story = null;
+              this.loading = false;
+              this.error = 'Story not found.';
+              return EMPTY;
+            }),
+          );
+        }),
+      )
+      .subscribe((story) => {
+        this.story = story;
+        this.articles = spectrumOrder(story.articles);
+        const picked = defaultArticle(this.articles);
+        this.selectedArticleId = picked?.id ?? null;
+        this.overviewSide = (picked && biasSide(picked.bias)) || 'CENTER';
+        this.loading = false;
+      });
   }
 
   ngOnDestroy(): void {
@@ -87,13 +88,15 @@ export class StoryComponent implements OnInit, OnDestroy {
   briefing(): BriefingLine[] {
     return centerFirst(this.articles)
       .filter((article) => biasSide(article.bias) === this.overviewSide)
-      .filter((article) => article.fetchStatus === 'OK' && !!article.excerpt?.trim())
+      .filter(
+        (article) => article.fetchStatus === 'OK' && !!article.excerpt?.trim(),
+      )
       .map((article) => ({
         id: article.id,
         text: leadSentence(article.excerpt!),
         outlet: article.outletName,
         url: article.url,
-        bias: article.bias
+        bias: article.bias,
       }));
   }
 
@@ -103,7 +106,9 @@ export class StoryComponent implements OnInit, OnDestroy {
 
   setOverviewSide(side: BiasSide): void {
     this.overviewSide = side;
-    const match = this.articles.find((article) => biasSide(article.bias) === side);
+    const match = this.articles.find(
+      (article) => biasSide(article.bias) === side,
+    );
     if (match) {
       this.selectArticle(match.id);
       return;
@@ -127,11 +132,14 @@ export class StoryComponent implements OnInit, OnDestroy {
     const index = order.indexOf(this.overviewSide);
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
-      const next = event.key === 'ArrowRight'
-        ? order[(index + 1) % order.length]
-        : order[(index - 1 + order.length) % order.length];
+      const next =
+        event.key === 'ArrowRight'
+          ? order[(index + 1) % order.length]
+          : order[(index - 1 + order.length) % order.length];
       this.setOverviewSide(next);
-      queueMicrotask(() => document.getElementById(`overview-${next}`)?.focus());
+      queueMicrotask(() =>
+        document.getElementById(`overview-${next}`)?.focus(),
+      );
     }
   }
 

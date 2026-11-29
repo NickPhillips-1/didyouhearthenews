@@ -9,16 +9,18 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * A single article fetched from a URL. Its story may be null (a future RSS job
- * inserts articles before clustering assigns a story); manual paste always
- * sets one.
+ * One URL on one briefing story. Paste-a-story always sets the story.
+ * Ingest does not write this table. {@code outlet_key} is null when the
+ * domain is untracked; {@code domain} stays on the row.
  */
 @Entity
-@Table(name = "articles")
+@Table(name = "fact_article")
 public class Article {
 
     public enum FetchStatus {
@@ -27,7 +29,12 @@ public class Article {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "article_key")
     private Long id;
+
+    /** UTC date key for {@link #publishedAt}, or null when the instant is absent. */
+    @Column(name = "published_date_key")
+    private Integer publishedDateKey;
 
     @Column(nullable = false, length = 2000)
     private String url;
@@ -44,11 +51,11 @@ public class Article {
     private Instant publishedAt;
 
     @ManyToOne
-    @JoinColumn(name = "outlet_id")
+    @JoinColumn(name = "outlet_key")
     private Outlet outlet;
 
     @ManyToOne
-    @JoinColumn(name = "story_id")
+    @JoinColumn(name = "story_key", nullable = false)
     private Story story;
 
     @Enumerated(EnumType.STRING)
@@ -62,6 +69,12 @@ public class Article {
     private String domain;
 
     protected Article() {
+    }
+
+    @PrePersist
+    @PreUpdate
+    void fillPublishedDate() {
+        publishedDateKey = publishedAt == null ? null : DateKeys.toKey(publishedAt);
     }
 
     public Article(String url, String domain) {
@@ -107,6 +120,10 @@ public class Article {
 
     public Instant getPublishedAt() {
         return publishedAt;
+    }
+
+    public Integer getPublishedDateKey() {
+        return publishedDateKey;
     }
 
     public void setPublishedAt(Instant publishedAt) {

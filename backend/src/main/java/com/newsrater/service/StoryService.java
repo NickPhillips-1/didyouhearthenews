@@ -1,15 +1,19 @@
 package com.newsrater.service;
 
 import com.newsrater.dto.CreateStoryRequest;
+import com.newsrater.dto.SideHeadlineDto;
 import com.newsrater.dto.StoryDto;
 import com.newsrater.dto.StorySummaryDto;
 import com.newsrater.model.Article;
+import com.newsrater.model.Bias;
 import com.newsrater.model.Outlet;
 import com.newsrater.model.Story;
 import com.newsrater.repository.StoryRepository;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,10 +77,17 @@ public class StoryService {
     @Transactional(readOnly = true)
     public List<StorySummaryDto> list() {
         return stories.findAllByOrderByCreatedAtDesc().stream()
-                .map(s -> StorySummaryDto.from(
-                        s,
-                        distributionService.compute(s.getArticles()),
-                        pickLeadImageUrl(s.getArticles())))
+                .map(s -> {
+                    var articles = s.getArticles();
+                    return StorySummaryDto.from(
+                            s,
+                            distributionService.compute(articles),
+                            pickLeadImageUrl(articles),
+                            CoverageComparison.lede(articles),
+                            CoverageComparison.difference(articles),
+                            CoverageComparison.sources(articles),
+                            sideHeadlines(articles));
+                })
                 .toList();
     }
 
@@ -135,6 +146,38 @@ public class StoryService {
             }
         }
         return result;
+    }
+
+    /**
+     * First fetched-ok headline with a title for each Left, Center, and Right
+     * bucket. Lean Left counts as Left, and Lean Right as Right. Untracked
+     * outlets and failed fetches are skipped. Order is Left, Center, Right.
+     */
+    static List<SideHeadlineDto> sideHeadlines(List<Article> articles) {
+        if (articles == null) {
+            return List.of();
+        }
+        Map<Bias.Side, SideHeadlineDto> picked = new EnumMap<>(Bias.Side.class);
+        for (Article article : articles) {
+            if (article.getFetchStatus() != Article.FetchStatus.OK || isBlank(article.getTitle())) {
+                continue;
+            }
+            Bias.Side side = article.bias().side();
+            if (side == null || picked.containsKey(side)) {
+                continue;
+            }
+            Outlet outlet = article.getOutlet();
+            String outletName = outlet != null ? outlet.getName() : article.getDomain();
+            picked.put(side, new SideHeadlineDto(side.name(), outletName, article.getTitle().trim()));
+        }
+        List<SideHeadlineDto> headlines = new ArrayList<>();
+        for (Bias.Side side : Bias.Side.values()) {
+            SideHeadlineDto headline = picked.get(side);
+            if (headline != null) {
+                headlines.add(headline);
+            }
+        }
+        return List.copyOf(headlines);
     }
 
     /**

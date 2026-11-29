@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "dedupKey": "story-1",
+      "canonicalUrl": "https://example.com/city-council",
+      "headline": "Council adopts the budget",
+      "excerpt": "Members voted 7 to 2.",
+      "imageUrl": "https://example.com/budget.jpg",
+      "byline": "Ada Lovelace",
+      "body": "The council adopted the budget.",
+      "publishedAt": "2024-06-01T15:00:00Z",
+      "contentUpdatedAt": "2024-06-01T15:00:00Z"
+    },
+    {
+      "dedupKey": "story-2",
+      "canonicalUrl": "https://example.com/river",
+      "headline": "River crests downtown",
+      "excerpt": "The river reached 18 feet.",
+      "publishedAt": "2024-06-02T15:00:00Z",
+      "contentUpdatedAt": "2024-06-02T15:00:00Z"
+    }
+  ]
+}

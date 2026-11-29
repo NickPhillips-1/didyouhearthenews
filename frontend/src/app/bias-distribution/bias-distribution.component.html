@@ -18,8 +18,8 @@
             <button
               type="button"
               class="mark"
-              [class.is-current]="article.id === activeId"
-              [attr.aria-current]="article.id === activeId ? 'true' : null"
+              [class.is-current]="article.id === selectedId"
+              [attr.aria-current]="article.id === selectedId ? 'true' : null"
               [attr.aria-label]="article.outletName + ', ' + article.biasLabel"
               (click)="choose(article.id)"
             >

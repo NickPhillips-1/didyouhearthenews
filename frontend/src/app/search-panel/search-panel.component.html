@@ -1,0 +1,90 @@
+<div class="search-layer" [class.is-closing]="closing">
+  <button #backdrop type="button" class="search-backdrop" aria-label="Close search" tabindex="-1" (click)="close()"></button>
+  <div
+    #panel
+    class="search-panel"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Search stories"
+    (keydown)="onKeydown($event)"
+  >
+    <label class="search-field">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.75"/>
+        <path d="M15.5 15.5 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+      </svg>
+      <input
+        #queryInput
+        type="search"
+        autocomplete="off"
+        placeholder="Search stories, topics and sources..."
+        aria-label="Search stories, topics and sources"
+        [value]="query"
+        (input)="onInput($event)"
+      />
+    </label>
+
+    <div class="search-results">
+      @if (loading) {
+        <p class="search-status">Loading…</p>
+      } @else if (error) {
+        <p class="search-status" role="alert">{{ error }}</p>
+      } @else if (query.trim() && topicHits.length === 0 && storyHits.length === 0) {
+        <p class="search-status">No matches for “{{ query.trim() }}”.</p>
+      } @else if (!query.trim() && storyHits.length === 0) {
+        <p class="search-status">No stories yet.</p>
+      } @else {
+        @if (topicHits.length) {
+          <p class="search-kicker">Topics</p>
+          <ul class="search-list">
+            @for (hit of topicHits; track hit.key; let i = $index) {
+              <li>
+                <a
+                  class="search-row"
+                  [id]="'search-hit-' + i"
+                  [class.is-active]="activeIndex === i"
+                  [routerLink]="['/']"
+                  [queryParams]="topicParams(hit)"
+                  (mouseenter)="activeIndex = i"
+                  (click)="close()"
+                >
+                  <span class="search-mark" aria-hidden="true">#</span>
+                  <span class="search-copy">
+                    <span class="search-title">{{ hit.label }}</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+        @if (storyHeading) {
+          <p class="search-kicker">{{ storyHeading }}</p>
+          <ul class="search-list">
+            @for (story of storyHits; track story.id; let i = $index) {
+              <li>
+                <a
+                  class="search-row"
+                  [id]="'search-hit-' + (topicHits.length + i)"
+                  [class.is-active]="activeIndex === topicHits.length + i"
+                  [routerLink]="['/stories', story.id]"
+                  (mouseenter)="activeIndex = topicHits.length + i"
+                  (click)="close()"
+                >
+                  <span class="search-thumb">
+                    @if (showImage(story)) {
+                      <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
+                    }
+                  </span>
+                  <span class="search-copy">
+                    <span class="search-title">{{ story.title }}</span>
+                    <span class="search-meta">{{ meta(story) }}</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </div>
+  </div>
+</div>

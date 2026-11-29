@@ -6,114 +6,91 @@
   } @else if (stories.length === 0) {
     <p class="muted" role="status">No stories yet.</p>
   } @else if (visibleStories.length === 0) {
-    <p class="muted">No stories match {{ activeTopicLabel }}.</p>
+    <p class="muted">No stories match {{ emptyMatchLabel }}.</p>
   } @else if (lead) {
-    <div class="front-top">
-      <div class="front-main">
-        <a class="lead" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
-          @if (showImage(lead)) {
-            <div class="thumb thumb--lead">
-              <img [src]="lead.imageUrl" alt="" (error)="hideImage(lead.id)" />
-            </div>
-          }
-          <p class="kicker">{{ activeTopicLabel }}</p>
+    <article class="hero" [class.hero--text]="!showImage(lead)">
+      <div class="hero-copy">
+        <a class="hero-title" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
           <h1 class="story-title story-title--lead">{{ lead.title }}</h1>
         </a>
-
-        @if (developingStories.length > 0) {
-          <section class="developing" aria-label="Developing">
-            <h2>Developing</h2>
-            <ul>
-              @for (story of developingStories; track story.id) {
-                <li>
-                  <a [routerLink]="['/stories', story.id]">{{ story.title }}</a>
-                </li>
-              }
-            </ul>
+        @if (lead.summary) {
+          <p class="dek">{{ lead.summary }}</p>
+        }
+        <app-bias-bar [distribution]="lead.distribution" appearance="strip"></app-bias-bar>
+        @if (countLine(lead); as counts) {
+          <p class="counts">{{ counts }}</p>
+        }
+        @if (sourceNames(lead); as names) {
+          <p class="source-names">{{ names }}</p>
+        }
+        @if (unratedLine(lead); as unrated) {
+          <p class="unrated">{{ unrated }}</p>
+        }
+        @if (differences(lead); as points) {
+          <section class="differs" aria-label="How coverage differs">
+            <h2>How coverage differs</h2>
+            @for (point of points; track point.url) {
+              <p class="differs-point" [attr.data-side]="point.side">
+                <a [href]="point.url" target="_blank" rel="noopener">
+                  <span class="differs-outlet">{{ point.outletName }}</span>
+                  {{ point.text }}
+                </a>
+              </p>
+            }
           </section>
         }
-
-        @if (columnStories.length > 0) {
-          <div class="column-stack">
-            @for (story of columnStories; track story.id) {
-              <a class="stack-item" [routerLink]="['/stories', story.id]">
-                <h2 class="story-title">{{ story.title }}</h2>
-                <app-bias-bar [distribution]="story.distribution" appearance="strip"></app-bias-bar>
-                <p class="source-count source-count--below">{{ sourceCount(story.articleCount) }}</p>
-              </a>
-            }
-          </div>
-        }
+        <a class="compare" [routerLink]="['/stories', lead.id]">Compare coverage</a>
       </div>
+      @if (showImage(lead)) {
+        <a class="hero-photo" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Photo for ' + lead.title">
+          <img [src]="lead.imageUrl" alt="" (error)="hideImage(lead.id)" />
+        </a>
+      }
+    </article>
 
-      <aside class="news-rail" aria-label="Top news stories">
-        @if (leadCurve) {
-          <a
-            class="rail-curve"
-            [routerLink]="['/stories', lead.id]"
-            [attr.aria-label]="'Bias distribution for ' + lead.title"
-          >
-            <app-bias-distribution
-              [articles]="leadCurve.articles"
-              [distribution]="leadCurve.distribution"
-              [interactive]="false"
-            ></app-bias-distribution>
-          </a>
-        }
-        <h2>Top News Stories</h2>
-        <ul>
-          @for (story of railStories; track story.id) {
-            <li>
-              <a
-                class="rail-item"
-                [class.is-current]="story.id === lead.id"
-                [routerLink]="['/stories', story.id]"
-              >
-                <span class="rail-title">{{ story.title }}</span>
-                <span class="rail-meta">
-                  <span class="rail-bar" aria-hidden="true">
-                    @if (story.distribution.trackedTotal > 0) {
-                      @if (story.distribution.leftPct > 0) {
-                        <span class="seg left" [style.flex-grow]="story.distribution.leftPct"></span>
-                      }
-                      @if (story.distribution.centerPct > 0) {
-                        <span class="seg center" [style.flex-grow]="story.distribution.centerPct"></span>
-                      }
-                      @if (story.distribution.rightPct > 0) {
-                        <span class="seg right" [style.flex-grow]="story.distribution.rightPct"></span>
-                      }
-                    }
-                  </span>
-                  <span class="rail-coverage">{{ coverageLine(story) }}</span>
-                </span>
-              </a>
-            </li>
-          }
-        </ul>
-      </aside>
-    </div>
-
-    @if (restStories.length > 0) {
-      <section class="more">
+    @if (blindspotStories.length > 0) {
+      <section id="blindspot" class="band" aria-label="Gaps">
         <div class="section-rule">
-          <h2>More top stories</h2>
-          <span class="section-note">Illustrative stories</span>
+          <h2>Gaps</h2>
+          <span class="section-note">Stories covered mostly by one side.</span>
         </div>
-        <div class="more-grid">
-          @for (story of restStories; track story.id) {
-            <a class="more-item" [routerLink]="['/stories', story.id]">
-              @if (showImage(story)) {
-                <div class="thumb thumb--more">
-                  <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
-                </div>
-              }
-              <h2 class="story-title">{{ story.title }}</h2>
-              <app-bias-bar [distribution]="story.distribution" appearance="strip"></app-bias-bar>
-              <p class="source-count source-count--below">{{ sourceCount(story.articleCount) }}</p>
-            </a>
+        <div class="card-grid">
+          @for (story of blindspotStories; track story.id) {
+            <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story }"></ng-container>
+          }
+        </div>
+      </section>
+    }
+
+    @if (feedStories.length > 0) {
+      <section class="band" aria-label="More stories">
+        <div class="section-rule">
+          <h2>More stories</h2>
+        </div>
+        <div class="card-grid">
+          @for (story of feedStories; track story.id) {
+            <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story }"></ng-container>
           }
         </div>
       </section>
     }
   }
 </section>
+
+<ng-template #storyCard let-story>
+  <a class="card" [routerLink]="['/stories', story.id]">
+    @if (showImage(story)) {
+      <div class="thumb thumb--card">
+        <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
+      </div>
+    }
+    <h2 class="story-title">{{ story.title }}</h2>
+    <app-bias-bar [distribution]="story.distribution" appearance="strip"></app-bias-bar>
+    @if (countLine(story); as counts) {
+      <p class="source-count">{{ counts }}</p>
+    }
+    @if (unratedLine(story); as unrated) {
+      <p class="source-count">{{ unrated }}</p>
+    }
+  </a>
+</ng-template>
