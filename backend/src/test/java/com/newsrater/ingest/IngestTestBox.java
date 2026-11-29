@@ -47,7 +47,7 @@ public final class IngestTestBox implements AutoCloseable {
         this.reconciler = context.getBean(SourceReconciler.class);
     }
 
-    static DataSource emptyDatabase() {
+    public static DataSource emptyDatabase() {
         DriverManagerDataSource ds = new DriverManagerDataSource();
         ds.setDriverClassName("org.h2.Driver");
         ds.setUrl("jdbc:h2:mem:" + UUID.randomUUID().toString().replace("-", "")
@@ -57,7 +57,7 @@ public final class IngestTestBox implements AutoCloseable {
         return ds;
     }
 
-    static void migrate(DataSource ds) {
+    public static void migrate(DataSource ds) {
         Flyway.configure()
                 .dataSource(ds)
                 .locations("classpath:com/newsrater/db")

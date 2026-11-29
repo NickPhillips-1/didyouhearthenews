@@ -1,5 +1,6 @@
 package com.newsrater.ingest.fetch;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.newsrater.ingest.fetch.HttpsFetchClient.TransportResult;
@@ -56,9 +57,5 @@ class HttpsFetchClientTest {
                 .isInstanceOf(IngestFetchException.class)
                 .hasMessage("hop-cap");
         assertThat(hops.get()).isLessThanOrEqualTo(HttpsFetchClient.MAX_HOPS);
-    }
-
-    private static void assertThat(int value) {
-        org.assertj.core.api.Assertions.assertThat(value).isLessThanOrEqualTo(HttpsFetchClient.MAX_HOPS);
     }
 }

@@ -2,6 +2,7 @@ package com.newsrater.ingest.fetch;
 
 import com.newsrater.ingest.PreparedItem;
 import com.newsrater.ingest.RejectCodes;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.jsoup.nodes.Document;

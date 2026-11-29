@@ -1,6 +1,7 @@
 package com.newsrater.ingest.fetch;
 
 import com.newsrater.ingest.PreparedItem;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.jsoup.nodes.Document;
@@ -31,7 +32,7 @@ public class RssFeedParser {
             if (image == null) {
                 image = attrEnding(item, "thumbnail", "url");
             }
-            String body = FeedTexts.childEnding(item, "encoded");
+            String encoded = FeedTexts.childEnding(item, "encoded");
             Instant published = FeedTexts.timestamp(FeedTexts.text(item, "pubDate"));
             items.add(FeedTexts.item(
                     FeedTexts.text(item, "guid"),
@@ -41,7 +42,7 @@ public class RssFeedParser {
                     FeedTexts.text(item, "description"),
                     image,
                     first(FeedTexts.text(item, "author"), FeedTexts.childEnding(item, "creator")),
-                    body,
+                    encoded,
                     published,
                     published));
         }

@@ -27,7 +27,7 @@ public class IngestScheduler {
         this.schedulers = schedulers;
     }
 
-    @Scheduled(fixedDelayString = "${news-rater.ingest.poll-delay:60s}")
+    @Scheduled(fixedDelayString = "${news-rater.ingest.poll-delay:60000}")
     public void poll() {
         if (!flags.isIngest() || arguments.containsOption("ingest.source")) {
             return;
