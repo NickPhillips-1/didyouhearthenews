@@ -1,11 +1,7 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { logoForDomain, skinForDomain } from '../article-card/outlet-skins';
-import { BIAS_AXIS, biasSide } from '../bias-axis';
+import { BIAS_AXIS } from '../bias-axis';
 import { Article, BiasDistribution } from '../models';
-import { BIAS_MOCK_ARTICLES } from './mock-articles';
-
-/** Fills empty bias columns with catalog outlets so the chart can be reviewed. */
-const SHOW_MOCK_SOURCES = true;
 
 interface Column {
   id: string;
@@ -22,9 +18,8 @@ const VISIBLE = 4;
   templateUrl: './bias-distribution.component.html',
   styleUrl: './bias-distribution.component.css'
 })
-export class BiasDistributionComponent implements OnChanges {
+export class BiasDistributionComponent {
   private readonly hiddenLogos = new Set<string>();
-  private previewId: number | null = null;
 
   @Input({ required: true }) articles: Article[] = [];
   @Input() distribution: BiasDistribution | null = null;
@@ -33,20 +28,9 @@ export class BiasDistributionComponent implements OnChanges {
   @Input() interactive = true;
   @Output() selectArticle = new EventEmitter<number>();
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['selectedId'] && !changes['selectedId'].firstChange) {
-      this.previewId = null;
-    }
-  }
-
-  get activeId(): number | null {
-    return this.previewId ?? this.selectedId;
-  }
-
   get columns(): Column[] {
-    const articles = this.shownArticles;
     return BIAS_AXIS.map((point) => {
-      const matches = articles.filter((article) => article.bias === point.id);
+      const matches = this.articles.filter((article) => article.bias === point.id);
       return {
         id: point.id,
         shown: matches.slice(0, VISIBLE),
@@ -56,7 +40,7 @@ export class BiasDistributionComponent implements OnChanges {
   }
 
   get summary(): string {
-    const dist = this.activeDistribution;
+    const dist = this.distribution;
     if (!dist || dist.trackedTotal === 0) {
       return 'No tracked sources';
     }
@@ -71,7 +55,7 @@ export class BiasDistributionComponent implements OnChanges {
   }
 
   get barSides(): { id: string; label: string; pct: number }[] {
-    const dist = this.activeDistribution;
+    const dist = this.distribution;
     if (!dist) {
       return [];
     }
@@ -108,60 +92,6 @@ export class BiasDistributionComponent implements OnChanges {
   }
 
   choose(id: number): void {
-    if (id < 0) {
-      this.previewId = id;
-      return;
-    }
-    this.previewId = null;
     this.selectArticle.emit(id);
   }
-
-  private get shownArticles(): Article[] {
-    if (!SHOW_MOCK_SOURCES) {
-      return this.articles;
-    }
-    const domains = new Set(this.articles.map((article) => article.domain));
-    const extras = BIAS_MOCK_ARTICLES.filter((article) => !domains.has(article.domain));
-    return [...this.articles, ...extras];
-  }
-
-  private get activeDistribution(): BiasDistribution | null {
-    if (!SHOW_MOCK_SOURCES) {
-      return this.distribution;
-    }
-    return distributionFrom(this.shownArticles);
-  }
-}
-
-function distributionFrom(articles: Article[]): BiasDistribution {
-  let left = 0;
-  let center = 0;
-  let right = 0;
-  let untracked = 0;
-  for (const article of articles) {
-    const side = biasSide(article.bias);
-    if (side === 'LEFT') {
-      left++;
-    } else if (side === 'CENTER') {
-      center++;
-    } else if (side === 'RIGHT') {
-      right++;
-    } else {
-      untracked++;
-    }
-  }
-  const tracked = left + center + right;
-  const leftPct = tracked === 0 ? 0 : Math.round((left * 100) / tracked);
-  const centerPct = tracked === 0 ? 0 : Math.round((center * 100) / tracked);
-  const rightPct = tracked === 0 ? 0 : Math.max(0, 100 - leftPct - centerPct);
-  return {
-    left,
-    center,
-    right,
-    untracked,
-    trackedTotal: tracked,
-    leftPct,
-    centerPct,
-    rightPct
-  };
 }

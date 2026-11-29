@@ -1,6 +1,8 @@
 # Did you hear the news
 
-Angular 18 UI in `frontend/`. Spring Boot 3 / Java 21 API in `backend/`. One event, several outlet URLs. Bias belongs to the outlet. The brand is "Did you hear the news". Packages stay `com.newsrater`.
+Angular 18 UI in `frontend/`. Spring Boot 3 / Java 21 API in `backend/`. An intelligent news platform: one event, read once, with the outlets that covered it arranged around that reading. The brand is "Did you hear the news". Packages stay `com.newsrater`.
+
+Write and design for a platform a reader opens to understand an event. The briefing is the product. Sources, the coverage curve, and outlet labels exist so the reader can move from that briefing into the original reporting. Outlet lean is a demo catalog used to arrange coverage. Keep it in the background. Do not make the surface a bias chart, a media-rating guide, or a fact checker. A "search fact checks" link may stay as a utility; it is not the job of the product.
 
 This is not an Electron app. Do not add `electron-main/`, Dune APIs, or React `useEffect` rules.
 
@@ -43,7 +45,7 @@ When a correction repeats, change the check, then this row. `/correct` does that
 | Story-create ordering (empty rejected, fail still stored, untracked off the bar) | `formal/tla` via `scripts/run-tla.sh`, read with `/statechart` |
 | Home empty state renders | `scripts/control-news-rater` feature `home-list` |
 
-Judgment, not a check: bias ratings are a demo catalog; do not treat them as measured. `CLUSTERED` is reserved. Do not add an LLM summarizer unless the task asks.
+Judgment, not a check: bias ratings are a demo catalog; do not treat them as measured, and do not let them become the product story. `CLUSTERED` is reserved. Do not add an LLM summarizer unless the task asks.
 
 ## Prove it
 

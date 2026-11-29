@@ -146,7 +146,7 @@ h2 {
 }
 
 .mark:focus-visible {
-  outline: 2px solid var(--story-focus, #0047bb);
+  outline: 2px solid var(--story-focus, var(--color-focus-ring));
   outline-offset: 2px;
 }
 

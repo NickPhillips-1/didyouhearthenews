@@ -1,9 +1,9 @@
 ---
 name: news-rater-frontend
 description: >
-  Angular 18 frontend for Did you hear the news, an intelligent news product:
-  one event shown once, with Left / Center / Right coverage. Story list and
-  detail, article cards, bias distribution bar, outlet styling. Use when
+  Angular 18 frontend for Did you hear the news, an intelligent news platform:
+  one event read once, with outlets arranged around that briefing. Story list
+  and detail, article track, coverage curve as a reading aid. Use when
   editing frontend/, Angular components, StoryApiService, bias-bar,
   article-card, or the /api proxy.
 ---
@@ -12,9 +12,11 @@ description: >
 
 Repo-wide rules, the rule table, and how to prove a change live in the root [AGENTS.md](../../../../AGENTS.md). This file is the frontend map. If they disagree, AGENTS.md and the lint check win.
 
-Intelligent news. The reader sees one event, then how Left, Center, and Right outlets covered it. The brand in the masthead is "Did you hear the news". The repo folder is still `news-rater`.
+Intelligent news platform. The reader opens one event and reads it. Outlets sit around that briefing so they can follow a line back to the original reporting. The coverage curve and outlet labels arrange that reading. They stay secondary to the story. The brand in the masthead is "Did you hear the news". The repo folder is still `news-rater`.
 
-Angular 18 app that lists stories, creates one from pasted URLs, and shows that coverage. The API is the Spring app in `backend/`. See `backend/.agents/skills/news-rater-backend` for DTOs, ingestion, and bias rules.
+Copy, empty states, and new surfaces should sound like a place to read the news. Keep fact-check links and Left/Center/Right labels as quiet utilities. Do not add screens whose purpose is rating outlets or checking claims.
+
+Angular 18 app that lists stories, creates one from pasted URLs, and shows that reading. The API is the Spring app in `backend/`. See `backend/.agents/skills/news-rater-backend` for DTOs, ingestion, and how outlet labels are stored.
 
 ## Run
 
@@ -58,7 +60,7 @@ Home pastes URLs into a textarea and sends them as `urls`. Title is optional.
 When a response field is added or renamed, update `models.ts` and the backend DTO in the same change. Shapes today:
 
 - `Story`: `id`, `title`, `summary`, `origin`, `createdAt`, `distribution`, `articles`.
-- `StorySummary`: `id`, `title`, `createdAt`, `articleCount`, `distribution`, `imageUrl`.
+- `StorySummary`: `id`, `title`, `createdAt`, `articleCount`, `distribution`, `imageUrl`, `summary`, `difference` (`CoveragePoint`: `side`, `outletName`, `text`, `url`), `sources` (`RatedSource`: `side`, `outletName`), `sides` (`SideHeadline`: `side`, `outletName`, `title`).
 - `Article`: `id`, `url`, `domain`, `title`, `excerpt`, `imageUrl`, `publishedAt`, `outletName`, `bias`, `biasLabel`, `fetchStatus` (`OK` | `FAILED`), `fetchError`.
 - `BiasDistribution`: counts `left`, `center`, `right`, `untracked`, `trackedTotal`, percents `leftPct`, `centerPct`, `rightPct`.
 
@@ -66,7 +68,7 @@ Percents are of tracked articles. `untracked` is a count, not part of the bar. `
 
 ## UI
 
-Home shows a lead story (`stories[0]`), two side stories, and the rest of the list. Creating a story navigates to the new story page on success and surfaces the error string on failure.
+Home leads with the headline, a one-sentence summary, the bias bar, and rated counts such as "1 Center · 1 Right". Unrated outlets are a separate count. When two sides lead with different facts, "How coverage differs" quotes each lede and links the article. Compare coverage opens the story. The photo sits beside that copy and drops below it on a narrow screen. A blindspot row follows for a non-lead story whose Left or Right percent is at least 60 and strictly the largest. Creating a story navigates to the new story page on success and surfaces the error string on failure.
 
 `BiasBarComponent` reads `BiasDistribution` percents. Do not recompute sides in the template from raw article bias unless the task is to change that contract.
 

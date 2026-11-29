@@ -2,6 +2,7 @@ package com.newsrater.dto;
 
 import com.newsrater.model.Story;
 import java.time.Instant;
+import java.util.List;
 
 /** Lightweight story row for the home list. */
 public record StorySummaryDto(
@@ -10,16 +11,31 @@ public record StorySummaryDto(
         Instant createdAt,
         int articleCount,
         BiasDistributionDto distribution,
-        String imageUrl
+        String imageUrl,
+        String summary,
+        List<CoveragePointDto> difference,
+        List<RatedSourceDto> sources,
+        List<SideHeadlineDto> sides
 ) {
-    public static StorySummaryDto from(Story story, BiasDistributionDto distribution, String imageUrl) {
+    public static StorySummaryDto from(
+            Story story,
+            BiasDistributionDto distribution,
+            String imageUrl,
+            String summary,
+            List<CoveragePointDto> difference,
+            List<RatedSourceDto> sources,
+            List<SideHeadlineDto> sides) {
         return new StorySummaryDto(
                 story.getId(),
                 story.getTitle(),
                 story.getCreatedAt(),
                 story.getArticles().size(),
                 distribution,
-                imageUrl
+                imageUrl,
+                summary,
+                difference,
+                sources,
+                sides
         );
     }
 }
