@@ -3,6 +3,7 @@ package com.newsrater.ingest;
 import com.newsrater.ingest.fetch.AtomFeedParser;
 import com.newsrater.ingest.fetch.FixtureParser;
 import com.newsrater.ingest.fetch.HttpsFetchClient;
+import com.newsrater.ingest.fetch.NewsSitemapParser;
 import com.newsrater.ingest.fetch.RssFeedParser;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -131,6 +132,11 @@ public final class IngestTestBox implements AutoCloseable {
         }
 
         @Bean
+        NewsSitemapParser newsSitemapParser() {
+            return new NewsSitemapParser();
+        }
+
+        @Bean
         FixtureParser fixtureParser() {
             return new FixtureParser();
         }
@@ -139,8 +145,10 @@ public final class IngestTestBox implements AutoCloseable {
         IngestPipeline ingestPipeline(IngestSettings ingestSettings, JdbcTemplate jdbc,
                                       IngestLeaseService leases, IngestPageWriter writer,
                                       RawPayloadStore raw, HttpsFetchClient client,
-                                      RssFeedParser rss, AtomFeedParser atom, FixtureParser fixtures) {
-            return new IngestPipeline(ingestSettings, jdbc, leases, writer, raw, client, rss, atom, fixtures);
+                                      RssFeedParser rss, AtomFeedParser atom, NewsSitemapParser newsSitemap,
+                                      FixtureParser fixtures) {
+            return new IngestPipeline(ingestSettings, jdbc, leases, writer, raw, client, rss, atom,
+                    newsSitemap, fixtures);
         }
 
         @Bean

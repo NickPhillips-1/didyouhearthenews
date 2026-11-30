@@ -7,9 +7,12 @@ import com.newsrater.model.Article;
 import com.newsrater.model.Bias;
 import com.newsrater.model.Outlet;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
+import net.jqwik.api.Combinators;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
@@ -53,6 +56,54 @@ class BiasDistributionPropertiesTest {
         assertThat(after.untracked()).isEqualTo(before.untracked() + extra.size());
     }
 
+    @Property
+    void proposalFallbackCountsEachArticleOnceAndPercentsStillSum(@ForAll("fallbacks") List<Fallback> rows) {
+        List<Article> articles = new ArrayList<>();
+        Map<String, Bias> proposals = new HashMap<>();
+        int expectedLeft = 0;
+        int expectedCenter = 0;
+        int expectedRight = 0;
+        int expectedUntracked = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            Fallback row = rows.get(i);
+            String domain = "d" + i + ".example";
+            Article article = new Article("https://" + domain + "/a", domain);
+            if (row.catalog()) {
+                article.setOutlet(new Outlet(domain, "Outlet", row.catalogBias()));
+            }
+            articles.add(article);
+            if (row.proposal() != null) {
+                proposals.put(domain, row.proposal());
+            }
+            Bias.Side side = row.catalog()
+                    ? row.catalogBias().side()
+                    : row.proposal() == null ? null : row.proposal().side();
+            if (side == null) {
+                expectedUntracked++;
+            } else {
+                switch (side) {
+                    case LEFT -> expectedLeft++;
+                    case CENTER -> expectedCenter++;
+                    case RIGHT -> expectedRight++;
+                }
+            }
+        }
+
+        BiasDistributionDto dto = service.compute(articles, proposals);
+        assertThat(dto.left()).isEqualTo(expectedLeft);
+        assertThat(dto.center()).isEqualTo(expectedCenter);
+        assertThat(dto.right()).isEqualTo(expectedRight);
+        assertThat(dto.untracked()).isEqualTo(expectedUntracked);
+        assertThat(dto.trackedTotal()).isEqualTo(expectedLeft + expectedCenter + expectedRight);
+        assertThat(dto.untracked() + dto.trackedTotal()).isEqualTo(articles.size());
+        int sum = dto.leftPct() + dto.centerPct() + dto.rightPct();
+        if (dto.trackedTotal() == 0) {
+            assertThat(sum).isZero();
+        } else {
+            assertThat(sum).isEqualTo(100);
+        }
+    }
+
     @Provide
     Arbitrary<List<Article>> articles() {
         return article(true).list().ofMaxSize(40);
@@ -73,6 +124,22 @@ class BiasDistributionPropertiesTest {
                 ? Arbitraries.of(Bias.values())
                 : Arbitraries.of(Bias.LEFT, Bias.LEAN_LEFT, Bias.CENTER, Bias.LEAN_RIGHT, Bias.RIGHT);
         return bias.map(BiasDistributionPropertiesTest::articleFor);
+    }
+
+    @Provide
+    Arbitrary<List<Fallback>> fallbacks() {
+        Arbitrary<Bias> rated = Arbitraries.of(
+                Bias.LEFT, Bias.LEAN_LEFT, Bias.CENTER, Bias.LEAN_RIGHT, Bias.RIGHT);
+        Arbitrary<Bias> proposal = Arbitraries.of(
+                Bias.LEFT, Bias.LEAN_LEFT, Bias.CENTER, Bias.LEAN_RIGHT, Bias.RIGHT, Bias.UNTRACKED)
+                .injectNull(0.35);
+        return Combinators.combine(Arbitraries.of(true, false), rated, proposal)
+                .as(Fallback::new)
+                .list()
+                .ofMaxSize(24);
+    }
+
+    private record Fallback(boolean catalog, Bias catalogBias, Bias proposal) {
     }
 
     private static Article articleFor(Bias bias) {

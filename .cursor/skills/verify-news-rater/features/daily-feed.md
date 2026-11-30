@@ -5,7 +5,7 @@ Latest sits under the pasted stories. It lists articles from the last day, or sa
 ## Sub-features
 
 - `daily-feed-empty`: a fresh verify database shows region Latest, the empty copy "No articles in the last day.", and the home status "No stories yet". No requirement that NASA answer.
-- `daily-feed-items`: the Latest region lists a headline link with publisher and, when present, time, and no Left/Center/Right bar. Unmet on a fresh verify database.
+- `daily-feed-items`: the Latest region lists a headline link with publisher and, when present, time, and no Left/Center/Right bar. When the opened briefing has a real photo, that photo sits beside the headline. Unmet on a fresh verify database.
 
 ## How to get to it (user POV)
 
@@ -24,7 +24,7 @@ Preconditions: `up` and `doctor ok`. A fresh verify database has no stories and 
 - Action: read the accessible tree. Command: `scripts/control-news-rater aria`. Expect: a region named Latest, and a status whose name includes "No stories yet".
 - Action: capture the empty front page. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/daily-feed-empty.png`. Expect: the file exists after `down`.
 
-`daily-feed-items` is unmet on a fresh verify database. Do not seed through a hidden endpoint. Populated ingest rows are a precondition. When met, the Latest region lists a headline link with publisher and, when present, time, and no Left/Center/Right bar.
+`daily-feed-items` is unmet on a fresh verify database. Do not seed through a hidden endpoint. Populated ingest rows are a precondition. When met, the Latest region lists a headline link with publisher and, when present, time, and no Left/Center/Right bar. A real briefing photo for that URL sits beside the headline. A share default does not.
 
 ## Gotchas
 

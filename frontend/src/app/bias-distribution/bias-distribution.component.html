@@ -14,30 +14,18 @@
     @for (column of columns; track column.id) {
       <div class="col" [attr.data-bias]="column.id">
         @for (article of column.shown; track article.id) {
-          @if (interactive) {
-            <button
-              type="button"
-              class="mark"
-              [class.is-current]="article.id === selectedId"
-              [attr.aria-current]="article.id === selectedId ? 'true' : null"
-              [attr.aria-label]="article.outletName + ', ' + article.biasLabel"
-              (click)="choose(article.id)"
-            >
-              @if (logo(article); as src) {
-                <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
-              } @else {
-                {{ mark(article) }}
-              }
-            </button>
-          } @else {
-            <span class="mark">
-              @if (logo(article); as src) {
-                <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
-              } @else {
-                {{ mark(article) }}
-              }
-            </span>
-          }
+          <button
+            type="button"
+            class="mark"
+            [class.is-current]="article.id === selectedId"
+            [attr.aria-current]="article.id === selectedId ? 'true' : null"
+            [attr.aria-label]="article.outletName + ', ' + column.label"
+            (click)="choose(article.id)"
+          >
+            @if (logo(article); as src) {
+              <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+            }
+          </button>
         }
         @if (column.extra > 0) {
           <span class="extra">+{{ column.extra }}</span>

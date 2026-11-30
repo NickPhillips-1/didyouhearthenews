@@ -112,6 +112,10 @@
   color: var(--story-ink);
 }
 
+.headline-lean {
+  margin-top: 14px;
+}
+
 .lede {
   margin-top: 22px;
   padding-top: 18px;

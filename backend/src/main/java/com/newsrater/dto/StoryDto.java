@@ -14,10 +14,7 @@ public record StoryDto(
         BiasDistributionDto distribution,
         List<ArticleDto> articles
 ) {
-    public static StoryDto from(Story story, BiasDistributionDto distribution) {
-        List<ArticleDto> articles = story.getArticles().stream()
-                .map(ArticleDto::from)
-                .toList();
+    public static StoryDto from(Story story, BiasDistributionDto distribution, List<ArticleDto> articles) {
         return new StoryDto(
                 story.getId(),
                 story.getTitle(),

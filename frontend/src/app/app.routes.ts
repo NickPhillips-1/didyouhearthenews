@@ -1,12 +1,21 @@
 import { Routes } from '@angular/router';
-import { HomeComponent } from './pages/home/home.component';
-import { StoryComponent } from './pages/story/story.component';
 import { AccountComponent } from './pages/account/account.component';
+import { HomeComponent } from './pages/home/home.component';
+import { RatingSystemComponent } from './pages/rating-system/rating-system.component';
+import { StoryComponent } from './pages/story/story.component';
+import { ShellComponent } from './shell/shell.component';
 
 export const routes: Routes = [
-  { path: '', component: HomeComponent },
-  { path: 'stories/:id', component: StoryComponent },
   { path: 'login', component: AccountComponent, data: { mode: 'login' } },
   { path: 'signup', component: AccountComponent, data: { mode: 'signup' } },
-  { path: '**', redirectTo: '' }
+  {
+    path: '',
+    component: ShellComponent,
+    children: [
+      { path: '', component: HomeComponent },
+      { path: 'stories/:id', component: StoryComponent },
+      { path: 'rating-system', component: RatingSystemComponent },
+      { path: '**', redirectTo: '/' }
+    ]
+  }
 ];

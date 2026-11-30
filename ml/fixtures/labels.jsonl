@@ -1,0 +1,12 @@
+{"sampleCode": "fx-train-left", "label": "LEFT", "fixture": true}
+{"sampleCode": "fx-train-left-b", "label": "LEFT", "fixture": true}
+{"sampleCode": "fx-train-lean-left", "label": "LEAN_LEFT", "fixture": true}
+{"sampleCode": "fx-train-center", "label": "CENTER", "fixture": true}
+{"sampleCode": "fx-train-lean-right", "label": "LEAN_RIGHT", "fixture": true}
+{"sampleCode": "fx-train-right", "label": "RIGHT", "fixture": true}
+{"sampleCode": "fx-thin", "label": "INCONCLUSIVE", "fixture": true}
+{"sampleCode": "fx-val-center", "label": "CENTER", "fixture": true}
+{"sampleCode": "fx-syndicate", "label": "CENTER", "fixture": true}
+{"sampleCode": "fx-heldout", "label": "LEFT", "fixture": true}
+{"sampleCode": "fx-heldout-inc", "label": "INCONCLUSIVE", "fixture": true}
+{"sampleCode": "fx-heldout-right", "label": "RIGHT", "fixture": true}

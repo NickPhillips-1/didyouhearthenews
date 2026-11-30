@@ -5,7 +5,7 @@ description: >
   one event read once, with outlets arranged around that briefing. Story list
   and detail, article track, coverage curve as a reading aid. Use when
   editing frontend/, Angular components, StoryApiService, bias-bar,
-  article-card, or the /api proxy.
+  outlet logos, or the /api proxy.
 ---
 
 # Did you hear the news — frontend
@@ -14,7 +14,7 @@ Repo-wide rules, the rule table, and how to prove a change live in the root [AGE
 
 Intelligent news platform. The reader opens one event and reads it. Outlets sit around that briefing so they can follow a line back to the original reporting. The coverage curve and outlet labels arrange that reading. They stay secondary to the story. The brand in the masthead is "Did you hear the news". The repo folder is still `news-rater`.
 
-Copy, empty states, and new surfaces should sound like a place to read the news. Keep fact-check links and Left/Center/Right labels as quiet utilities. Do not add screens whose purpose is rating outlets or checking claims.
+Copy, empty states, and new surfaces should sound like a place to read the news. Keep fact-check links and Left/Center/Right labels as quiet utilities. `/rating-system` explains how those labels arrange coverage. Do not add further screens whose purpose is rating outlets or checking claims.
 
 Angular 21 app that lists stories, creates one from pasted URLs, and shows that reading. The API is the Spring app in `backend/`. See `backend/.agents/skills/news-rater-backend` for DTOs, ingestion, and how outlet labels are stored.
 
@@ -38,11 +38,12 @@ Standalone components only. `HttpClient` and the router are provided in `app.con
 | --- | --- |
 | `src/app/story-api.service.ts` | Only HTTP client. Base path `/api/stories`. |
 | `src/app/models.ts` | `Story`, `StorySummary`, `Article`, `BiasDistribution`, `CreateStoryRequest`. |
-| `src/app/app.routes.ts` | `''` → home, `stories/:id` → story, `**` → home. |
+| `src/app/app.routes.ts` | `''` → home, `stories/:id` → story, `rating-system` → how we label coverage, `**` → home. |
 | `src/app/pages/home/` | Create form and story list. |
 | `src/app/pages/story/` | One story and its articles. |
+| `src/app/pages/rating-system/` | Static page explaining outlet labels, the coverage bar, and Gaps. |
 | `src/app/bias-bar/` | Left / Center / Right bar. |
-| `src/app/article-card/` | Article row plus `outlet-skins.ts`. |
+| `src/app/article-card/outlet-skins.ts` | Logo path for a domain that has a mark on file. |
 | `src/styles.css` | Shared styles. Component CSS stays next to the component. |
 
 Components import what they use (`CommonModule`, `FormsModule`, `RouterLink`, child components). Constructor injection for `StoryApiService` and `Router`.
@@ -68,11 +69,11 @@ Percents are of tracked articles. `untracked` is a count, not part of the bar. `
 
 ## UI
 
-Home leads with the headline, a one-sentence summary, the bias bar, and rated counts such as "1 Center · 1 Right". Unrated outlets are a separate count. When two sides lead with different facts, "How coverage differs" quotes each lede and links the article. Compare coverage opens the story. The photo sits beside that copy and drops below it on a narrow screen. A blindspot row follows for a non-lead story whose Left or Right percent is at least 60 and strictly the largest. Creating a story navigates to the new story page on success and surfaces the error string on failure.
+Latest, under the front page, lists the day's articles. A row shows the briefing photo for that URL when the opened story has one. Home leads with the headline, a one-sentence summary, the bias bar, and rated counts such as "1 Center · 1 Right". Unrated outlets are a separate count. When two sides lead with different facts, "How coverage differs" quotes each lede and links the article. Compare coverage opens the story. The photo sits beside that copy and drops below it on a narrow screen. A blindspot row follows for a non-lead story whose Left or Right percent is at least 60 and strictly the largest. Creating a story navigates to the new story page on success and surfaces the error string on failure.
 
 `BiasBarComponent` reads `BiasDistribution` percents. Do not recompute sides in the template from raw article bias unless the task is to change that contract.
 
-`outlet-skins.ts` maps known outlet names to visual skins. Unknown outlets use the default skin. A new catalog outlet does not require a skin.
+`logoForDomain` returns a public logo path for a domain that has a mark on file. A domain without one shows no logo.
 
 ## Conventions
 

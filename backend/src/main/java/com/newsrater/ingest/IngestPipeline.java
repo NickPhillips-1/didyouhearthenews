@@ -5,6 +5,7 @@ import com.newsrater.ingest.fetch.FetchResponse;
 import com.newsrater.ingest.fetch.FixtureParser;
 import com.newsrater.ingest.fetch.HttpsFetchClient;
 import com.newsrater.ingest.fetch.IngestFetchException;
+import com.newsrater.ingest.fetch.NewsSitemapParser;
 import com.newsrater.ingest.fetch.RssFeedParser;
 import com.newsrater.ingest.RawPayloadStore.StoredDocument;
 import java.time.Instant;
@@ -36,12 +37,14 @@ public class IngestPipeline {
     private final HttpsFetchClient client;
     private final RssFeedParser rss;
     private final AtomFeedParser atom;
+    private final NewsSitemapParser newsSitemap;
     private final FixtureParser fixtures;
     private final String holder = "ingest-" + UUID.randomUUID();
 
     public IngestPipeline(IngestSettings settings, JdbcTemplate jdbc, IngestLeaseService leases,
                           IngestPageWriter writer, RawPayloadStore raw, HttpsFetchClient client,
-                          RssFeedParser rss, AtomFeedParser atom, FixtureParser fixtures) {
+                          RssFeedParser rss, AtomFeedParser atom, NewsSitemapParser newsSitemap,
+                          FixtureParser fixtures) {
         this.settings = settings;
         this.jdbc = jdbc;
         this.leases = leases;
@@ -50,6 +53,7 @@ public class IngestPipeline {
         this.client = client;
         this.rss = rss;
         this.atom = atom;
+        this.newsSitemap = newsSitemap;
         this.fixtures = fixtures;
     }
 
@@ -121,9 +125,7 @@ public class IngestPipeline {
         String modified = archive ? null : response.lastModified();
         String archiveUrl = archive ? response.finalUrl() : null;
         long rawKey = store(source, runKey, grant, response.body(), etag, modified, archiveUrl);
-        List<PreparedItem> items = "ATOM".equals(source.kind()) || archive
-                ? atom.items(response.body(), response.finalUrl())
-                : rss.items(response.body(), response.finalUrl());
+        List<PreparedItem> items = items(source, response.body(), response.finalUrl());
         applyWithRetry(page(source, ticket, runKey, grant.permissionKey(), etag, modified, archiveUrl, items));
         raw.markApplied(rawKey);
     }
@@ -141,11 +143,7 @@ public class IngestPipeline {
         Long runKey = null;
         try {
             runKey = writer.openRun(ticket);
-            List<PreparedItem> items = "FIXTURE".equals(source.kind())
-                    ? fixtures.items(document.body())
-                    : "RSS".equals(source.kind())
-                    ? rss.items(document.body(), source.endpoint())
-                    : atom.items(document.body(), source.endpoint());
+            List<PreparedItem> items = items(source, document.body(), source.endpoint());
             applyWithRetry(page(source, ticket, runKey, document.permissionKey(),
                     document.etag(), document.lastModified(), document.archiveUrl(), items));
             raw.markApplied(document.rawPayloadKey());
@@ -182,6 +180,27 @@ public class IngestPipeline {
         if (last != null) {
             throw last;
         }
+    }
+
+    private List<PreparedItem> items(SourceRow source, byte[] body, String base) {
+        if ("FIXTURE".equals(source.kind())) {
+            return fixtures.items(body);
+        }
+        if ("ATOM".equals(source.kind()) || "ATOM_ARCHIVE".equals(source.kind())) {
+            return atom.items(body, base);
+        }
+        if ("NEWS_SITEMAP".equals(source.kind())) {
+            return newsSitemap.items(body, base, excludePaths(source.code()));
+        }
+        return rss.items(body, base);
+    }
+
+    private List<String> excludePaths(String sourceCode) {
+        IngestSettings.SourceSpec spec = sourceSpec(sourceCode);
+        if (spec == null || spec.getExcludePaths() == null) {
+            return List.of();
+        }
+        return spec.getExcludePaths();
     }
 
     private PreparedPage page(SourceRow source, LeaseTicket ticket, long runKey, Long permissionKey,

@@ -1,11 +1,10 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, Input } from '@angular/core';
 
 import { BiasDistribution, BiasSide } from '../models';
 
 interface BarSide {
   id: BiasSide;
   label: string;
-  short: string;
   pct: (distribution: BiasDistribution) => number;
 }
 
@@ -19,28 +18,60 @@ interface BarSide {
 export class BiasBarComponent {
   @Input({ required: true }) distribution!: BiasDistribution;
   @Input() compact = false;
-  /** `strip` is the home-page thin bar with labels underneath. `default` is the story page. */
+  /** `strip` labels percents under the bar (tracked home lead). Compact default is an unlabeled mark. */
   @Input() appearance: 'default' | 'strip' = 'default';
-  /** Story page only. Home strips and compact source bars stay inert. */
-  @Input() selectable = false;
-  @Input() selected: BiasSide | null = null;
-  @Output() sideChange = new EventEmitter<BiasSide>();
+  /** Bar, then the leading side and how many articles are in it. */
+  @Input() articleLine = false;
 
   readonly sides: readonly BarSide[] = [
-    { id: 'LEFT', label: 'Left', short: 'L', pct: (d) => d.leftPct },
-    { id: 'CENTER', label: 'Center', short: 'C', pct: (d) => d.centerPct },
-    { id: 'RIGHT', label: 'Right', short: 'R', pct: (d) => d.rightPct },
+    { id: 'LEFT', label: 'Left', pct: (d) => d.leftPct },
+    { id: 'CENTER', label: 'Center', pct: (d) => d.centerPct },
+    { id: 'RIGHT', label: 'Right', pct: (d) => d.rightPct },
   ];
 
   get isStrip(): boolean {
     return this.appearance === 'strip';
   }
 
+  /** Compact marks have no visible percents, so the API percents name the bar. */
+  get hasAccessibleName(): boolean {
+    return this.compact && !this.isStrip;
+  }
+
+  get accessibleName(): string {
+    const dist = this.distribution;
+    return `Left ${dist.leftPct}%, Center ${dist.centerPct}%, Right ${dist.rightPct}%`;
+  }
+
   pct(side: BarSide): number {
     return side.pct(this.distribution);
   }
 
-  choose(side: BiasSide): void {
-    this.sideChange.emit(side);
+  /**
+   * Leading side is the greatest API percent. A tie stays with the earlier
+   * side: Left, then Center, then Right. Nothing tracked stays an empty
+   * track and names the untracked count, with no invented percent.
+   */
+  get articleLineText(): string {
+    const dist = this.distribution;
+    if (dist.trackedTotal === 0) {
+      const count = dist.untracked;
+      const noun = count === 1 ? 'article' : 'articles';
+      return `Untracked · ${count} ${noun}`;
+    }
+    const sides = [
+      { label: 'Left', pct: dist.leftPct },
+      { label: 'Center', pct: dist.centerPct },
+      { label: 'Right', pct: dist.rightPct },
+    ];
+    let lead = sides[0];
+    for (const side of sides) {
+      if (side.pct > lead.pct) {
+        lead = side;
+      }
+    }
+    const count = dist.trackedTotal;
+    const noun = count === 1 ? 'article' : 'articles';
+    return `${lead.pct}% ${lead.label} · ${count} ${noun}`;
   }
 }

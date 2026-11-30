@@ -62,6 +62,8 @@ public class IngestSettings {
         private String termsNote;
         private String requireHost;
         private String requirePath;
+        /** Sitemap paths to omit before validation. Reconciliation does not read this. */
+        private List<String> excludePaths = new ArrayList<>();
 
         public String getCode() {
             return code;
@@ -189,6 +191,14 @@ public class IngestSettings {
 
         public void setRequirePath(String requirePath) {
             this.requirePath = requirePath;
+        }
+
+        public List<String> getExcludePaths() {
+            return excludePaths;
+        }
+
+        public void setExcludePaths(List<String> excludePaths) {
+            this.excludePaths = excludePaths;
         }
     }
 }

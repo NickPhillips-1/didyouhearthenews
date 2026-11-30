@@ -10,6 +10,9 @@
       <article class="overview">
         <p class="eyebrow">{{ sourceCount(story.articles.length) }}</p>
         <h1 id="story-title">{{ story.title }}</h1>
+        <div class="headline-lean">
+          <app-bias-bar [distribution]="story.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
+        </div>
 
         <div class="side-toggle" role="radiogroup" aria-label="Coverage overview" (keydown)="onOverviewKey($event)">
           @for (side of overviewSides; track side.id) {

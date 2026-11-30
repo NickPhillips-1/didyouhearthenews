@@ -2,8 +2,8 @@ package com.newsrater.dto;
 
 /**
  * Left / Center / Right distribution for the coverage bar. Percentages are of
- * tracked articles only; {@code untracked} is reported separately and excluded
- * from the percentage base.
+ * articles with a catalog lean or a non-abstain proposal. {@code untracked}
+ * is reported separately and excluded from the percentage base.
  */
 public record BiasDistributionDto(
         int left,

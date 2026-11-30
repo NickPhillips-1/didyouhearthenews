@@ -1,6 +1,7 @@
 package com.newsrater.ingest;
 
 import com.newsrater.dto.FeedItemDto;
+import com.newsrater.service.ArticleFetchService;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -9,8 +10,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Recent ingest articles for the home feed: a headline and a canonical URL,
- * published in the last 24 hours, newest first, at most 20.
+ * Recent ingest articles for the home feed: a headline, a canonical URL, and
+ * the briefing photo already stored for that URL. Published in the last 24
+ * hours, newest first, at most 20. Ingest facts stay headline-only; the photo
+ * comes from the opened story.
  */
 @Service
 public class IngestFeedService {
@@ -27,7 +30,16 @@ public class IngestFeedService {
                 SELECT p.name AS publisher_name,
                        f.headline,
                        f.published_at,
-                       a.canonical_url
+                       a.canonical_url,
+                       (
+                           SELECT pa.image_url
+                           FROM PUBLIC.fact_article pa
+                           WHERE pa.url = a.canonical_url
+                             AND pa.fetch_status = 'OK'
+                             AND pa.image_url IS NOT NULL
+                           ORDER BY pa.article_key
+                           FETCH FIRST 1 ROW ONLY
+                       ) AS image_url
                 FROM ingest.fact_article f
                 JOIN ingest.dim_article a ON a.article_key = f.article_key
                 JOIN ingest.dim_publisher p
@@ -43,8 +55,17 @@ public class IngestFeedService {
                         rs.getString("publisher_name"),
                         rs.getString("headline"),
                         readInstant(rs.getObject("published_at", OffsetDateTime.class)),
-                        rs.getString("canonical_url")),
+                        rs.getString("canonical_url"),
+                        storyPhoto(rs.getString("image_url"))),
                 SqlTime.ts(cutoff));
+    }
+
+    /** Share defaults and tracking pixels are not a story photo. */
+    private static String storyPhoto(String imageUrl) {
+        if (imageUrl == null || imageUrl.isBlank() || ArticleFetchService.isGenericImage(imageUrl)) {
+            return null;
+        }
+        return imageUrl;
     }
 
     private static Instant readInstant(OffsetDateTime value) {

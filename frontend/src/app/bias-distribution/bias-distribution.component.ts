@@ -1,17 +1,18 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { logoForDomain, skinForDomain } from '../article-card/outlet-skins';
+import { logoForDomain } from '../article-card/outlet-skins';
 import { BIAS_AXIS } from '../bias-axis';
 import { Article, BiasDistribution } from '../models';
 
 interface Column {
   id: string;
+  label: string;
   shown: Article[];
   extra: number;
 }
 
 const VISIBLE = 4;
 
-/** Spectrum of outlets for one story: L/C/R bar plus a column of marks per lean. */
+/** Spectrum of outlets for one story: L/C/R bar plus a column of logos per lean. */
 @Component({
   selector: 'app-bias-distribution',
   standalone: true,
@@ -24,15 +25,14 @@ export class BiasDistributionComponent {
   @Input({ required: true }) articles: Article[] = [];
   @Input() distribution: BiasDistribution | null = null;
   @Input() selectedId: number | null = null;
-  /** Story page selects a source. The landing page link wraps the chart, so marks stay non-buttons. */
-  @Input() interactive = true;
   @Output() selectArticle = new EventEmitter<number>();
 
   get columns(): Column[] {
     return BIAS_AXIS.map((point) => {
-      const matches = this.articles.filter((article) => article.bias === point.id);
+      const matches = this.articles.filter((article) => article.displayBias === point.id);
       return {
         id: point.id,
+        label: point.label,
         shown: matches.slice(0, VISIBLE),
         extra: Math.max(0, matches.length - VISIBLE)
       };
@@ -75,20 +75,6 @@ export class BiasDistributionComponent {
 
   hideLogo(domain: string): void {
     this.hiddenLogos.add(domain);
-  }
-
-  mark(article: Article): string {
-    const wordmark = skinForDomain(article.domain).wordmark || article.outletName;
-    const words = wordmark.split(/\s+/).filter((word) => !/^(the|news)$/i.test(word));
-    const first = words[0] ?? wordmark;
-    if (first.length <= 4) {
-      return first.toUpperCase();
-    }
-    const second = words[1];
-    if (second) {
-      return (first[0] + second[0]).toUpperCase();
-    }
-    return first.slice(0, 3).toUpperCase();
   }
 
   choose(id: number): void {

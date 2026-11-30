@@ -40,6 +40,32 @@ class IngestFeedServiceTest {
                 .extracting(FeedItemDto::publisherName, FeedItemDto::headline, FeedItemDto::url)
                 .containsExactly(tuple("Example", "Recent headline", "https://example.com/recent"));
         assertThat(items.get(0).publishedAt()).isAfter(now.minus(Duration.ofHours(24)));
+        assertThat(items.get(0).imageUrl()).isNull();
+    }
+
+    @Test
+    void usesTheBriefingPhotoForThatUrl() {
+        Instant now = Instant.now();
+        insertPublisher("example", "Example");
+        insertArticle("example", "https://example.com/recent", "Recent headline", now.minus(Duration.ofHours(1)));
+        insertBriefingPhoto("https://example.com/recent", "https://cdn.example/photo.jpg");
+
+        List<FeedItemDto> items = feeds.list();
+
+        assertThat(items).extracting(FeedItemDto::imageUrl)
+                .containsExactly("https://cdn.example/photo.jpg");
+    }
+
+    @Test
+    void omitsAShareDefault() {
+        Instant now = Instant.now();
+        insertPublisher("example", "Example");
+        insertArticle("example", "https://example.com/recent", "Recent headline", now.minus(Duration.ofHours(1)));
+        insertBriefingPhoto(
+                "https://example.com/recent",
+                "https://media.npr.org/include/images/facebook-default-wide.jpg");
+
+        assertThat(feeds.list()).extracting(FeedItemDto::imageUrl).containsExactly((String) null);
     }
 
     private void insertPublisher(String code, String name) {
@@ -71,5 +97,20 @@ class IngestFeedServiceTest {
                 """,
                 articleKey, publisherCode, headline, SqlTime.ts(publishedAt),
                 SqlTime.ts(now), SqlTime.ts(now));
+    }
+
+    private void insertBriefingPhoto(String url, String imageUrl) {
+        Instant now = Instant.now();
+        int dateKey = Integer.parseInt(now.toString().substring(0, 10).replace("-", ""));
+        box.jdbc.update("""
+                INSERT INTO dim_story (title, origin, created_at, created_date_key)
+                VALUES ('Briefing', 'MANUAL', ?, ?)
+                """, SqlTime.ts(now), dateKey);
+        Long storyKey = box.jdbc.queryForObject(
+                "SELECT story_key FROM dim_story WHERE title = 'Briefing'", Long.class);
+        box.jdbc.update("""
+                INSERT INTO fact_article (url, image_url, story_key, fetch_status, domain)
+                VALUES (?, ?, ?, 'OK', 'example.com')
+                """, url, imageUrl, storyKey);
     }
 }

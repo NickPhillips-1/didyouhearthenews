@@ -1,8 +1,46 @@
-.account {
-  max-width: 420px;
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(48px, 12vh, 112px) 24px 56px;
+  background: var(--color-bg-page);
+  color: var(--color-text);
 }
 
-.account h1 {
+.auth {
+  width: min(100%, 400px);
+}
+
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 40px;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-decoration: none;
+}
+
+.auth-brand-words {
+  display: block;
+  text-align: center;
+}
+
+.auth-brand-rest {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.auth h1 {
   margin: 0 0 10px;
   font-family: var(--font-serif);
   font-size: clamp(32px, 4vw, 40px);
@@ -11,22 +49,21 @@
   line-height: 1.1;
 }
 
-.account-lede {
+.auth-lede {
   margin: 0 0 28px;
-  max-width: 36ch;
   font-family: var(--font-serif);
   font-size: 18px;
   line-height: 1.45;
   color: var(--color-text-secondary);
 }
 
-.account-form {
+.auth-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.account-field {
+.auth-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -36,26 +73,23 @@
   color: var(--color-text);
 }
 
-.account-field input {
-  height: 44px;
-  padding: 0 12px;
+.auth-field input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   background: var(--color-bg-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
 }
 
-.account-field input:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-.account-submit {
-  height: 44px;
-  margin-top: 4px;
+.auth-submit {
+  width: 100%;
+  height: 48px;
+  margin-top: 8px;
   border: 1px solid var(--color-primary);
   border-radius: 999px;
   background: var(--color-primary);
@@ -66,30 +100,44 @@
   cursor: pointer;
 }
 
-.account-submit:hover {
+.auth-submit:hover {
   background: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
 }
 
-.account-submit:focus-visible,
-.account-switch a:focus-visible {
+.auth-brand:focus-visible,
+.auth-field input:focus-visible,
+.auth-submit:focus-visible,
+.auth-switch a:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 
-.account-switch,
-.account-notice {
+.auth-switch,
+.auth-notice {
   margin: 18px 0 0;
   font-family: var(--font-sans);
   font-size: 14px;
+  line-height: 1.45;
   color: var(--color-text-muted);
 }
 
-.account-switch a {
+.auth-switch a {
   color: var(--color-text);
   font-weight: 600;
 }
 
-.account-notice {
+.auth-notice {
   color: var(--color-text);
+}
+
+@media (max-width: 480px) {
+  :host {
+    padding: 32px 20px 40px;
+  }
+
+  .auth-brand {
+    margin-bottom: 28px;
+    font-size: 20px;
+  }
 }

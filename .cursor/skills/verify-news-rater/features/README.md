@@ -31,3 +31,5 @@ Read this index, then the feature file. The harness is `scripts/control-news-rat
 - [Story detail](story-detail.md) covers the story page and the article track.
 - [Bias distribution](bias-distribution.md) covers percents of tracked outlets only.
 - [Create story API](create-story-api.md) covers `POST /api/stories`. There is no UI for it.
+- [Welcome dialog](welcome-dialog.md) covers the first-visit dialog when the lead story has a photo.
+- [Rating system](rating-system.md) covers the methodology page and the footer link to it.

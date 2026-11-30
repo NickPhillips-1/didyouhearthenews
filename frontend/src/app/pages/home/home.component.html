@@ -1,4 +1,13 @@
 <section class="front" aria-label="Front page">
+  @if (welcomeOpen) {
+    @if (lead; as story) {
+      <app-welcome-dialog
+        [imageUrl]="story.imageUrl ?? ''"
+        (dismissed)="dismissWelcome()"
+        (imageFailed)="hideImage(story.id)"
+      />
+    }
+  }
   @if (loadingList) {
     <p class="muted">Loading…</p>
   } @else if (listError) {
@@ -12,19 +21,24 @@
       <div class="hero-copy">
         <a class="hero-title" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
           <h1 class="story-title story-title--lead">{{ lead.title }}</h1>
+          <app-bias-bar [distribution]="lead.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
         </a>
         @if (lead.summary) {
           <p class="dek">{{ lead.summary }}</p>
         }
-        <app-bias-bar [distribution]="lead.distribution" appearance="strip"></app-bias-bar>
-        @if (countLine(lead); as counts) {
-          <p class="counts">{{ counts }}</p>
-        }
-        @if (sourceNames(lead); as names) {
-          <p class="source-names">{{ names }}</p>
-        }
-        @if (unratedLine(lead); as unrated) {
-          <p class="unrated">{{ unrated }}</p>
+        @if (lead.distribution.trackedTotal > 0) {
+          <app-bias-bar [distribution]="lead.distribution" appearance="strip"></app-bias-bar>
+          @if (countLine(lead); as counts) {
+            <p class="counts">{{ counts }}</p>
+          }
+          @if (sourceNames(lead); as names) {
+            <p class="source-names">{{ names }}</p>
+          }
+          @if (unratedLine(lead); as unrated) {
+            <p class="unrated">{{ unrated }}</p>
+          }
+        } @else if (sourceLine(lead); as line) {
+          <p class="source-line">{{ line }}</p>
         }
         @if (differences(lead); as points) {
           <section class="differs" aria-label="How coverage differs">
@@ -62,18 +76,74 @@
       </section>
     }
 
-    @if (feedStories.length > 0) {
+    @for (block of topicBlocks; track block.id) {
+      <section class="band topic-block" [attr.aria-label]="block.label">
+        <div class="section-rule">
+          <h2>{{ block.label }}</h2>
+          <a class="topic-all" [routerLink]="['/']" [queryParams]="blockQuery(block)">See all</a>
+        </div>
+        @for (segment of block.segments; track segment.id) {
+          <ng-container *ngTemplateOutlet="feedSegment; context: { $implicit: segment }" />
+        }
+      </section>
+    }
+
+    @if (storySegments.length > 0) {
       <section class="band" aria-label="More stories">
         <div class="section-rule">
           <h2>More stories</h2>
         </div>
-        <div class="card-grid">
-          @for (story of feedStories; track story.id) {
-            <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story }"></ng-container>
-          }
-        </div>
+        @for (segment of storySegments; track segment.id) {
+          <ng-container *ngTemplateOutlet="feedSegment; context: { $implicit: segment }" />
+        }
       </section>
     }
+  }
+
+  @if (railStories.length > 0) {
+    <section class="band rail" aria-label="Keep reading">
+      <div class="rail-head">
+        <h2>Keep reading</h2>
+      </div>
+      <div class="rail-row" #railRow (scroll)="onRailScroll()">
+        @for (story of railStories; track story.id) {
+          <a class="rail-card" [routerLink]="['/stories', story.id]">
+            <span class="rail-copy">
+              <span class="rail-kicker">{{ railKicker(story) }}</span>
+              <span class="rail-title">{{ story.title }}</span>
+              <app-bias-bar [distribution]="story.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
+            </span>
+            @if (showImage(story)) {
+              <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
+            }
+          </a>
+        }
+      </div>
+      <div class="rail-nav">
+        <button
+          type="button"
+          class="rail-arrow"
+          aria-label="Previous stories"
+          [disabled]="railAtStart"
+          (click)="scrollRail(-1)"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="rail-arrow"
+          aria-label="Next stories"
+          [disabled]="railAtEnd"
+          (click)="scrollRail(1)"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
+    </section>
   }
 
   <section class="band" aria-label="Latest">
@@ -90,13 +160,28 @@
       <ul class="latest-list">
         @for (item of feedItems; track item.url) {
           <li class="latest-item">
-            <p class="latest-meta muted">
-              <span>{{ item.publisherName }}</span>
-              @if (item.publishedAt) {
-                <time [attr.datetime]="item.publishedAt">{{ item.publishedAt | date: 'short' }}</time>
+            <a class="latest-link" [href]="item.url" target="_blank" rel="noopener">
+              <span class="latest-copy">
+                <span class="latest-meta muted">
+                  <span>{{ item.publisherName }}</span>
+                  @if (item.publishedAt) {
+                    <time [attr.datetime]="item.publishedAt">{{ item.publishedAt | date: 'short' }}</time>
+                  }
+                </span>
+                <span class="latest-headline">{{ item.headline }}</span>
+                @if (distributionForFeed(item); as distribution) {
+                  <app-bias-bar [distribution]="distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
+                }
+              </span>
+              @if (showFeedImage(item)) {
+                <img
+                  class="latest-photo"
+                  [src]="item.imageUrl"
+                  alt=""
+                  (error)="hideFeedImage(item.url)"
+                />
               }
-            </p>
-            <a class="latest-headline" [href]="item.url" target="_blank" rel="noopener">{{ item.headline }}</a>
+            </a>
           </li>
         }
       </ul>
@@ -104,20 +189,55 @@
   </section>
 </section>
 
-<ng-template #storyCard let-story>
-  <a class="card" [routerLink]="['/stories', story.id]">
+<ng-template #feedSegment let-segment>
+  @switch (segment.kind) {
+    @case ('spread') {
+      <div class="segment segment--spread">
+        <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: segment.lead, size: 'lead' }" />
+        <div class="segment-side">
+          @for (story of segment.side; track story.id) {
+            <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story, size: 'side' }" />
+          }
+        </div>
+      </div>
+    }
+    @case ('row') {
+      <div class="segment segment--row" [class.segment--pair]="segment.stories.length === 2">
+        @for (story of segment.stories; track story.id) {
+          <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story, size: 'row' }" />
+        }
+      </div>
+    }
+    @case ('band') {
+      <div class="segment segment--band">
+        @for (story of segment.stories; track story.id) {
+          <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story, size: 'band' }" />
+        }
+      </div>
+    }
+  }
+</ng-template>
+
+<ng-template #storyCard let-story let-size="size">
+  <a
+    class="card"
+    [class.card--lead]="size === 'lead'"
+    [class.card--side]="size === 'side'"
+    [class.card--band]="size === 'band'"
+    [routerLink]="['/stories', story.id]"
+  >
     @if (showImage(story)) {
       <div class="thumb thumb--card">
         <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
       </div>
     }
     <h2 class="story-title">{{ story.title }}</h2>
-    <app-bias-bar [distribution]="story.distribution" appearance="strip"></app-bias-bar>
-    @if (countLine(story); as counts) {
-      <p class="source-count">{{ counts }}</p>
+    <app-bias-bar [distribution]="story.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
+    @if (story.summary) {
+      <p class="card-dek">{{ story.summary }}</p>
     }
-    @if (unratedLine(story); as unrated) {
-      <p class="source-count">{{ unrated }}</p>
+    @if (sourceLine(story); as line) {
+      <p class="source-line">{{ line }}</p>
     }
   </a>
 </ng-template>
