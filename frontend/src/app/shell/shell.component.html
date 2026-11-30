@@ -1,0 +1,471 @@
+<div class="shell" [class.is-resizing-sidebar]="sidebarResizing">
+<aside
+  #sidebar
+  class="sidebar"
+  [class.is-collapsed]="sidebarCollapsed"
+  [style.--sidebar-width.px]="sidebarWidth"
+  aria-label="Sections"
+  [attr.inert]="sidebarHidden ? '' : null"
+  [attr.aria-hidden]="sidebarHidden ? 'true' : null"
+  (pointerover)="showRailTip($event)"
+  (pointerout)="hideRailTip($event)"
+  (focusin)="showRailTip($event)"
+  (focusout)="hideRailTip($event)"
+>
+  <div class="sidebar-scroll" (scroll)="moveRailTip()">
+    <div class="sidebar-toolbar">
+      <a routerLink="/" class="sidebar-brand" aria-label="Did you hear the news" (click)="closeIfOverlay()">
+        <app-brand-mark [size]="28" />
+        <span class="sidebar-name">
+          <span class="brand-mark">Did you hear</span>
+          <span class="brand-accent">the news</span>
+        </span>
+      </a>
+      <a
+        class="sidebar-auth sidebar-auth--login"
+        routerLink="/login"
+        routerLinkActive="is-current"
+        ariaCurrentWhenActive="page"
+        (click)="closeIfOverlay()"
+      >
+        <span class="sidebar-auth-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M10 7V5.75A1.75 1.75 0 0 1 11.75 4h6.5A1.75 1.75 0 0 1 20 5.75v12.5A1.75 1.75 0 0 1 18.25 20h-6.5A1.75 1.75 0 0 1 10 18.25V17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 12h10M11 8.75 14.25 12 11 15.25" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="sidebar-auth-label">Log in</span>
+      </a>
+    </div>
+
+    <button
+      #searchButton
+      type="button"
+      class="sidebar-search"
+      aria-label="Search stories"
+      [attr.aria-expanded]="searchOpen"
+      (click)="openSearch()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.75"/>
+        <path d="M15.5 15.5 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+      </svg>
+      <span class="sidebar-search-label">Search</span>
+    </button>
+
+    <a
+      class="sidebar-auth sidebar-auth--signup"
+      routerLink="/signup"
+      routerLinkActive="is-current"
+      ariaCurrentWhenActive="page"
+      (click)="closeIfOverlay()"
+    >
+      <span class="sidebar-auth-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <circle cx="10" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M4.25 19c.7-2.7 2.7-4.15 5.75-4.15 1.15 0 2.2.25 3.1.7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          <path d="M17.5 11.5v6M14.5 14.5h6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="sidebar-auth-label">Sign up</span>
+    </a>
+
+    <nav class="sidebar-nav" aria-label="Primary">
+      <button
+        type="button"
+        class="sidebar-link"
+        [class.is-current]="forYouTopic.id === selectedTopicId"
+        [attr.aria-pressed]="forYouTopic.id === selectedTopicId"
+        (click)="selectTopic(forYouTopic)"
+      >
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="3.25" fill="none" stroke="currentColor" stroke-width="1.75"/>
+            <path d="M5.5 19.25c.8-3.1 3.1-4.75 6.5-4.75s5.7 1.65 6.5 4.75" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="sidebar-label">{{ forYouTopic.label }}</span>
+      </button>
+      <a
+        class="sidebar-link"
+        routerLink="/"
+        fragment="blindspot"
+        queryParamsHandling="preserve"
+        (click)="closeIfOverlay()"
+      >
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="9.25" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+            <circle cx="14.75" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+          </svg>
+        </span>
+        <span class="sidebar-label">Gaps</span>
+      </a>
+      <button
+        type="button"
+        class="sidebar-link"
+        [class.is-current]="placeTopic.id === selectedTopicId"
+        [attr.aria-pressed]="placeTopic.id === selectedTopicId"
+        (click)="selectTopic(placeTopic)"
+      >
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+            <circle cx="12" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="1.75"/>
+          </svg>
+        </span>
+        <span class="sidebar-label">{{ placeTopic.label }}</span>
+      </button>
+    </nav>
+
+    <section class="sidebar-section" aria-label="Topics">
+      <h2 class="sidebar-heading">Topics</h2>
+      @for (topic of railTopics; track topic.id) {
+        <button
+          type="button"
+          class="sidebar-link"
+          [class.is-current]="topic.id === selectedTopicId"
+          [attr.aria-pressed]="topic.id === selectedTopicId"
+          (click)="selectTopic(topic)"
+        >
+          <span class="sidebar-hash" aria-hidden="true">#</span>
+          <span class="sidebar-label">{{ topic.label }}</span>
+        </button>
+      }
+      @if (hasMoreTopics) {
+        <button type="button" class="sidebar-link sidebar-more" (click)="topicsExpanded = true">
+          <span class="sidebar-hash" aria-hidden="true">…</span>
+          <span class="sidebar-label">More</span>
+          <span class="sidebar-chevron" aria-hidden="true"></span>
+        </button>
+      }
+    </section>
+  </div>
+
+  <div class="sidebar-foot">
+    <button
+      type="button"
+      class="sidebar-toggle"
+      [attr.aria-label]="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+      [attr.aria-expanded]="!sidebarCollapsed"
+      (click)="toggleSidebar()"
+    >
+      @if (sidebarCollapsed) {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3.25" y="4.25" width="17.5" height="15.5" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M9.25 4.25v15.5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M12.6 9.2 16.2 12l-3.6 2.8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3.25" y="4.25" width="17.5" height="15.5" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M9.25 4.25v15.5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+          <path d="M16.2 9.2 12.6 12l3.6 2.8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      }
+    </button>
+    <div class="appearance" (click)="$event.stopPropagation()" (focusout)="onAppearanceFocusOut($event)">
+      @if (appearanceOpen) {
+        <div class="appearance-menu" role="group" aria-label="Appearance" (keydown)="onAppearanceKeydown($event)">
+          <button
+            type="button"
+            id="appearance-system"
+            class="appearance-option"
+            [attr.aria-pressed]="appearance === 'system'"
+            (pointerdown)="armAppearance($event, 'system')"
+            (click)="chooseAppearance('system')"
+          >
+            <span class="appearance-mark" aria-hidden="true">
+              @if (appearance === 'system') {
+                <span class="appearance-dot"></span>
+              }
+            </span>
+            <span class="appearance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="7.25" fill="none" stroke="currentColor" stroke-width="1.75"/>
+                <path d="M12 4.75a7.25 7.25 0 0 0 0 14.5z" fill="currentColor"/>
+              </svg>
+            </span>
+            <span>Follow System</span>
+          </button>
+          <button
+            type="button"
+            id="appearance-light"
+            class="appearance-option"
+            [attr.aria-pressed]="appearance === 'light'"
+            (pointerdown)="armAppearance($event, 'light')"
+            (click)="chooseAppearance('light')"
+          >
+            <span class="appearance-mark" aria-hidden="true">
+              @if (appearance === 'light') {
+                <span class="appearance-dot"></span>
+              }
+            </span>
+            <span class="appearance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3.75" fill="none" stroke="currentColor" stroke-width="1.75"/>
+                <path d="M12 3.25v2.1M12 18.65V20.75M3.25 12h2.1M18.65 12h2.1M5.8 5.8l1.5 1.5M16.7 16.7l1.5 1.5M18.2 5.8l-1.5 1.5M7.3 16.7l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span>Light Mode</span>
+          </button>
+          <button
+            type="button"
+            id="appearance-dark"
+            class="appearance-option"
+            [attr.aria-pressed]="appearance === 'dark'"
+            (pointerdown)="armAppearance($event, 'dark')"
+            (click)="chooseAppearance('dark')"
+          >
+            <span class="appearance-mark" aria-hidden="true">
+              @if (appearance === 'dark') {
+                <span class="appearance-dot"></span>
+              }
+            </span>
+            <span class="appearance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M15.2 3.8a7.1 7.1 0 1 0 5.1 12.1A6.15 6.15 0 0 1 15.2 3.8z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>Dark Mode</span>
+          </button>
+        </div>
+      }
+      <button
+        #appearanceButton
+        type="button"
+        class="appearance-button"
+        aria-label="Appearance"
+        aria-haspopup="true"
+        [attr.aria-expanded]="appearanceOpen"
+        (click)="toggleAppearance()"
+      >
+        @switch (appearance) {
+          @case ('dark') {
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15.2 3.8a7.1 7.1 0 1 0 5.1 12.1A6.15 6.15 0 0 1 15.2 3.8z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+            </svg>
+          }
+          @case ('light') {
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.75" fill="none" stroke="currentColor" stroke-width="1.75"/>
+              <path d="M12 3.25v2.1M12 18.65V20.75M3.25 12h2.1M18.65 12h2.1M5.8 5.8l1.5 1.5M16.7 16.7l1.5 1.5M18.2 5.8l-1.5 1.5M7.3 16.7l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+          }
+          @default {
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="7.25" fill="none" stroke="currentColor" stroke-width="1.75"/>
+              <path d="M12 4.75a7.25 7.25 0 0 0 0 14.5z" fill="currentColor"/>
+            </svg>
+          }
+        }
+      </button>
+    </div>
+  </div>
+  <div
+    class="sidebar-resize"
+    role="separator"
+    aria-orientation="vertical"
+    aria-label="Resize sidebar"
+    tabindex="0"
+    [attr.aria-valuenow]="sidebarInset"
+    [attr.aria-valuemin]="sidebarRail"
+    [attr.aria-valuemax]="sidebarMax"
+    (pointerdown)="startSidebarResize($event)"
+    (pointermove)="moveSidebarResize($event)"
+    (pointerup)="endSidebarResize($event)"
+    (pointercancel)="endSidebarResize($event)"
+    (keydown)="onSidebarResizeKey($event)"
+  ></div>
+  <div
+    class="rail-tip"
+    [class.is-on]="sidebarCollapsed && railTipLabel"
+    [style.top.px]="railTipTop"
+    [style.left.px]="railTipLeft"
+    aria-hidden="true"
+  >{{ railTipLabel }}</div>
+</aside>
+
+<button
+  type="button"
+  class="sidebar-backdrop"
+  [class.is-visible]="!sidebarCollapsed"
+  [attr.aria-hidden]="sidebarCollapsed ? 'true' : null"
+  aria-label="Close menu"
+  tabindex="-1"
+  (click)="sidebarCollapsed = true"
+></button>
+
+<div class="shell-main">
+<header class="site-header">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <p class="edition-line">
+        <span class="date">{{ today | date: 'EEEE, MMMM d, y' }}</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <span class="edition">US Edition</span>
+      </p>
+    </div>
+  </div>
+  <nav class="topic-row" aria-label="Topics" (focusout)="onFocusOut($event)">
+    <div class="topic-row-inner" (scroll)="closeMenu()">
+      @for (topic of topics; track topic.id) {
+        <button
+          type="button"
+          class="topic-link"
+          [attr.data-topic-id]="topic.id"
+          [class.is-selected]="topic.id === selectedTopicId"
+          [attr.aria-pressed]="topic.id === selectedTopicId"
+          [attr.aria-expanded]="topic.groups.length ? openTopicId === topic.id : null"
+          [attr.aria-controls]="topic.groups.length ? 'topic-panel' : null"
+          (mouseenter)="openMenu(topic, $event)"
+          (mouseleave)="scheduleClose()"
+          (focus)="openMenu(topic, $event)"
+          (keydown)="onChipKeydown($event, topic)"
+          (click)="selectTopic(topic)"
+        >
+          <span>{{ topic.label }}</span>
+          @if (topic.groups.length) {
+            <span class="topic-caret" aria-hidden="true"></span>
+          }
+        </button>
+      }
+    </div>
+    @if (openTopic; as topic) {
+      <div
+        id="topic-panel"
+        class="topic-panel"
+        role="region"
+        [attr.aria-label]="topic.label + ' topics'"
+        [style.top.px]="panelTop"
+        [style.left.px]="panelLeft"
+        (mouseenter)="cancelClose()"
+        (mouseleave)="scheduleClose()"
+        (keydown)="onPanelKeydown($event, topic)"
+      >
+        @for (column of topic.groups; track column.label) {
+          <div class="topic-panel-col">
+            <p class="topic-panel-heading">{{ column.label }}</p>
+            @for (subtopic of column.subtopics; track subtopic.id) {
+              <button
+                type="button"
+                class="topic-panel-link"
+                [attr.aria-current]="isCurrentSubtopic(topic, subtopic) ? 'true' : null"
+                (click)="selectSubtopic(topic, subtopic)"
+              >
+                {{ subtopic.label }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </nav>
+</header>
+<main class="container">
+  <router-outlet></router-outlet>
+</main>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div class="footer-brand-block">
+        <a routerLink="/" class="brand footer-brand" aria-label="Did you hear the news">
+          <app-brand-mark [size]="16" />
+          <span class="brand-mark">Did you hear</span><span class="brand-accent">the news</span>
+        </a>
+      </div>
+      @for (column of footerColumns; track column.label) {
+        <nav class="footer-col" [attr.aria-label]="column.label">
+          <p class="footer-heading">{{ column.label }}</p>
+          @for (topic of column.topics; track topic.id) {
+            <a
+              class="footer-link"
+              [class.is-current]="topic.id === selectedTopicId"
+              [attr.aria-current]="topic.id === selectedTopicId ? 'page' : null"
+              routerLink="/"
+              [queryParams]="topicQuery(topic)"
+            >{{ topic.label }}</a>
+          }
+        </nav>
+      }
+    </div>
+    <p class="footer-legal">
+      <span>© {{ today | date: 'y' }} Did you hear the news</span>
+      <span class="sep" aria-hidden="true">|</span>
+      <span>US Edition</span>
+    </p>
+  </div>
+</footer>
+</div>
+@if (searchOpen) {
+  <app-search-panel (closed)="closeSearch()"></app-search-panel>
+}
+<nav class="tab-bar" aria-label="Mobile">
+  <a
+    class="tab"
+    routerLink="/"
+    [class.is-current]="briefingCurrent"
+    [attr.aria-current]="briefingCurrent ? 'page' : null"
+    (click)="showBriefing()"
+  >
+    <svg class="tab-book" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 6.25c-1.15-.78-2.7-1.28-4.6-1.28-1.02 0-1.9.14-2.6.38-.4.14-.75.52-.75.96v11.05c0 .56.52.96 1.04.78 1.02-.34 2.18-.42 3.4-.14 1.18.28 2.15.86 2.82 1.42.32.24.69.24.69 0V6.25z"/>
+      <path d="M12 6.25c1.15-.78 2.7-1.28 4.6-1.28 1.02 0 1.9.14 2.6.38.4.14.75.52.75.96v11.05c0 .56-.52.96-1.04.78-1.02-.34-2.18-.42-3.4-.14-1.18.28-2.15.86-2.82 1.42-.32.24-.69.24-.69 0V6.25z"/>
+    </svg>
+    <span class="tab-label">Briefing</span>
+  </a>
+  <button
+    type="button"
+    class="tab"
+    [class.is-current]="forYouCurrent"
+    [attr.aria-current]="forYouCurrent ? 'page' : null"
+    (click)="showForYou()"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle class="tab-stroke" cx="12" cy="12" r="7.15" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <path d="M14.85 8.9 12.45 13.15 8.7 14.85 11.2 10.55z" fill="currentColor"/>
+    </svg>
+    <span class="tab-label">For You</span>
+  </button>
+  <button
+    type="button"
+    class="tab"
+    [class.is-current]="searchOpen"
+    [attr.aria-expanded]="searchOpen"
+    (click)="openSearch()"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle class="tab-stroke" cx="10.75" cy="10.75" r="6.15" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <path class="tab-stroke" d="M15.4 15.4 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+    </svg>
+    <span class="tab-label">Search</span>
+  </button>
+  <a
+    class="tab"
+    routerLink="/login"
+    [class.is-current]="loginCurrent"
+    [attr.aria-current]="loginCurrent ? 'page' : null"
+    (click)="showLogin()"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle class="tab-stroke" cx="12" cy="8" r="3.15" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <path class="tab-stroke" d="M5.35 19.15c.95-3.15 3.25-4.8 6.65-4.8s5.7 1.65 6.65 4.8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+    </svg>
+    <span class="tab-label">Log In</span>
+  </a>
+  <button
+    type="button"
+    class="tab"
+    [class.is-current]="moreCurrent"
+    [attr.aria-expanded]="moreCurrent"
+    (click)="toggleMore()"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="5.5" cy="12" r="1.65" fill="currentColor"/>
+      <circle cx="12" cy="12" r="1.65" fill="currentColor"/>
+      <circle cx="18.5" cy="12" r="1.65" fill="currentColor"/>
+    </svg>
+    <span class="tab-label">More</span>
+  </button>
+</nav>
+</div>

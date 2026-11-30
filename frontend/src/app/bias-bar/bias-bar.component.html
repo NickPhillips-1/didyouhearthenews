@@ -4,6 +4,8 @@
     [class.compact]="compact && !isStrip"
     [class.strip]="isStrip"
     [class.has-selection]="selected"
+    [attr.role]="hasAccessibleName ? 'img' : null"
+    [attr.aria-label]="hasAccessibleName ? accessibleName : null"
   >
     @for (side of sides; track side.id) {
       @if (pct(side) > 0) {

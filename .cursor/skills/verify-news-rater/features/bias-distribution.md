@@ -4,13 +4,13 @@ Left, Center, and Right percents come from the API. Untracked outlets are counte
 
 ## Sub-features
 
-- `bias-strip`: a home story with tracked sources shows Left, Center, and Right percents.
-- `bias-empty`: tracked total 0 shows "No tracked sources" on the strip, or omits the curve.
+- `bias-strip`: labelled Left, Center, and Right percents on the tracked home lead and on the story page. Other home tiles do not show those labels.
+- `bias-empty`: when tracked total is 0, omit the curve. A tile does not print empty copy ("No tracked sources" or "unrated").
 - `bias-untracked`: the story page legend can say untracked sources are excluded. The percents still sum from tracked only.
 
 ## How to get to it (user POV)
 
-- Home: a story card shows the strip under the title when that story is not the empty database.
+- Home: the tracked lead shows the labelled strip. A story tile shows a short mark only when that story has tracked sources, with no percent labels and no empty copy.
 - Story page: the coverage region and the overview radios Left, Center, and Right.
 
 ## Driving it with scripts/control-news-rater
@@ -24,5 +24,5 @@ Preconditions: a story whose `distribution.trackedTotal` is greater than 0. Fres
 ## Gotchas
 
 - Do not recompute percents in the page. The template check fails that.
-- A story whose outlets are all untracked has no bar. That is success for `bias-empty`, not a broken chart.
-- Home hides the lead curve when tracked total is 0. Absence of the curve is the proof, not a missing screenshot element you should invent.
+- A story whose outlets are all untracked has no bar. That is success for `bias-empty`, not a broken chart. Do not print empty copy on a tile.
+- Home hides the lead curve when tracked total is 0. Tiles omit the curve in that case too. Absence of the curve is the proof, not a missing screenshot element you should invent. The tracked lead is the only labelled curve on the home page.

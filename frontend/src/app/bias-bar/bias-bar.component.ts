@@ -19,7 +19,7 @@ interface BarSide {
 export class BiasBarComponent {
   @Input({ required: true }) distribution!: BiasDistribution;
   @Input() compact = false;
-  /** `strip` is the home-page thin bar with labels underneath. `default` is the story page. */
+  /** `strip` labels percents under the bar (tracked home lead). Compact default is an unlabeled mark. */
   @Input() appearance: 'default' | 'strip' = 'default';
   /** Story page only. Home strips and compact source bars stay inert. */
   @Input() selectable = false;
@@ -34,6 +34,16 @@ export class BiasBarComponent {
 
   get isStrip(): boolean {
     return this.appearance === 'strip';
+  }
+
+  /** Compact marks have no visible percents, so the API percents name the bar. */
+  get hasAccessibleName(): boolean {
+    return this.compact && !this.isStrip && !this.selectable;
+  }
+
+  get accessibleName(): string {
+    const dist = this.distribution;
+    return `Left ${dist.leftPct}%, Center ${dist.centerPct}%, Right ${dist.rightPct}%`;
   }
 
   pct(side: BarSide): number {

@@ -1,16 +1,17 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-
+import { BrandMarkComponent } from '../../brand-mark/brand-mark.component';
 @Component({
     selector: 'app-account',
-    imports: [RouterLink],
+    imports: [RouterLink, BrandMarkComponent],
     templateUrl: './account.component.html',
     styleUrl: './account.component.css'
 })
-export class AccountComponent implements OnInit, OnDestroy {
+export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
   mode: 'login' | 'signup' = 'login';
   notice = '';
+  @ViewChild('email') emailInput?: ElementRef<HTMLInputElement>;
   private dataSub?: Subscription;
 
   constructor(private route: ActivatedRoute) {}
@@ -20,6 +21,10 @@ export class AccountComponent implements OnInit, OnDestroy {
       this.mode = data['mode'] === 'signup' ? 'signup' : 'login';
       this.notice = '';
     });
+  }
+
+  ngAfterViewInit(): void {
+    this.emailInput?.nativeElement.focus();
   }
 
   ngOnDestroy(): void {

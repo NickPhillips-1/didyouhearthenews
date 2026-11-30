@@ -1,0 +1,36 @@
+<div class="welcome-layer">
+  <button type="button" class="welcome-backdrop" aria-label="Dismiss welcome" tabindex="-1" (click)="dismiss()"></button>
+  <div
+    #dialog
+    class="welcome-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="welcome-title"
+  >
+    <div class="welcome-photo">
+      <img [src]="imageUrl" alt="" (error)="onImageError()" />
+    </div>
+    <div class="welcome-copy">
+      <button type="button" class="welcome-close" aria-label="Close" (click)="dismiss()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <p class="welcome-brand">
+        <app-brand-mark [size]="32" />
+        <span class="welcome-words">
+          <span class="welcome-mark">Did you hear</span>
+          <span class="welcome-accent">the news</span>
+        </span>
+      </p>
+      <h2 id="welcome-title" class="welcome-title">One story.<br>Read it once.</h2>
+      <p class="welcome-lede">
+        Everyone wrote about the same thing. We put it in one place. The originals are right here.
+      </p>
+      <div class="welcome-actions">
+        <button #primary type="button" class="welcome-primary" (click)="dismiss()">Read the briefing</button>
+        <button type="button" class="welcome-secondary" (click)="dismiss()">I'm not interested</button>
+      </div>
+    </div>
+  </div>
+</div>

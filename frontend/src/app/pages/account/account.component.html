@@ -1,12 +1,24 @@
-<section class="account" [attr.aria-labelledby]="'account-title'">
+<main class="auth" aria-labelledby="account-title">
+  <a routerLink="/" class="auth-brand" aria-label="Did you hear the news">
+    <app-brand-mark [size]="36" />
+    <span class="auth-brand-words">Did you hear <span class="auth-brand-rest">the news</span></span>
+  </a>
   <h1 id="account-title">{{ heading }}</h1>
-  <p class="account-lede">{{ lede }}</p>
-  <form class="account-form" (submit)="submit($event)">
-    <label class="account-field">
+  <p class="auth-lede">{{ lede }}</p>
+  <form class="auth-form" method="post" (submit)="submit($event)">
+    <label class="auth-field">
       <span>Email</span>
-      <input type="email" name="email" autocomplete="email" required />
+      <input
+        #email
+        type="email"
+        name="email"
+        autocomplete="email"
+        autocapitalize="none"
+        spellcheck="false"
+        required
+      />
     </label>
-    <label class="account-field">
+    <label class="auth-field">
       <span>Password</span>
       <input
         type="password"
@@ -16,9 +28,9 @@
         required
       />
     </label>
-    <button type="submit" class="account-submit">{{ heading }}</button>
+    <button type="submit" class="auth-submit">{{ heading }}</button>
   </form>
-  <p class="account-switch">
+  <p class="auth-switch">
     @if (mode === 'signup') {
       Already have an account? <a routerLink="/login">Log in</a>
     } @else {
@@ -26,6 +38,6 @@
     }
   </p>
   @if (notice) {
-    <p class="account-notice" role="status">{{ notice }}</p>
+    <p class="auth-notice" role="status">{{ notice }}</p>
   }
-</section>
+</main>

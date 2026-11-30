@@ -140,7 +140,7 @@
 .hero-photo {
   display: block;
   background: var(--color-bias-track);
-  border-radius: var(--radius-md);
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -153,12 +153,14 @@
 
 .thumb {
   background: var(--color-bias-track);
+  border-radius: 0;
   overflow: hidden;
 }
 
 .thumb--card {
   aspect-ratio: 3 / 2;
-  margin: -16px -16px 14px;
+  margin: 0 0 12px;
+  border-radius: 0;
 }
 
 .thumb img {
@@ -196,14 +198,46 @@
 }
 
 .card .story-title {
-  font-size: 20px;
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
 }
 
-.source-count {
-  margin: 8px 0 0;
+.card-dek {
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.card app-bias-bar {
+  display: block;
+  width: 96px;
+  max-width: 100%;
+  margin: 2px 0 10px;
+}
+
+.source-line {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
   color: var(--color-text-muted);
   font-family: var(--font-sans);
   font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hero-copy .source-line {
+  margin-top: 8px;
 }
 
 .band {
@@ -227,9 +261,11 @@
 .section-rule h2 {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
 }
 
 .section-note {
@@ -240,20 +276,31 @@
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+  column-gap: 28px;
+  row-gap: 36px;
 }
 
 .card {
-  padding: 16px;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
 }
 
-.card:hover {
-  border-color: color-mix(in srgb, var(--color-text) 18%, transparent);
+.card::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 0 0 14px;
+  background: var(--color-border-strong);
+}
+
+.card:hover .story-title,
+.card:focus-visible .story-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .error {
@@ -306,15 +353,8 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 900px) {
-  .card-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 @media (max-width: 720px) {
-  .hero,
-  .card-grid {
+  .hero {
     grid-template-columns: 1fr;
     gap: 20px;
   }

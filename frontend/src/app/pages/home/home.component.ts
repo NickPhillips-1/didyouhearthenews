@@ -5,11 +5,12 @@ import { Subscription } from 'rxjs';
 import { StoryApiService } from '../../story-api.service';
 import { CoveragePoint, FeedItem, StorySummary } from '../../models';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
+import { WelcomeDialogComponent } from '../../welcome-dialog/welcome-dialog.component';
 import { FOR_YOU_TOPIC_ID, storyMatchesTopic, topicLabel, TOPICS } from '../../topics';
 
 @Component({
     selector: 'app-home',
-    imports: [CommonModule, RouterLink, BiasBarComponent],
+    imports: [CommonModule, RouterLink, BiasBarComponent, WelcomeDialogComponent],
     templateUrl: './home.component.html',
     styleUrl: './home.component.css'
 })
@@ -26,6 +27,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   query = '';
   private hiddenImages = new Set<number>();
   private querySub?: Subscription;
+  private readonly welcomeDismissedKey = 'news-rater.welcome-dismissed';
+  private welcomeDismissed = this.readWelcomeDismissed();
 
   constructor(
     private api: StoryApiService,
@@ -75,6 +78,12 @@ export class HomeComponent implements OnInit, OnDestroy {
     return this.visibleStories[0];
   }
 
+  /** First visit, and only when the lead still has a photo that loaded. */
+  get welcomeOpen(): boolean {
+    const story = this.lead;
+    return !this.welcomeDismissed && !this.loadingList && !!story && this.showImage(story);
+  }
+
   get blindspotStories(): StorySummary[] {
     return this.visibleStories.slice(1).filter((story) => this.isBlindspot(story));
   }
@@ -89,6 +98,15 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   hideImage(id: number): void {
     this.hiddenImages.add(id);
+  }
+
+  dismissWelcome(): void {
+    this.welcomeDismissed = true;
+    try {
+      localStorage.setItem(this.welcomeDismissedKey, '1');
+    } catch {
+      // Storage can be blocked. The flag still closes it for this view.
+    }
   }
 
   /** Rated outlets on the bar, e.g. "1 Center · 1 Right". */
@@ -115,6 +133,21 @@ export class HomeComponent implements OnInit, OnDestroy {
   sourceNames(story: StorySummary): string | null {
     const names = (story.sources ?? []).map((source) => source.outletName).filter((name) => !!name);
     return names.length > 0 ? names.join(' · ') : null;
+  }
+
+  /**
+   * Footer for a tile or an untracked lead.
+   * Rated names stay in first-seen order, without repeats, capped at three.
+   * articleCount includes failed fetches. One untracked article stays quiet.
+   */
+  sourceLine(story: StorySummary): string | null {
+    const shown = this.ratedOutletNames(story).slice(0, 3);
+    const count = story.articleCount;
+    if (shown.length === 0) {
+      return count >= 2 ? `${count} sources` : null;
+    }
+    const label = shown.join(', ');
+    return count > shown.length ? `${label} · ${count} sources` : label;
   }
 
   unratedLine(story: StorySummary): string | null {
@@ -154,6 +187,29 @@ export class HomeComponent implements OnInit, OnDestroy {
         this.feedError = 'Could not load articles.';
       }
     });
+  }
+
+  private readWelcomeDismissed(): boolean {
+    try {
+      return localStorage.getItem(this.welcomeDismissedKey) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  /** Rated outlet names in order, skipping blanks and repeats. */
+  private ratedOutletNames(story: StorySummary): string[] {
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const source of story.sources ?? []) {
+      const name = source.outletName?.trim();
+      if (!name || seen.has(name)) {
+        continue;
+      }
+      seen.add(name);
+      names.push(name);
+    }
+    return names;
   }
 
   /** One side has at least 60% and is strictly the largest. The lead is excluded by the caller. */

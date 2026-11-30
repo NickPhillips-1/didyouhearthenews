@@ -1,4 +1,13 @@
 <section class="front" aria-label="Front page">
+  @if (welcomeOpen) {
+    @if (lead; as story) {
+      <app-welcome-dialog
+        [imageUrl]="story.imageUrl ?? ''"
+        (dismissed)="dismissWelcome()"
+        (imageFailed)="hideImage(story.id)"
+      />
+    }
+  }
   @if (loadingList) {
     <p class="muted">Loading…</p>
   } @else if (listError) {
@@ -16,15 +25,19 @@
         @if (lead.summary) {
           <p class="dek">{{ lead.summary }}</p>
         }
-        <app-bias-bar [distribution]="lead.distribution" appearance="strip"></app-bias-bar>
-        @if (countLine(lead); as counts) {
-          <p class="counts">{{ counts }}</p>
-        }
-        @if (sourceNames(lead); as names) {
-          <p class="source-names">{{ names }}</p>
-        }
-        @if (unratedLine(lead); as unrated) {
-          <p class="unrated">{{ unrated }}</p>
+        @if (lead.distribution.trackedTotal > 0) {
+          <app-bias-bar [distribution]="lead.distribution" appearance="strip"></app-bias-bar>
+          @if (countLine(lead); as counts) {
+            <p class="counts">{{ counts }}</p>
+          }
+          @if (sourceNames(lead); as names) {
+            <p class="source-names">{{ names }}</p>
+          }
+          @if (unratedLine(lead); as unrated) {
+            <p class="unrated">{{ unrated }}</p>
+          }
+        } @else if (sourceLine(lead); as line) {
+          <p class="source-line">{{ line }}</p>
         }
         @if (differences(lead); as points) {
           <section class="differs" aria-label="How coverage differs">
@@ -112,12 +125,14 @@
       </div>
     }
     <h2 class="story-title">{{ story.title }}</h2>
-    <app-bias-bar [distribution]="story.distribution" appearance="strip"></app-bias-bar>
-    @if (countLine(story); as counts) {
-      <p class="source-count">{{ counts }}</p>
+    @if (story.summary) {
+      <p class="card-dek">{{ story.summary }}</p>
     }
-    @if (unratedLine(story); as unrated) {
-      <p class="source-count">{{ unrated }}</p>
+    @if (story.distribution.trackedTotal > 0) {
+      <app-bias-bar [distribution]="story.distribution" [compact]="true"></app-bias-bar>
+    }
+    @if (sourceLine(story); as line) {
+      <p class="source-line">{{ line }}</p>
     }
   </a>
 </ng-template>
