@@ -5,7 +5,6 @@
 h2,
 .summary,
 .seg,
-.mark,
 .extra {
   font-family: var(--story-font, 'Inter', var(--font-sans));
 }
@@ -120,11 +119,6 @@ h2 {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 1px color-mix(in srgb, #0a0a0a 8%, transparent);
-  color: var(--story-ink, #0a0a0a);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1;
   cursor: pointer;
 }
 
@@ -137,7 +131,10 @@ h2 {
 
 .extra {
   background: color-mix(in srgb, #0a0a0a 8%, #fff);
+  color: var(--story-ink, #0a0a0a);
   font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
   cursor: default;
 }
 

@@ -24,8 +24,6 @@
           >
             @if (logo(article); as src) {
               <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
-            } @else {
-              {{ mark(article) }}
             }
           </button>
         }

@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { logoForDomain, skinForDomain } from '../article-card/outlet-skins';
+import { logoForDomain } from '../article-card/outlet-skins';
 import { BIAS_AXIS } from '../bias-axis';
 import { Article, BiasDistribution } from '../models';
 
@@ -12,7 +12,7 @@ interface Column {
 
 const VISIBLE = 4;
 
-/** Spectrum of outlets for one story: L/C/R bar plus a column of marks per lean. */
+/** Spectrum of outlets for one story: L/C/R bar plus a column of logos per lean. */
 @Component({
   selector: 'app-bias-distribution',
   standalone: true,
@@ -75,20 +75,6 @@ export class BiasDistributionComponent {
 
   hideLogo(domain: string): void {
     this.hiddenLogos.add(domain);
-  }
-
-  mark(article: Article): string {
-    const wordmark = skinForDomain(article.domain).wordmark || article.outletName;
-    const words = wordmark.split(/\s+/).filter((word) => !/^(the|news)$/i.test(word));
-    const first = words[0] ?? wordmark;
-    if (first.length <= 4) {
-      return first.toUpperCase();
-    }
-    const second = words[1];
-    if (second) {
-      return (first[0] + second[0]).toUpperCase();
-    }
-    return first.slice(0, 3).toUpperCase();
   }
 
   choose(id: number): void {
