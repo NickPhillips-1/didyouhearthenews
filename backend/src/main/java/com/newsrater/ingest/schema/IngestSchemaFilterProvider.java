@@ -2,37 +2,37 @@ package com.newsrater.ingest.schema;
 
 import org.hibernate.boot.model.naming.Identifier;
 import org.hibernate.boot.model.relational.Namespace;
+import org.hibernate.boot.model.relational.QualifiedTableName;
 import org.hibernate.boot.model.relational.Sequence;
 import org.hibernate.mapping.Table;
 import org.hibernate.tool.schema.spi.SchemaFilter;
 import org.hibernate.tool.schema.spi.SchemaFilterProvider;
 
 /**
- * Flyway owns schema {@code ingest}. Hibernate validate, create, drop, migrate,
- * and truncate stay on PUBLIC so unmapped ops tables are not part of ddl-auto.
+ * Flyway owns schemas {@code ingest} and {@code lean}. Hibernate validate, create,
+ * drop, migrate, and truncate stay on PUBLIC so those unmapped tables are not part of ddl-auto.
+ * H2 folds unquoted schema names to upper case, so the comparison is case-insensitive.
  */
 public class IngestSchemaFilterProvider implements SchemaFilterProvider {
 
     private static final SchemaFilter FILTER = new SchemaFilter() {
         @Override
         public boolean includeNamespace(Namespace namespace) {
-            return !ingest(namespace.getName().getSchema());
+            return !ignored(namespace.getName().getSchema());
         }
 
         @Override
         public boolean includeTable(Table table) {
-            Identifier schema = table.getQualifiedTableName().getSchemaName();
-            if (ingest(schema)) {
+            QualifiedTableName qualified = table.getQualifiedTableName();
+            if (qualified != null && ignored(qualified.getSchemaName())) {
                 return false;
             }
-            String declared = table.getSchema();
-            return declared == null || !declared.equalsIgnoreCase("ingest");
+            return !ignoredName(table.getSchema());
         }
 
         @Override
         public boolean includeSequence(Sequence sequence) {
-            Identifier schema = sequence.getName().getSchemaName();
-            return !ingest(schema);
+            return !ignored(sequence.getName().getSchemaName());
         }
     };
 
@@ -64,7 +64,12 @@ public class IngestSchemaFilterProvider implements SchemaFilterProvider {
         return FILTER;
     }
 
-    private static boolean ingest(Identifier schema) {
-        return schema != null && "ingest".equalsIgnoreCase(schema.getText());
+    private static boolean ignored(Identifier schema) {
+        return schema != null && ignoredName(schema.getText());
+    }
+
+    private static boolean ignoredName(String schema) {
+        return schema != null
+                && ("ingest".equalsIgnoreCase(schema) || "lean".equalsIgnoreCase(schema));
     }
 }

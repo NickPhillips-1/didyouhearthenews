@@ -20,8 +20,11 @@ export interface Article {
   imageUrl: string | null;
   publishedAt: string | null;
   outletName: string;
+  /** Catalog rating. Stays Untracked when the outlet is not in the catalog. */
   bias: string;
   biasLabel: string;
+  /** Five-point lean for the spectrum mark. Null when the article was not counted. */
+  displayBias: string | null;
   fetchStatus: 'OK' | 'FAILED';
   fetchError: string | null;
 }
@@ -80,4 +83,6 @@ export interface FeedItem {
   headline: string;
   publishedAt: string | null;
   url: string;
+  /** Briefing photo for this URL. Null when the opened story has no real picture. */
+  imageUrl: string | null;
 }

@@ -68,7 +68,7 @@ Percents are of tracked articles. `untracked` is a count, not part of the bar. `
 
 ## UI
 
-Home leads with the headline, a one-sentence summary, the bias bar, and rated counts such as "1 Center · 1 Right". Unrated outlets are a separate count. When two sides lead with different facts, "How coverage differs" quotes each lede and links the article. Compare coverage opens the story. The photo sits beside that copy and drops below it on a narrow screen. A blindspot row follows for a non-lead story whose Left or Right percent is at least 60 and strictly the largest. Creating a story navigates to the new story page on success and surfaces the error string on failure.
+Latest, under the front page, lists the day's articles. A row shows the briefing photo for that URL when the opened story has one. Home leads with the headline, a one-sentence summary, the bias bar, and rated counts such as "1 Center · 1 Right". Unrated outlets are a separate count. When two sides lead with different facts, "How coverage differs" quotes each lede and links the article. Compare coverage opens the story. The photo sits beside that copy and drops below it on a narrow screen. A blindspot row follows for a non-lead story whose Left or Right percent is at least 60 and strictly the largest. Creating a story navigates to the new story page on success and surfaces the error string on failure.
 
 `BiasBarComponent` reads `BiasDistribution` percents. Do not recompute sides in the template from raw article bias unless the task is to change that contract.
 

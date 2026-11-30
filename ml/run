@@ -1,0 +1,6 @@
+#!/bin/sh
+# Repo root alternative: ml/run -m lean.train ...
+# The venv command works without this helper after pip install -r ml/requirements.txt.
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+export PYTHONPATH="$ROOT/ml${PYTHONPATH:+:$PYTHONPATH}"
+exec "$ROOT/ml/.venv/bin/python" "$@"

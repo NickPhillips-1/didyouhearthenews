@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.newsrater.dto.ArticleDto;
 import com.newsrater.dto.CreateStoryRequest;
 import com.newsrater.dto.SideHeadlineDto;
 import com.newsrater.dto.StoryDto;
@@ -25,12 +26,14 @@ import org.junit.jupiter.api.Test;
 class StoryServiceTest {
 
     private final java.util.Map<String, ArticleFetchService.FetchResult> fetches = new java.util.HashMap<>();
+    private final java.util.Map<String, Bias> proposed = new java.util.HashMap<>();
     private final Set<String> knownUrls = new HashSet<>();
     private StoryService service;
 
     @BeforeEach
     void setUp() {
         fetches.clear();
+        proposed.clear();
         knownUrls.clear();
         ArticleFetchService fetchService = new ArticleFetchService() {
             @Override
@@ -44,7 +47,8 @@ class StoryServiceTest {
                 fetchService,
                 new OutletMatcher(outlets()),
                 (title, articles) -> "summary",
-                new BiasDistributionService());
+                new BiasDistributionService(),
+                () -> proposed);
     }
 
     @Test
@@ -116,6 +120,31 @@ class StoryServiceTest {
     }
 
     @Test
+    void displayBiasUsesCatalogOrTheFivePointProposal() {
+        proposed.put("spotlightpa.org", Bias.LEFT);
+        proposed.put("reuters.com", Bias.RIGHT);
+        proposed.put("lean.example", Bias.LEAN_RIGHT);
+
+        StoryDto dto = service.create(new CreateStoryRequest("Mix", List.of(
+                "https://www.spotlightpa.org/news/a",
+                "https://www.reuters.com/world",
+                "https://quiet.example/a",
+                "https://lean.example/a")));
+
+        assertThat(dto.articles())
+                .extracting(ArticleDto::domain, ArticleDto::bias, ArticleDto::biasLabel, ArticleDto::displayBias)
+                .containsExactly(
+                        tuple("spotlightpa.org", "UNTRACKED", "Untracked", "LEFT"),
+                        tuple("reuters.com", "CENTER", "Center", "CENTER"),
+                        tuple("quiet.example", "UNTRACKED", "Untracked", null),
+                        tuple("lean.example", "UNTRACKED", "Untracked", "LEAN_RIGHT"));
+        assertThat(dto.distribution().left()).isEqualTo(1);
+        assertThat(dto.distribution().center()).isEqualTo(1);
+        assertThat(dto.distribution().right()).isEqualTo(1);
+        assertThat(dto.distribution().untracked()).isEqualTo(1);
+    }
+
+    @Test
     void blankUrlsAreRejected() {
         assertThatThrownBy(() -> service.create(new CreateStoryRequest("T", List.of("  \n"))))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -163,6 +192,9 @@ class StoryServiceTest {
     private static OutletRepository outlets() {
         return proxy(OutletRepository.class, (method, args) -> {
             if ("findByDomain".equals(method.getName())) {
+                if ("reuters.com".equals(args[0])) {
+                    return Optional.of(new Outlet("reuters.com", "Reuters", Bias.CENTER));
+                }
                 return Optional.<Outlet>empty();
             }
             return defaultValue(method.getReturnType());

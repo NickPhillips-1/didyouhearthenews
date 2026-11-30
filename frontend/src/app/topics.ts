@@ -212,6 +212,18 @@ export function storyMatchesTopic(title: string, topicId: string, subtopicId?: s
   return keywords.some((keyword) => containsKeyword(haystack, keyword.toLowerCase()));
 }
 
+/** Best-matching desk for a mixed front page. Longer keywords win. */
+export function storyTopic(title: string): Topic | undefined {
+  return bestKeywordMatch(title, TOPICS.filter((item) => item.keywords.length > 0));
+}
+
+/** Best-matching subtopic once the reader is already inside a desk. */
+export function storySubtopic(title: string, topicId: string): Subtopic | undefined {
+  const topic = TOPICS.find((item) => item.id === topicId);
+  const subtopics = topic?.groups.flatMap((column) => column.subtopics) ?? [];
+  return bestKeywordMatch(title, subtopics);
+}
+
 export function topicLabel(topicId: string, subtopicId?: string | null): string {
   return findSubtopic(topicId, subtopicId)?.label
     ?? TOPICS.find((item) => item.id === topicId)?.label
@@ -243,6 +255,23 @@ function group(label: string, subtopics: Subtopic[]): TopicGroup {
 
 function sub(id: string, label: string, keywords: string[]): Subtopic {
   return { id, label, keywords };
+}
+
+function bestKeywordMatch<T extends { keywords: string[] }>(title: string, items: T[]): T | undefined {
+  const haystack = title.toLowerCase();
+  let best: { item: T; length: number } | undefined;
+  for (const item of items) {
+    for (const keyword of item.keywords) {
+      const word = keyword.toLowerCase();
+      if (!containsKeyword(haystack, word)) {
+        continue;
+      }
+      if (!best || word.length > best.length) {
+        best = { item, length: word.length };
+      }
+    }
+  }
+  return best?.item;
 }
 
 function containsKeyword(haystack: string, keyword: string): boolean {

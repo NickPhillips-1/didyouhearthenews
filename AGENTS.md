@@ -44,6 +44,7 @@ When a correction repeats, change the check, then this row. `/correct` does that
 | A failed fetch does not abort create; URLs are normalized | `StoryServiceTest` |
 | Story-create ordering (empty rejected, fail still stored, untracked off the bar) | `formal/tla` via `scripts/run-tla.sh`, read with `/statechart` |
 | Home empty state renders | `scripts/control-news-rater` feature `home-list` |
+| Lean import does not write `dim_outlet` | `LeanProposalImportTest` |
 
 Judgment, not a check: bias ratings are a demo catalog; do not treat them as measured, and do not let them become the product story. `CLUSTERED` is reserved. Do not add an LLM summarizer unless the task asks.
 

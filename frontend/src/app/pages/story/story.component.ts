@@ -9,6 +9,7 @@ import {
   leadSentence,
   spectrumOrder,
 } from '../../bias-axis';
+import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
 import { BiasDistributionComponent } from '../../bias-distribution/bias-distribution.component';
 import { Article, BiasSide, Story } from '../../models';
 import { StoryApiService } from '../../story-api.service';
@@ -24,7 +25,7 @@ interface BriefingLine {
 
 @Component({
   selector: 'app-story',
-  imports: [RouterLink, StoryArticleTrackComponent, BiasDistributionComponent],
+  imports: [RouterLink, BiasBarComponent, StoryArticleTrackComponent, BiasDistributionComponent],
   templateUrl: './story.component.html',
   styleUrl: './story.component.css',
 })

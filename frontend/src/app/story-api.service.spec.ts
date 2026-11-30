@@ -45,7 +45,8 @@ describe('StoryApiService', () => {
       publisherName: 'Example',
       headline: 'City housing plan',
       publishedAt: null,
-      url: 'https://example.com/a'
+      url: 'https://example.com/a',
+      imageUrl: null
     };
     service.feed().subscribe((items) => expect(items).toEqual([item]));
     const req = http.expectOne('/api/feed');

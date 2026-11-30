@@ -5,6 +5,7 @@ import { Article, BiasDistribution } from '../models';
 
 interface Column {
   id: string;
+  label: string;
   shown: Article[];
   extra: number;
 }
@@ -24,15 +25,14 @@ export class BiasDistributionComponent {
   @Input({ required: true }) articles: Article[] = [];
   @Input() distribution: BiasDistribution | null = null;
   @Input() selectedId: number | null = null;
-  /** Story page selects a source. The landing page link wraps the chart, so marks stay non-buttons. */
-  @Input() interactive = true;
   @Output() selectArticle = new EventEmitter<number>();
 
   get columns(): Column[] {
     return BIAS_AXIS.map((point) => {
-      const matches = this.articles.filter((article) => article.bias === point.id);
+      const matches = this.articles.filter((article) => article.displayBias === point.id);
       return {
         id: point.id,
+        label: point.label,
         shown: matches.slice(0, VISIBLE),
         extra: Math.max(0, matches.length - VISIBLE)
       };

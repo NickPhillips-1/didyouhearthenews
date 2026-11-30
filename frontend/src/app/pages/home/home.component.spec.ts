@@ -53,13 +53,15 @@ describe('HomeComponent', () => {
       publisherName: 'NPR',
       headline: 'Council sets the housing vote',
       publishedAt: null,
-      url: 'https://example.com/housing'
+      url: 'https://example.com/housing',
+      imageUrl: 'https://example.com/housing.jpg'
     };
     const dated: FeedItem = {
       publisherName: 'WESA',
       headline: 'River talks resume',
       publishedAt: '2026-11-29T15:04:00.000Z',
-      url: 'https://example.com/river'
+      url: 'https://example.com/river',
+      imageUrl: null
     };
     setup(of<StorySummary[]>([]), of([undated, dated]));
 
@@ -72,11 +74,13 @@ describe('HomeComponent', () => {
 
     expect(undatedRow.textContent).toContain('NPR');
     const link = undatedRow.querySelector('a') as HTMLAnchorElement;
-    expect(link.textContent?.trim()).toBe(undated.headline);
+    expect(link.querySelector('.latest-headline')?.textContent?.trim()).toBe(undated.headline);
     expect(link.getAttribute('href')).toBe(undated.url);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener');
+    expect(undatedRow.querySelector('img')?.getAttribute('src')).toBe(undated.imageUrl);
     expect(undatedRow.querySelector('time')).toBeNull();
+    expect(datedRow.querySelector('img')).toBeNull();
 
     const formatted = new DatePipe('en-US').transform(dated.publishedAt, 'short') ?? '';
     expect(formatted).not.toBe('');
@@ -100,7 +104,8 @@ describe('HomeComponent', () => {
       publisherName: 'NPR',
       headline: 'Council sets the housing vote',
       publishedAt: null,
-      url: 'https://example.com/housing'
+      url: 'https://example.com/housing',
+      imageUrl: null
     };
     setup(of<StorySummary[]>([]), of([item]));
 
@@ -125,7 +130,9 @@ describe('HomeComponent', () => {
 
     expect(fixture.componentInstance.sourceLine(solo)).toBeNull();
     const hero = heroOf(fixture);
-    expect(hero.querySelector('app-bias-bar')).toBeNull();
+    expect(hero.querySelector('app-bias-bar')).not.toBeNull();
+    expect(hero.querySelector('.bar.strip')).toBeNull();
+    expect(hero.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 1 article');
     expect(hero.querySelector('.source-line')).toBeNull();
     expect(hero.querySelector('.counts')).toBeNull();
     expect(hero.querySelector('.unrated')).toBeNull();
@@ -145,8 +152,9 @@ describe('HomeComponent', () => {
 
     expect(fixture.componentInstance.sourceLine(lead)).toBe('2 sources');
     const hero = heroOf(fixture);
-    expect(hero.querySelector('app-bias-bar')).toBeNull();
+    expect(hero.querySelector('app-bias-bar')).not.toBeNull();
     expect(hero.querySelector('.strip')).toBeNull();
+    expect(hero.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 2 articles');
     expect(hero.querySelector('.source-line')?.textContent?.trim()).toBe('2 sources');
     expect(hero.querySelector('.counts')).toBeNull();
     expect(hero.querySelector('.unrated')).toBeNull();
@@ -181,6 +189,62 @@ describe('HomeComponent', () => {
     expect(labels?.textContent).toContain('Right 33%');
     expect(hero.querySelector('.dek')?.textContent?.trim()).toBe('The lead dek stays at the hero size.');
     expect(hero.querySelector('.counts')?.textContent?.trim()).toBe('1 Left · 1 Center · 1 Right');
+    expect(hero.querySelector('.article-line')?.textContent?.trim()).toBe('34% Left · 3 articles');
+  });
+
+  it('shows the article line on every Latest row', () => {
+    const scored = story({
+      id: 13,
+      title: 'NASA Science, Cargo Launch Aboard Northrop Grumman CRS-25',
+      distribution: bias({ left: 1, trackedTotal: 1, leftPct: 100 })
+    });
+    const quiet = story({
+      id: 9,
+      title: 'Beach Boys co-founder Mike Love dies',
+      distribution: bias({ untracked: 1 })
+    });
+    const matched: FeedItem = {
+      publisherName: 'NASA',
+      headline: scored.title,
+      publishedAt: null,
+      url: 'https://www.nasa.gov/crs-25',
+      imageUrl: null
+    };
+    const untracked: FeedItem = {
+      publisherName: 'NPR',
+      headline: quiet.title,
+      publishedAt: null,
+      url: 'https://www.npr.org/mike-love',
+      imageUrl: null
+    };
+    const unknown: FeedItem = {
+      publisherName: 'NPR',
+      headline: 'Voters in Spain cast ballots in hotly contested elections',
+      publishedAt: null,
+      url: 'https://www.npr.org/spain-voters',
+      imageUrl: null
+    };
+    setup(of([scored, quiet]), of([matched, untracked, unknown]));
+
+    const latest = (fixture.nativeElement as HTMLElement).querySelector(
+      'section[aria-label="Latest"]'
+    ) as HTMLElement;
+    const row = (headline: string) =>
+      Array.from(latest.querySelectorAll('li')).find((item) =>
+        item.textContent?.includes(headline)
+      ) as HTMLElement;
+
+    const scoredRow = row(matched.headline);
+    expect(scoredRow.querySelector('app-bias-bar')).not.toBeNull();
+    expect(scoredRow.querySelector('.article-line')?.textContent?.trim()).toBe('100% Left · 1 article');
+    const untrackedRow = row(untracked.headline);
+    expect(untrackedRow.querySelector('app-bias-bar')).not.toBeNull();
+    expect(untrackedRow.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 1 article');
+    const unknownRow = row(unknown.headline);
+    expect(unknownRow.querySelector('app-bias-bar')).not.toBeNull();
+    expect(unknownRow.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 1 article');
+    expect(untrackedRow.textContent).not.toContain('No tracked sources');
+    expect(unknownRow.textContent).not.toContain('No tracked sources');
   });
 
   it('renders Gaps and More stories through one card', () => {
@@ -319,7 +383,13 @@ describe('HomeComponent', () => {
     );
     expect(cardIn(more, 'One untracked').querySelector('.card-dek')).toBeNull();
     expect(cardIn(more, 'Two untracked').querySelector('.source-line')?.textContent?.trim()).toBe('2 sources');
-    expect(cardIn(more, 'Two untracked').querySelector('app-bias-bar')).toBeNull();
+    expect(cardIn(more, 'Two untracked').querySelector('app-bias-bar')).not.toBeNull();
+    expect(cardIn(more, 'Two untracked').querySelector('.article-line')?.textContent?.trim()).toBe(
+      'Untracked · 2 articles'
+    );
+    expect(cardIn(more, 'One untracked').querySelector('.article-line')?.textContent?.trim()).toBe(
+      'Untracked · 1 article'
+    );
     expect(cardIn(more, 'Blank name').querySelector('.source-line')?.textContent?.trim()).toBe('2 sources');
 
     const wireCard = cardIn(more, 'Wire note');
@@ -331,6 +401,7 @@ describe('HomeComponent', () => {
     expect(bar.getAttribute('role')).toBe('img');
     expect(bar.getAttribute('aria-label')).toBe('Left 0%, Center 100%, Right 0%');
     expect(wireCard.textContent).not.toContain('Center 100%');
+    expect(wireCard.textContent).toContain('100% Center · 1 article');
     expect(wireCard.querySelector('.source-line')?.textContent?.trim()).toBe('Reuters');
 
     expect(cardIn(more, 'Repeat wire').querySelector('.source-line')?.textContent?.trim()).toBe(
@@ -346,11 +417,126 @@ describe('HomeComponent', () => {
     expect(gapBar.getAttribute('role')).toBe('img');
     expect(gapBar.getAttribute('aria-label')).toBe('Left 0%, Center 0%, Right 100%');
     expect(gapCard.querySelector('.strip-labels')).toBeNull();
+    expect(gapCard.textContent).toContain('100% Right · 3 articles');
     expect(gapCard.querySelector('.source-line')?.textContent?.trim()).toBe(
       'Fox News, New York Post, Daily Wire'
     );
   });
+
+  it('shows three gap stories and a break before the next section', () => {
+    const lead = story({
+      id: 1,
+      title: 'Front lead',
+      articleCount: 3,
+      distribution: bias({
+        left: 1,
+        center: 1,
+        right: 1,
+        trackedTotal: 3,
+        leftPct: 34,
+        centerPct: 33,
+        rightPct: 33
+      })
+    });
+    const gaps = [2, 3, 4, 5].map((id) =>
+      story({
+        id,
+        title: `Gap story ${id}`,
+        articleCount: 3,
+        distribution: bias({ right: 3, trackedTotal: 3, rightPct: 100 }),
+        sources: [rated('RIGHT', 'Fox News')]
+      })
+    );
+    const centerWire = story({
+      id: 6,
+      title: 'Center wire',
+      articleCount: 1,
+      distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 }),
+      sources: [rated('CENTER', 'Reuters')]
+    });
+    const elections = [7, 8, 9].map((id) =>
+      story({
+        id,
+        title: `Election desk ${id}`,
+        articleCount: 3,
+        distribution: bias({
+          left: 1,
+          center: 1,
+          right: 1,
+          trackedTotal: 3,
+          leftPct: 34,
+          centerPct: 33,
+          rightPct: 33
+        })
+      })
+    );
+    const harbor = story({
+      id: 10,
+      title: 'Harbor lights',
+      articleCount: 1,
+      distribution: bias({ untracked: 1 })
+    });
+    setup(of([lead, ...gaps, centerWire, ...elections, harbor]), of([]));
+
+    const root = fixture.nativeElement as HTMLElement;
+    const gapSection = root.querySelector('#blindspot') as HTMLElement;
+    expect(gapSection).not.toBeNull();
+    const gapTitles = Array.from(gapSection.querySelectorAll('a.card .story-title')).map((title) =>
+      title.textContent?.trim()
+    );
+    expect(gapTitles).toEqual(['Gap story 2', 'Gap story 3', 'Gap story 4']);
+    expect(gapSection.textContent).not.toContain('Gap story 5');
+    expect(gapSection.textContent).not.toContain('Center wire');
+
+    const politics = root.querySelector('section[aria-label="Politics"]') as HTMLElement;
+    const more = root.querySelector('section[aria-label="More stories"]') as HTMLElement;
+    const latest = root.querySelector('section[aria-label="Latest"]') as HTMLElement;
+    expect(root.querySelector('.hero')).not.toBeNull();
+    expect(politics).not.toBeNull();
+    expect(more).not.toBeNull();
+    expect(latest).not.toBeNull();
+    expect(more.textContent).toContain('Center wire');
+    expect(more.textContent).toContain('Harbor lights');
+    expect(politics.textContent).toContain('Election desk 7');
+
+    const bands = Array.from(root.querySelectorAll('section.band'));
+    expect(bands[0]).toBe(gapSection);
+    expect(bands[1]).toBe(politics);
+    for (const section of [gapSection, politics, more, latest]) {
+      expectSectionBreak(section);
+    }
+  });
 });
+
+function expectSectionBreak(section: HTMLElement): void {
+  const label = section.getAttribute('aria-label') ?? 'section';
+  expect(section.classList.contains('band')).withContext(label).toBeTrue();
+  const rule = section.querySelector(':scope > .section-rule, :scope > .rail-head') as HTMLElement | null;
+  expect(rule).withContext(label).not.toBeNull();
+  const ruleStyle = getComputedStyle(rule as HTMLElement);
+  expect(ruleStyle.borderTopStyle).withContext(label).toBe('solid');
+  expect(parseFloat(ruleStyle.borderTopWidth)).withContext(label).toBeGreaterThan(0);
+  expect(ruleAlpha(ruleStyle.borderTopColor)).withContext(label).toBeGreaterThan(0.15);
+  expect(parseFloat(ruleStyle.paddingTop)).withContext(label).toBeGreaterThanOrEqual(20);
+  expect(parseFloat(getComputedStyle(section).marginTop)).withContext(label).toBeGreaterThanOrEqual(56);
+}
+
+function ruleAlpha(color: string): number {
+  const slash = color.match(/\/\s*([\d.]+%?)\s*\)/);
+  if (slash) {
+    return slash[1].endsWith('%') ? Number(slash[1].slice(0, -1)) / 100 : Number(slash[1]);
+  }
+  const match = color.match(/rgba?\(([^)]+)\)/i);
+  if (!match) {
+    return 1;
+  }
+  const parts = match[1].split(',').map((part) => part.trim());
+  if (parts.length < 4) {
+    return 1;
+  }
+  const alpha = parts[3];
+  return alpha.endsWith('%') ? Number(alpha.slice(0, -1)) / 100 : Number(alpha);
+}
 
 function heroOf(fixture: ComponentFixture<HomeComponent>): HTMLElement {
   return fixture.nativeElement.querySelector('.hero') as HTMLElement;

@@ -74,8 +74,18 @@ const SKINS: Record<string, OutletSkin> = {
 
 const UNTRACKED: OutletSkin = { id: 'untracked', wordmark: null, kicker: 'News' };
 
-/** Catalog domains that have a real outlet mark in /logos. */
-const LOGO_DOMAINS = new Set<string>([...Object.keys(SKINS), 'abcnews.com']);
+/** Domains with a real outlet mark in public/logos. */
+const LOGO_DOMAINS = new Set<string>([
+  ...Object.keys(SKINS),
+  'abcnews.com',
+  'nasa.gov',
+  'npr.org',
+  'propublica.org',
+  'publicsource.org',
+  'spotlightpa.org',
+  'theconversation.com',
+  'wesanews.org'
+]);
 
 export function skinForDomain(domain: string): OutletSkin {
   return SKINS[domain] ?? UNTRACKED;

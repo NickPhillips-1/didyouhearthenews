@@ -1,5 +1,6 @@
 package com.newsrater.service;
 
+import com.newsrater.dto.ArticleDto;
 import com.newsrater.dto.CreateStoryRequest;
 import com.newsrater.dto.SideHeadlineDto;
 import com.newsrater.dto.StoryDto;
@@ -9,6 +10,7 @@ import com.newsrater.model.Bias;
 import com.newsrater.model.Outlet;
 import com.newsrater.model.Story;
 import com.newsrater.repository.ArticleRepository;
+import com.newsrater.repository.ProposalLean;
 import com.newsrater.repository.StoryRepository;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -33,19 +35,22 @@ public class StoryService {
     private final OutletMatcher outletMatcher;
     private final Summarizer summarizer;
     private final BiasDistributionService distributionService;
+    private final ProposalLean proposals;
 
     public StoryService(StoryRepository stories,
                         ArticleRepository articles,
                         ArticleFetchService fetchService,
                         OutletMatcher outletMatcher,
                         Summarizer summarizer,
-                        BiasDistributionService distributionService) {
+                        BiasDistributionService distributionService,
+                        ProposalLean proposals) {
         this.stories = stories;
         this.articles = articles;
         this.fetchService = fetchService;
         this.outletMatcher = outletMatcher;
         this.summarizer = summarizer;
         this.distributionService = distributionService;
+        this.proposals = proposals;
     }
 
     @Transactional
@@ -73,9 +78,9 @@ public class StoryService {
         story.setSummary(summarizer.summarize(story.getTitle(), story.getArticles()));
 
         Story saved = stories.save(story);
-        var distribution = distributionService.compute(saved.getArticles());
-        log.info("story.create urls={} untracked={}", urls.size(), distribution.untracked());
-        return StoryDto.from(saved, distribution);
+        StoryDto dto = toDto(saved, proposals.latestNonAbstain());
+        log.info("story.create urls={} untracked={}", urls.size(), dto.distribution().untracked());
+        return dto;
     }
 
     /**
@@ -94,12 +99,13 @@ public class StoryService {
 
     @Transactional(readOnly = true)
     public List<StorySummaryDto> list() {
+        Map<String, Bias> proposed = proposals.latestNonAbstain();
         return stories.findAllByOrderByCreatedAtDesc().stream()
                 .map(s -> {
                     var articles = s.getArticles();
                     return StorySummaryDto.from(
                             s,
-                            distributionService.compute(articles),
+                            distributionService.compute(articles, proposed),
                             pickLeadImageUrl(articles),
                             CoverageComparison.lede(articles),
                             CoverageComparison.difference(articles),
@@ -111,8 +117,16 @@ public class StoryService {
 
     @Transactional(readOnly = true)
     public Optional<StoryDto> get(Long id) {
-        return stories.findById(id)
-                .map(s -> StoryDto.from(s, distributionService.compute(s.getArticles())));
+        Map<String, Bias> proposed = proposals.latestNonAbstain();
+        return stories.findById(id).map(story -> toDto(story, proposed));
+    }
+
+    private StoryDto toDto(Story story, Map<String, Bias> proposed) {
+        List<Article> storyArticles = story.getArticles();
+        List<ArticleDto> articles = storyArticles.stream()
+                .map(article -> ArticleDto.from(article, distributionService.countedBias(article, proposed)))
+                .toList();
+        return StoryDto.from(story, distributionService.compute(storyArticles, proposed), articles);
     }
 
     private Article buildArticle(String url) {

@@ -120,7 +120,7 @@ public class ArticleFetchService {
     }
 
     /** Site chrome (logos, share defaults, placeholders), not a story photo. */
-    static boolean isGenericImage(String url) {
+    public static boolean isGenericImage(String url) {
         if (url == null) {
             return true;
         }
@@ -135,6 +135,7 @@ public class ArticleFetchService {
                 || lower.contains("pixel")
                 || lower.contains("spacer")
                 || lower.contains("1x1")
+                || lower.contains("facebook-default")
                 || lower.endsWith(".svg")
                 || lower.contains(".svg?");
     }

@@ -24,3 +24,16 @@ backend/.jqwik-database
 
 # App driver
 scripts/control/node_modules/
+
+# Lean-label scratch. Live headlines are not committed.
+ml/.venv/
+ml/out/
+**/__pycache__/
+*.py[cod]
+
+# Lean label scratch (fixtures stay; local env and model output do not)
+ml/.venv/
+ml/out/
+ml/*.egg-info/
+ml/**/__pycache__/
+ml/**/*.pyc

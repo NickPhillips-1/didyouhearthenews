@@ -30,7 +30,7 @@ SCD2 keeps one current row with a generated column (`NULLS DISTINCT`, so closed 
 
 Sources live in `news-rater.ingest.sources`. A source stays disabled until `approved` is true. Reconciliation then sets `reviewed_at`, enables the row, and inserts the lease if it is missing. Credentials are the names of environment variables, not the secrets.
 
-`news-rater.flags.ingest` is true in the main file and false in the canary profile. The scheduler polls only while the flag is on. `--ingest.source=<code>` runs one approved source on the same lease and does not poll. The one-shot listens on `ApplicationReadyEvent` after reconcile and does not read the flag. The 60-second poll fetches approved sources. Latest's 24-hour window is the daily surface. Each headline in that window becomes one briefing through `StoryService.create`, titled with the headline. A URL already stored on a story is skipped. The ingest flag must be on. A one-shot run does not open stories.
+`news-rater.flags.ingest` is true in the main file and false in the canary profile. The scheduler polls only while the flag is on. `--ingest.source=<code>` runs one approved source on the same lease and does not poll. The one-shot listens on `ApplicationReadyEvent` after reconcile and does not read the flag. The 60-second poll fetches approved sources. Latest's 24-hour window is the daily surface. The picture beside a Latest headline is the briefing photo already stored for that URL, when the opened story has one. Share defaults stay off the row. Ingest facts are still headline-only. Each headline in that window becomes one briefing through `StoryService.create`, titled with the headline. A URL already stored on a story is skipped. The ingest flag must be on. A one-shot run does not open stories.
 
 The retry unit is one fetched document:
 
@@ -57,3 +57,5 @@ Unset `grant-expires-at` means `raw_payload` is not kept, and purge does not nul
 `HOST_PATH` fires only when both `require-host` and `require-path` are set. A URL passes only when its registrable domain equals `require-host` and its path starts with `require-path`. `www.nasa.gov` matches `nasa.gov`. A matching host with another path is `HOST_PATH`. When either field is blank, the item is not rejected.
 
 The seven configured sources are approved. Each sets `permitted-fields` to `headline` only, so excerpt, image, byline, and body stay null. `require-host` and `require-path` stay unset. The NASA news-release feed currently links image and science items, not only `/news-release/` paths, so a path rule would store nothing from that feed.
+
+Headline-window samples, reviews, and proposals live in schema `lean`. See [lean.md](lean.md). That CLI does not write `dim_outlet`.
