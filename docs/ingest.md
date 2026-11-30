@@ -37,12 +37,13 @@ The retry unit is one fetched document:
 - RSS and live Atom store `ETag` and `Last-Modified`. A 304 does no work. Every item in a 200 is applied again.
 - An Atom archive stores that archive URL after the document is fully applied.
 - A classpath fixture replays to the same facts and bridges.
+- A news sitemap (`NEWS_SITEMAP`) stores `ETag` and `Last-Modified` the same way RSS does. The item key is the `loc`. `exclude-paths` drops a URL whose path starts with one of those prefixes before validation. That URL is not stored and is not a `REJECT`.
 
 An item missing from a later document is not a delete. A missing identity, a broken URL, a `published_at` outside `dim_date` (1900-01-01 through 2100-12-31), or `HOST_PATH` is a `REJECT` for that item. The rest of the document still commits, and the cursor advances.
 
 ## Source notes
 
-`terms-url`, `terms-reviewed-at`, `terms-note`, `retention-limit`, `permitted-fields`, `require-host`, and `require-path` are operator notes. They do not enable a source and they do not purge. Reconciliation does not read them. `terms-reviewed-at` is not `dim_source.reviewed_at`.
+`terms-url`, `terms-reviewed-at`, `terms-note`, `retention-limit`, `permitted-fields`, `require-host`, `require-path`, and `exclude-paths` are operator notes. They do not enable a source and they do not purge. Reconciliation does not read them. `terms-reviewed-at` is not `dim_source.reviewed_at`.
 
 `permitted-fields` omitted means do not mask. An empty list writes SQL null for `headline`, `excerpt`, `image_url`, `byline`, and `body`. Those are the tokens. The image token is `image_url`. A list keeps the named columns and nulls the others. Writing SQL null clears that column on the shared fact row.
 
@@ -56,6 +57,6 @@ Unset `grant-expires-at` means `raw_payload` is not kept, and purge does not nul
 
 `HOST_PATH` fires only when both `require-host` and `require-path` are set. A URL passes only when its registrable domain equals `require-host` and its path starts with `require-path`. `www.nasa.gov` matches `nasa.gov`. A matching host with another path is `HOST_PATH`. When either field is blank, the item is not rejected.
 
-The seven configured sources are approved. Each sets `permitted-fields` to `headline` only, so excerpt, image, byline, and body stay null. `require-host` and `require-path` stay unset. The NASA news-release feed currently links image and science items, not only `/news-release/` paths, so a path rule would store nothing from that feed.
+The ten configured sources are approved. Each sets `permitted-fields` to `headline` only, so excerpt, image, byline, and body stay null. `require-host` and `require-path` stay unset. The NASA news-release feed currently links image and science items, not only `/news-release/` paths, so a path rule would store nothing from that feed. Fox News and the New York Times are RSS. CNN is the news sitemap, with `/cnn-underscored/` excluded so commerce URLs are not headlines.
 
 Headline-window samples, reviews, and proposals live in schema `lean`. See [lean.md](lean.md). That CLI does not write `dim_outlet`.

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.newsrater.ingest.PreparedItem;
 import com.newsrater.ingest.RejectCodes;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -51,6 +52,40 @@ class FeedParserTest {
         assertThat(items).hasSize(2);
         assertThat(items.get(0).dedupKey()).isEqualTo("tag:example.com,2024:1");
         assertThat(items).extracting(PreparedItem::dedupKey).doesNotContain("https://example.com/feed?page=2");
+        assertThat(items.get(1).rejectCode()).isEqualTo(RejectCodes.MISSING_IDENTITY);
+    }
+
+    @Test
+    void newsSitemapUsesLocAndTitleAndDropsAnExcludedPath() {
+        byte[] body = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+                        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+                  <url>
+                    <loc>https://www.cnn.com/2026/11/30/politics/example</loc>
+                    <lastmod>2026-11-30T17:11:38.850000+00:00</lastmod>
+                    <news:news>
+                      <news:publication_date>2026-11-30T17:11:00.000Z</news:publication_date>
+                      <news:title>Example headline</news:title>
+                    </news:news>
+                  </url>
+                  <url>
+                    <loc>https://www.cnn.com/cnn-underscored/deals/mattress</loc>
+                    <news:news>
+                      <news:publication_date>2026-11-30T17:11:00.000Z</news:publication_date>
+                      <news:title>Mattress deals</news:title>
+                    </news:news>
+                  </url>
+                  <url><news:title>No loc</news:title></url>
+                </urlset>
+                """.getBytes(StandardCharsets.UTF_8);
+        List<PreparedItem> items = new NewsSitemapParser().items(
+                body, "https://www.cnn.com/sitemap/news.xml", List.of("/cnn-underscored/"));
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).dedupKey()).isEqualTo("https://www.cnn.com/2026/11/30/politics/example");
+        assertThat(items.get(0).canonicalUrl()).isEqualTo("https://www.cnn.com/2026/11/30/politics/example");
+        assertThat(items.get(0).headline()).isEqualTo("Example headline");
+        assertThat(items.get(0).publishedAt()).isEqualTo(Instant.parse("2026-11-30T17:11:00.000Z"));
         assertThat(items.get(1).rejectCode()).isEqualTo(RejectCodes.MISSING_IDENTITY);
     }
 }

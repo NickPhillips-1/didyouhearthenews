@@ -4,12 +4,13 @@ import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } fr
 import { Subscription } from 'rxjs';
 import { ThemePreference, ThemeService } from '../theme.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
+import { TopicMarkComponent } from '../topic-mark/topic-mark.component';
 import { SearchPanelComponent } from '../search-panel/search-panel.component';
 import { FOR_YOU_TOPIC_ID, findSubtopic, TOPICS, Subtopic, Topic } from '../topics';
 
 @Component({
     selector: 'app-shell',
-    imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SearchPanelComponent, BrandMarkComponent],
+    imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SearchPanelComponent, BrandMarkComponent, TopicMarkComponent],
     templateUrl: './shell.component.html',
     styleUrl: './shell.component.css'
 })
@@ -39,9 +40,14 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly sidebarExpandedMin = 200;
   sidebarWidth = 260;
   sidebarResizing = false;
-  topicsExpanded = false;
+  moreTopicsOpen = false;
+  moreMenuPlaced = false;
+  moreMenuTop = 0;
+  moreMenuLeft = 0;
+  moreMenuWidth: number | null = null;
   appearanceOpen = false;
   @ViewChild('sidebar') sidebarEl?: ElementRef<HTMLElement>;
+  @ViewChild('moreTopicsButton') moreTopicsButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('appearanceButton') appearanceButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('searchButton') searchButton?: ElementRef<HTMLButtonElement>;
   @ViewChild(SearchPanelComponent) searchPanel?: SearchPanelComponent;
@@ -96,12 +102,19 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   get railTopics(): Topic[] {
-    const topics = this.topics.filter((topic) => topic.id !== FOR_YOU_TOPIC_ID && topic.id !== 'us');
-    return this.topicsExpanded ? topics : topics.slice(0, 5);
+    return this.deskTopics().slice(0, 5);
+  }
+
+  get overflowTopics(): Topic[] {
+    return this.deskTopics().slice(5);
   }
 
   get hasMoreTopics(): boolean {
-    return !this.topicsExpanded && this.topics.filter((topic) => topic.id !== FOR_YOU_TOPIC_ID && topic.id !== 'us').length > 5;
+    return this.overflowTopics.length > 0;
+  }
+
+  get moreTopicCurrent(): boolean {
+    return this.overflowTopics.some((topic) => topic.id === this.selectedTopicId);
   }
 
   get appearance(): ThemePreference {
@@ -109,6 +122,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   toggleAppearance(): void {
+    this.closeMoreTopics();
     this.appearanceOpen = !this.appearanceOpen;
     if (this.appearanceOpen) {
       this.clearRailTip();
@@ -188,11 +202,92 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.dismissMobileLayers();
   }
 
+  toggleMoreTopics(event: Event): void {
+    event.stopPropagation();
+    if (this.moreTopicsOpen) {
+      this.closeMoreTopics();
+      return;
+    }
+    this.appearanceOpen = false;
+    this.closeMenu();
+    this.clearRailTip();
+    this.moreMenuPlaced = false;
+    this.moreTopicsOpen = true;
+    requestAnimationFrame(() => this.placeMoreMenu(true));
+  }
+
+  closeMoreTopics(returnFocus = false): void {
+    if (!this.moreTopicsOpen) {
+      return;
+    }
+    this.moreTopicsOpen = false;
+    this.moreMenuPlaced = false;
+    this.moreMenuWidth = null;
+    if (returnFocus) {
+      this.moreTopicsButton?.nativeElement.focus();
+    }
+  }
+
+  selectOverflowTopic(topic: Topic): void {
+    this.closeMoreTopics();
+    this.selectTopic(topic);
+  }
+
+  onMoreTopicsFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (!(next instanceof Node)) {
+      return;
+    }
+    if (this.moreTopicsButton?.nativeElement.contains(next)) {
+      return;
+    }
+    if (document.getElementById('more-topics-menu')?.contains(next)) {
+      return;
+    }
+    this.closeMoreTopics();
+  }
+
+  onMoreTopicsKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return;
+    }
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('#more-topics-menu .more-topics-option'));
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0) {
+      return;
+    }
+    event.preventDefault();
+    const delta = event.key === 'ArrowDown' ? 1 : -1;
+    buttons[(index + delta + buttons.length) % buttons.length]?.focus();
+  }
+
+  onSidebarScroll(): void {
+    this.moveRailTip();
+    if (!this.moreTopicsOpen) {
+      return;
+    }
+    const anchor = this.moreTopicsButton?.nativeElement;
+    const scroller = anchor?.closest('.sidebar-scroll');
+    if (!anchor || !scroller) {
+      this.closeMoreTopics();
+      return;
+    }
+    const button = anchor.getBoundingClientRect();
+    const frame = scroller.getBoundingClientRect();
+    const visible = button.bottom > frame.top + 4 && button.top < frame.bottom - 4;
+    if (!visible) {
+      this.closeMoreTopics();
+      return;
+    }
+    this.placeMoreMenu(false);
+  }
+
   toggleMore(): void {
     if (this.searchOpen) {
       this.closeSearch();
     }
     this.appearanceOpen = false;
+    this.closeMoreTopics();
     if (window.innerWidth > 860) {
       return;
     }
@@ -202,6 +297,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   openSearch(): void {
     this.closeMenu();
     this.appearanceOpen = false;
+    this.closeMoreTopics();
     if (this.overlayOpen()) {
       this.sidebarCollapsed = true;
     }
@@ -312,12 +408,16 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   toggleSidebar(): void {
     this.appearanceOpen = false;
+    this.closeMoreTopics();
     this.sidebarCollapsed = !this.sidebarCollapsed;
     this.persistSidebarState();
   }
 
   @HostListener('window:resize')
   onWindowResize(): void {
+    if (this.moreTopicsOpen) {
+      this.placeMoreMenu(false);
+    }
     if (window.innerWidth <= 860) {
       return;
     }
@@ -343,6 +443,9 @@ export class ShellComponent implements OnInit, OnDestroy {
       return;
     }
     this.applySidebarPointer(event.clientX);
+    if (this.moreTopicsOpen) {
+      this.placeMoreMenu(false);
+    }
   }
 
   endSidebarResize(event: PointerEvent): void {
@@ -413,11 +516,21 @@ export class ShellComponent implements OnInit, OnDestroy {
     return topic.id === FOR_YOU_TOPIC_ID ? null : { topic: topic.id };
   }
 
-  @HostListener('document:click')
-  onDocumentClick(): void {
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
     if (this.appearanceOpen) {
       this.appearanceOpen = false;
     }
+    if (!this.moreTopicsOpen) {
+      return;
+    }
+    const target = event.target as Node | null;
+    const menu = document.getElementById('more-topics-menu');
+    const button = this.moreTopicsButton?.nativeElement;
+    if (target && (menu?.contains(target) || button?.contains(target))) {
+      return;
+    }
+    this.closeMoreTopics();
   }
 
   @HostListener('document:keydown.escape')
@@ -428,6 +541,10 @@ export class ShellComponent implements OnInit, OnDestroy {
       } else {
         this.closeSearch();
       }
+      return;
+    }
+    if (this.moreTopicsOpen) {
+      this.closeMoreTopics(true);
       return;
     }
     if (this.appearanceOpen) {
@@ -485,6 +602,10 @@ export class ShellComponent implements OnInit, OnDestroy {
       this.clearRailTip();
       return;
     }
+    if (el.classList.contains('sidebar-more') && this.moreTopicsOpen) {
+      this.clearRailTip();
+      return;
+    }
     if (el === this.railTipEl) {
       return;
     }
@@ -535,7 +656,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   private tabBlocked(): boolean {
     const path = this.routePath();
-    return this.searchOpen || this.overlayOpen() || path === '/login' || path === '/signup';
+    return this.searchOpen || this.overlayOpen() || path === '/login' || path === '/signup' || path === '/rating-system';
   }
 
   private dismissMobileLayers(): void {
@@ -573,6 +694,60 @@ export class ShellComponent implements OnInit, OnDestroy {
   private clearRailTip(): void {
     this.railTipEl = null;
     this.railTipLabel = null;
+  }
+
+  private deskTopics(): Topic[] {
+    return this.topics.filter((topic) => topic.id !== FOR_YOU_TOPIC_ID && topic.id !== 'us');
+  }
+
+  private placeMoreMenu(focusEntry: boolean): void {
+    if (!this.moreTopicsOpen) {
+      return;
+    }
+    this.changeDetector.detectChanges();
+    const menu = document.getElementById('more-topics-menu');
+    const anchor = this.moreTopicsButton?.nativeElement;
+    if (!menu || !anchor) {
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    const sidebar = this.sidebarEl?.nativeElement.getBoundingClientRect();
+    const margin = 8;
+    const tabBar = window.innerWidth <= 860 ? 64 : 0;
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const sidebarRight = sidebar?.right ?? rect.right;
+    const roomRight = window.innerWidth - sidebarRight - margin;
+    const bottomLimit = window.innerHeight - tabBar - margin;
+    let left = sidebarRight + margin;
+    let top = rect.bottom - height;
+    let menuWidth: number | null = null;
+    if (roomRight < width) {
+      const sidebarLeft = sidebar?.left ?? margin;
+      menuWidth = Math.max(width, Math.round((sidebar?.width ?? width) - 24));
+      left = Math.max(margin, sidebarLeft + 12);
+      if (left + menuWidth > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - margin - menuWidth);
+      }
+      top = rect.top - margin - height;
+    }
+    if (top < margin) {
+      top = margin;
+    }
+    if (top + height > bottomLimit) {
+      top = Math.max(margin, bottomLimit - height);
+    }
+    this.moreMenuTop = top;
+    this.moreMenuLeft = left;
+    this.moreMenuWidth = menuWidth;
+    this.moreMenuPlaced = true;
+    this.changeDetector.detectChanges();
+    if (!focusEntry) {
+      return;
+    }
+    const current = menu.querySelector<HTMLButtonElement>('[aria-current="true"]');
+    const first = menu.querySelector<HTMLButtonElement>('.more-topics-option');
+    (current ?? first)?.focus();
   }
 
   private minPanelLeft(): number {
