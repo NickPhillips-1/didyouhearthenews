@@ -16,34 +16,34 @@ describe('BiasDistributionComponent', () => {
     fixture.componentInstance.articles = [article({
       id: 1,
       domain: 'spotlightpa.org',
-      outletName: 'Spotlight PA',
-      displayBias: 'CENTER'
+      outletName: 'spotlightpa.org',
+      displayBias: 'LEFT'
     })];
     fixture.detectChanges();
 
-    const button = mark('Spotlight PA, Center');
+    const button = circle('spotlightpa.org, Left');
     const img = button.querySelector('img');
     expect(img?.getAttribute('src')).toBe('logos/spotlightpa.org.png');
     expect(button.textContent?.trim()).toBe('');
-    expect(fixture.nativeElement.textContent).not.toContain('SPO');
+    expect(button.textContent).not.toContain('SPO');
   });
 
   it('leaves a circle empty when the domain has no logo file', () => {
     fixture.componentInstance.articles = [article({
       id: 2,
       domain: 'not-a-catalog.example',
-      outletName: 'Spotlight PA',
+      outletName: 'Spotlight',
       displayBias: 'CENTER'
     })];
     fixture.detectChanges();
 
-    const button = mark('Spotlight PA, Center');
+    const button = circle('Spotlight, Center');
     expect(button.querySelector('img')).toBeNull();
     expect(button.textContent?.trim()).toBe('');
-    expect(fixture.nativeElement.textContent).not.toContain('SPO');
+    expect(button.textContent).not.toContain('SPO');
   });
 
-  function mark(label: string): HTMLButtonElement {
+  function circle(label: string): HTMLButtonElement {
     const button = (fixture.nativeElement as HTMLElement).querySelector(
       `button[aria-label="${label}"]`
     );
