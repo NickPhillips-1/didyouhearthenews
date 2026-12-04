@@ -1,9 +1,9 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StoryApiService } from '../../story-api.service';
-import { BiasDistribution, CoveragePoint, FeedItem, StorySummary } from '../../models';
+import { CoveragePoint, FeedItem, StorySummary } from '../../models';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
 import { WelcomeDialogComponent } from '../../welcome-dialog/welcome-dialog.component';
 import {
@@ -43,6 +43,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   feedItems: FeedItem[] = [];
   loadingFeed = true;
   feedError: string | null = null;
+  openError: string | null = null;
+  openingUrl: string | null = null;
   topicId = FOR_YOU_TOPIC_ID;
   subtopicId: string | null = null;
   query = '';
@@ -50,14 +52,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   railAtEnd = true;
   private hiddenImages = new Set<number>();
   private hiddenFeedImages = new Set<string>();
-  /** Newest story for a headline, so a Latest row can use that story's distribution. */
-  private headlineIndex = new Map<string, StorySummary>();
-  private urlIndex = new Map<string, StorySummary>();
   private querySub?: Subscription;
   private railRow?: HTMLElement;
   private readonly welcomeDismissedKey = 'news-rater.welcome-dismissed';
   private readonly railSize = 8;
   private readonly gapLimit = 3;
+  private readonly latestLimit = 8;
   private welcomeDismissed = this.readWelcomeDismissed();
 
   @ViewChild('railRow') set railRowRef(ref: ElementRef<HTMLElement> | undefined) {
@@ -67,7 +67,8 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   constructor(
     private api: StoryApiService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
@@ -126,6 +127,11 @@ export class HomeComponent implements OnInit, OnDestroy {
       .slice(1)
       .filter((story) => this.isBlindspot(story))
       .slice(0, this.gapLimit);
+  }
+
+  /** Newest articles from the day, capped so Latest stays a short list. */
+  get latestItems(): FeedItem[] {
+    return this.feedItems.slice(0, this.latestLimit);
   }
 
   get feedStories(): StorySummary[] {
@@ -245,6 +251,32 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.hiddenFeedImages.add(url);
   }
 
+  /**
+   * A briefing with this headline opens like any other story. A headline
+   * without one is stored through the same create path, then opened.
+   */
+  openLatest(item: FeedItem, event: Event): void {
+    if (item.storyId != null) {
+      return;
+    }
+    event.preventDefault();
+    if (this.openingUrl) {
+      return;
+    }
+    this.openingUrl = item.url;
+    this.openError = null;
+    this.api.create({ title: item.headline, urls: [item.url] }).subscribe({
+      next: (story) => {
+        this.openingUrl = null;
+        void this.router.navigate(['/stories', story.id]);
+      },
+      error: () => {
+        this.openingUrl = null;
+        this.openError = 'Could not open that story.';
+      }
+    });
+  }
+
   dismissWelcome(): void {
     this.welcomeDismissed = true;
     try {
@@ -300,25 +332,12 @@ export class HomeComponent implements OnInit, OnDestroy {
     return untracked > 0 ? `${untracked} unrated` : null;
   }
 
-  /**
-   * Distribution for a Latest row. Feed items have no scores of their own;
-   * the row uses the story with the same headline, including an all-untracked
-   * story. A row with no matching story is one untracked article.
-   */
-  distributionForFeed(item: FeedItem): BiasDistribution {
-    const story =
-      this.headlineIndex.get(normalizeHeading(item.headline)) ??
-      this.urlIndex.get(normalizeUrl(item.url));
-    return story?.distribution ?? untrackedArticle();
-  }
-
   loadStories(): void {
     this.loadingList = true;
     this.listError = null;
     this.api.list().subscribe({
       next: (stories) => {
         this.stories = stories;
-        this.reindexHeadlines();
         this.loadingList = false;
         if (this.route.snapshot.fragment === 'blindspot') {
           requestAnimationFrame(() => document.getElementById('blindspot')?.scrollIntoView({ block: 'start' }));
@@ -326,7 +345,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.stories = [];
-        this.reindexHeadlines();
         this.loadingList = false;
         this.listError = 'Could not load stories. Is the backend running?';
       }
@@ -408,39 +426,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     requestAnimationFrame(() => this.onRailScroll());
   }
 
-  /** Newest story wins. Side headlines and coverage URLs count as the same story. */
-  private reindexHeadlines(): void {
-    const headlines = new Map<string, StorySummary>();
-    const urls = new Map<string, StorySummary>();
-    for (const story of this.stories) {
-      this.rememberHeading(headlines, story.title, story);
-      for (const side of story.sides ?? []) {
-        this.rememberHeading(headlines, side.title, story);
-      }
-      for (const point of story.difference ?? []) {
-        this.rememberUrl(urls, point.url, story);
-      }
-    }
-    this.headlineIndex = headlines;
-    this.urlIndex = urls;
-  }
-
-  private rememberHeading(index: Map<string, StorySummary>, heading: string | null | undefined, story: StorySummary): void {
-    const key = normalizeHeading(heading);
-    if (!key || index.has(key)) {
-      return;
-    }
-    index.set(key, story);
-  }
-
-  private rememberUrl(index: Map<string, StorySummary>, url: string | null | undefined, story: StorySummary): void {
-    const key = normalizeUrl(url);
-    if (!key || index.has(key)) {
-      return;
-    }
-    index.set(key, story);
-  }
-
   /** Rated outlet names in order, skipping blanks and repeats. */
   private ratedOutletNames(story: StorySummary): string[] {
     const seen = new Set<string>();
@@ -466,26 +451,4 @@ export class HomeComponent implements OnInit, OnDestroy {
     const rightWins = dist.rightPct >= 60 && dist.rightPct > dist.centerPct && dist.rightPct > dist.leftPct;
     return leftWins || rightWins;
   }
-}
-
-function normalizeHeading(value: string | null | undefined): string {
-  return (value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-function normalizeUrl(value: string | null | undefined): string {
-  return (value ?? '').trim().replace(/\/+$/, '');
-}
-
-/** One Latest article that does not match a story. No side is invented. */
-function untrackedArticle(): BiasDistribution {
-  return {
-    left: 0,
-    center: 0,
-    right: 0,
-    untracked: 1,
-    trackedTotal: 0,
-    leftPct: 0,
-    centerPct: 0,
-    rightPct: 0
-  };
 }

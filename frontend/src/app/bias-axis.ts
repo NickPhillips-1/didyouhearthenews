@@ -79,8 +79,3 @@ export function defaultArticle(articles: Article[]): Article | undefined {
   return ordered.find((article) => biasSide(article.bias) === 'CENTER')
     ?? [...ordered].sort((a, b) => distanceFromCenter(a.bias) - distanceFromCenter(b.bias))[0];
 }
-
-export function factCheckUrl(title: string | null, url: string): string {
-  const query = (title && title.trim()) || url;
-  return `https://toolbox.google.com/factcheck/explorer/search/${encodeURIComponent(query)};hl=en`;
-}

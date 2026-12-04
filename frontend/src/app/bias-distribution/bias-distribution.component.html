@@ -1,36 +1,62 @@
 <section class="dist" aria-labelledby="bias-dist-label">
   <h2 id="bias-dist-label">Bias distribution</h2>
-  <p class="summary">{{ summary }}</p>
 
   @if (barSides.length > 0) {
-    <div class="bar" role="img" [attr.aria-label]="summary">
+    <div class="bar" role="img" [attr.aria-label]="barLabel">
       @for (side of barSides; track side.id) {
-        <span class="seg {{ side.id }}" [style.flex-grow]="side.pct">{{ side.label }} {{ side.pct }}%</span>
+        <span class="seg {{ side.id }}" [style.flex-grow]="side.pct">
+          @if (side.showLabel) {
+            {{ side.label }} {{ side.pct }}%
+          }
+        </span>
       }
     </div>
   }
 
   <div class="columns" role="group" aria-label="Sources by lean">
     @for (column of columns; track column.id) {
-      <div class="col" [attr.data-bias]="column.id">
-        @for (article of column.shown; track article.id) {
-          <button
-            type="button"
-            class="mark"
-            [class.is-current]="article.id === selectedId"
-            [attr.aria-current]="article.id === selectedId ? 'true' : null"
-            [attr.aria-label]="article.outletName + ', ' + column.label"
-            (click)="choose(article.id)"
-          >
-            @if (logo(article); as src) {
-              <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
-            }
-          </button>
-        }
-        @if (column.extra > 0) {
-          <span class="extra">+{{ column.extra }}</span>
-        }
+      <div class="col" [class.is-filled]="column.shown.length > 0" [attr.data-bias]="column.id">
+        <div class="stack">
+          @for (article of column.shown; track article.id) {
+            <a
+              class="mark"
+              [href]="article.url"
+              target="_blank"
+              rel="noopener"
+              [attr.aria-label]="article.outletName + ', ' + column.label"
+            >
+              @if (logo(article); as src) {
+                <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+              }
+            </a>
+          }
+          @if (column.extra > 0) {
+            <span class="extra">+{{ column.extra }}</span>
+          }
+        </div>
       </div>
     }
   </div>
+
+  @if (untracked.length > 0) {
+    <h3 id="untracked-bias-label">Untracked bias</h3>
+    <div class="untracked" role="group" aria-labelledby="untracked-bias-label">
+      @for (article of untrackedShown; track article.id) {
+        <a
+          class="mark"
+          [href]="article.url"
+          target="_blank"
+          rel="noopener"
+          [attr.aria-label]="article.outletName + ', Untracked'"
+        >
+          @if (logo(article); as src) {
+            <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+          }
+        </a>
+      }
+      @if (untrackedExtra > 0) {
+        <span class="extra">+{{ untrackedExtra }}</span>
+      }
+    </div>
+  }
 </section>

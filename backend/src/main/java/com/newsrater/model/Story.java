@@ -37,7 +37,7 @@ public class Story {
     @Column(name = "created_date_key", nullable = false)
     private Integer createdDateKey;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 4000)
     private String title;
 
     @Column(length = 4000)

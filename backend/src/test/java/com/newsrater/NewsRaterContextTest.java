@@ -31,12 +31,18 @@ class NewsRaterContextTest {
     @Test
     void bootsAgainstThePublicStarWithIngestOff() {
         assertThat(flags.isIngest()).isFalse();
+        assertThat(flags.isCluster()).isFalse();
         assertThat(stories.count()).isZero();
         Integer leanSamples = new JdbcTemplate(dataSource).queryForObject("""
                 SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
                 WHERE TABLE_SCHEMA = 'LEAN' AND TABLE_NAME = 'SAMPLE'
                 """, Integer.class);
         assertThat(leanSamples).isEqualTo(1);
+        Integer clusterEvents = new JdbcTemplate(dataSource).queryForObject("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+                WHERE TABLE_SCHEMA = 'CLUSTER' AND TABLE_NAME = 'DIM_EVENT'
+                """, Integer.class);
+        assertThat(clusterEvents).isEqualTo(1);
     }
 }
 
@@ -53,5 +59,6 @@ class CanaryIngestFlagTest {
     @Test
     void ingestStaysOff() {
         assertThat(flags.isIngest()).isFalse();
+        assertThat(flags.isCluster()).isFalse();
     }
 }

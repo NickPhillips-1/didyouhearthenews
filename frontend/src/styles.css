@@ -20,6 +20,10 @@
   --color-bias-left-text: #1e3a8a;
   --color-bias-center-text: #3f3f46;
   --color-bias-right-text: #7f1d1d;
+  /* Ink for a label drawn on the chip. The fills stay light in both themes. */
+  --color-bias-left-on: #1e3a8a;
+  --color-bias-center-on: #3f3f46;
+  --color-bias-right-on: #7f1d1d;
   --color-bias-track: color-mix(in srgb, #0a0a0a 6%, transparent);
   --color-error: #dc2626;
   --color-focus-ring: #0a0a0a;

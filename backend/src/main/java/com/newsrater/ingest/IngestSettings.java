@@ -64,6 +64,14 @@ public class IngestSettings {
         private String requirePath;
         /** Sitemap paths to omit before validation. Reconciliation does not read this. */
         private List<String> excludePaths = new ArrayList<>();
+        /** Drop out-of-scope items before validation. Reconciliation does not read this. */
+        private boolean politicsScope;
+        /** Skip the positive politics signal. Opinion, denylist, and sports words still apply. */
+        private boolean sectionFeed;
+        /** Require a politics path segment instead of the signal list. */
+        private boolean politicsPath;
+        /** Skip a source whose latest succeeded run is still inside this duration. */
+        private Duration minInterval;
 
         public String getCode() {
             return code;
@@ -199,6 +207,38 @@ public class IngestSettings {
 
         public void setExcludePaths(List<String> excludePaths) {
             this.excludePaths = excludePaths;
+        }
+
+        public boolean isPoliticsScope() {
+            return politicsScope;
+        }
+
+        public void setPoliticsScope(boolean politicsScope) {
+            this.politicsScope = politicsScope;
+        }
+
+        public boolean isSectionFeed() {
+            return sectionFeed;
+        }
+
+        public void setSectionFeed(boolean sectionFeed) {
+            this.sectionFeed = sectionFeed;
+        }
+
+        public boolean isPoliticsPath() {
+            return politicsPath;
+        }
+
+        public void setPoliticsPath(boolean politicsPath) {
+            this.politicsPath = politicsPath;
+        }
+
+        public Duration getMinInterval() {
+            return minInterval;
+        }
+
+        public void setMinInterval(Duration minInterval) {
+            this.minInterval = minInterval;
         }
     }
 }

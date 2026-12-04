@@ -2,6 +2,7 @@ package com.newsrater.service;
 
 import com.newsrater.config.FeatureFlags;
 import com.newsrater.model.Article;
+import com.newsrater.model.Story;
 import com.newsrater.repository.ArticleRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +40,9 @@ public class ArticleImageBackfill {
             return;
         }
         for (Article article : articles.findAll()) {
+            if (article.getStory() != null && article.getStory().getOrigin() == Story.Origin.CLUSTERED) {
+                continue;
+            }
             boolean missing = article.getImageUrl() == null;
             boolean generic = ArticleFetchService.isGenericImage(article.getImageUrl());
             if (article.getFetchStatus() != Article.FetchStatus.OK || (!missing && !generic)) {

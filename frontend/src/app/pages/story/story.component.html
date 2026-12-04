@@ -49,30 +49,63 @@
       </article>
 
       <aside class="rail" aria-label="Coverage">
+        @if (coverage; as details) {
+          <section class="coverage-details" aria-labelledby="coverage-details-title">
+            <h2 id="coverage-details-title">Coverage Details</h2>
+            <dl>
+              <div>
+                <dt>Total News Sources</dt>
+                <dd>{{ details.total }}</dd>
+              </div>
+              <div>
+                <dt>Leaning Left</dt>
+                <dd>{{ details.left }}</dd>
+              </div>
+              <div>
+                <dt>Leaning Right</dt>
+                <dd>{{ details.right }}</dd>
+              </div>
+              <div>
+                <dt>Center</dt>
+                <dd>{{ details.center }}</dd>
+              </div>
+              <div>
+                <dt>Last Updated</dt>
+                <dd>{{ details.updated }}</dd>
+              </div>
+              <div>
+                <dt>Bias Distribution</dt>
+                <dd>{{ details.bias }}</dd>
+              </div>
+            </dl>
+          </section>
+        }
+
         <app-bias-distribution
           [articles]="articles"
           [distribution]="story.distribution"
-          [selectedId]="selectedArticleId"
-          (selectArticle)="selectArticle($event)"
         ></app-bias-distribution>
 
-        <section class="block">
-          <h2>Evidence</h2>
-          <ul class="evidence">
-            @for (article of articles; track article.id) {
-              <li [class.is-current]="article.id === selectedArticleId">
-                <button type="button" class="evidence-name" (click)="selectArticle(article.id)">
-                  {{ article.outletName }}
-                </button>
-                <span class="pill" [attr.data-bias]="article.bias">{{ article.biasLabel }}</span>
-                <span class="evidence-links">
-                  <a class="ghost" [href]="article.url" target="_blank" rel="noopener">Original</a>
-                  <a class="ghost" [href]="factCheck(article)" target="_blank" rel="noopener">Search fact checks</a>
-                </span>
-              </li>
-            }
-          </ul>
-        </section>
+        @if (related.length > 0) {
+          <section class="block" aria-labelledby="more-like-this">
+            <h2 id="more-like-this">More stories like this</h2>
+            <ul class="more-like">
+              @for (item of related; track item.id) {
+                <li>
+                  <a class="more-link" [routerLink]="['/stories', item.id]">
+                    <span class="more-copy">
+                      <span class="more-title">{{ item.title }}</span>
+                      <span class="more-meta">{{ sourceCount(item.articleCount) }}</span>
+                    </span>
+                    @if (showRelatedImage(item)) {
+                      <img [src]="item.imageUrl" alt="" (error)="hideRelatedImage(item.id)" />
+                    }
+                  </a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
       </aside>
     </div>
 

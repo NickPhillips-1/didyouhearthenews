@@ -13,7 +13,8 @@ const pairs = [
   ['backend/src/main/java/com/newsrater/dto/ArticleDto.java', 'ArticleDto', 'Article'],
   ['backend/src/main/java/com/newsrater/dto/BiasDistributionDto.java', 'BiasDistributionDto', 'BiasDistribution'],
   ['backend/src/main/java/com/newsrater/dto/CreateStoryRequest.java', 'CreateStoryRequest', 'CreateStoryRequest'],
-  ['backend/src/main/java/com/newsrater/dto/FeedItemDto.java', 'FeedItemDto', 'FeedItem']
+  ['backend/src/main/java/com/newsrater/dto/FeedItemDto.java', 'FeedItemDto', 'FeedItem'],
+  ['backend/src/main/java/com/newsrater/dto/ClusterReviewDto.java', 'ClusterReviewDto', 'ClusterReview']
 ];
 
 function recordFields(file, recordName) {

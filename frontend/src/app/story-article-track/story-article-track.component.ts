@@ -2,29 +2,24 @@ import {
   Component,
   EventEmitter,
   Input,
-  NgZone,
   OnChanges,
-  OnDestroy,
   Output,
   SimpleChanges
 } from '@angular/core';
-import { Article } from '../models';
+import { logoForDomain } from '../article-card/outlet-skins';
+import { biasSide } from '../bias-axis';
+import { Article, BiasSide } from '../models';
 
-const STRIP_PX = 120;
-const GAP_PX = 12;
-const SLOP_PX = 10;
-const COMMIT_PX = 48;
+type SourceGroup = 'ALL' | BiasSide;
 
-interface PointerGesture {
-  id: number;
-  x: number;
-  y: number;
-  dragging: boolean;
+interface SourceGroupOption {
+  id: SourceGroup;
+  label: string;
 }
 
 /**
- * One wide source and the rest as image strips clipped on the right.
- * The parent owns selection.
+ * The selected source on paper, and every outlet as a row.
+ * A group filter only hides rows. The parent owns selection.
  */
 @Component({
   selector: 'app-story-article-track',
@@ -32,199 +27,121 @@ interface PointerGesture {
   templateUrl: './story-article-track.component.html',
   styleUrl: './story-article-track.component.css'
 })
-export class StoryArticleTrackComponent implements OnChanges, OnDestroy {
+export class StoryArticleTrackComponent implements OnChanges {
   @Input() articles: Article[] = [];
   @Input() selectedId: number | null = null;
   @Output() selectedChange = new EventEmitter<number>();
 
-  readonly strip = STRIP_PX;
-  readonly gap = GAP_PX;
+  readonly groups: SourceGroupOption[] = [
+    { id: 'ALL', label: 'All' },
+    { id: 'LEFT', label: 'Left' },
+    { id: 'CENTER', label: 'Center' },
+    { id: 'RIGHT', label: 'Right' }
+  ];
 
-  dragging = false;
-  dragPx = 0;
-  private hiddenImages = new Set<number>();
-  private gesture: PointerGesture | null = null;
-  private suppressClick = false;
-  private removePointerListeners: (() => void) | null = null;
+  group: SourceGroup = 'ALL';
 
-  constructor(private zone: NgZone) {}
-
-  get index(): number {
-    const found = this.articles.findIndex((article) => article.id === this.selectedId);
-    return found < 0 ? 0 : found;
-  }
-
-  get atStart(): boolean {
-    return this.articles.length === 0 || this.index <= 0;
-  }
-
-  get atEnd(): boolean {
-    return this.articles.length < 2 || this.index >= this.articles.length - 1;
-  }
-
-  get rowTransform(): string {
-    const x = -this.index * (STRIP_PX + GAP_PX) + this.dragPx;
-    return `translate3d(${x}px, 0, 0)`;
-  }
+  private hiddenLogos = new Set<string>();
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['articles']) {
-      this.hiddenImages = new Set();
-    }
-    if (changes['selectedId'] && this.dragging) {
-      this.cancelDrag();
+      this.hiddenLogos = new Set();
+      this.group = 'ALL';
     }
   }
 
-  ngOnDestroy(): void {
-    this.removePointerListeners?.();
+  get selected(): Article | null {
+    if (this.articles.length === 0) {
+      return null;
+    }
+    return this.articles.find((article) => article.id === this.selectedId) ?? this.articles[0];
   }
 
-  isWide(article: Article): boolean {
-    return article.id === this.articles[this.index]?.id;
+  get visibleArticles(): Article[] {
+    if (this.group === 'ALL') {
+      return this.articles;
+    }
+    return this.articles.filter((article) => biasSide(article.bias) === this.group);
   }
 
-  showImage(article: Article): boolean {
-    return !!article.imageUrl && !this.hiddenImages.has(article.id);
+  count(group: SourceGroup): number {
+    if (group === 'ALL') {
+      return this.articles.length;
+    }
+    return this.articles.filter((article) => biasSide(article.bias) === group).length;
   }
 
-  hideImage(id: number): void {
-    if (this.hiddenImages.has(id)) {
+  setGroup(group: SourceGroup): void {
+    this.group = group;
+  }
+
+  headline(article: Article): string {
+    const title = article.title?.trim();
+    return title || article.outletName;
+  }
+
+  when(article: Article): string {
+    return article.publishedAt ? relativeTime(article.publishedAt) : '';
+  }
+
+  logo(article: Article): string | null {
+    if (this.hiddenLogos.has(article.domain)) {
+      return null;
+    }
+    return logoForDomain(article.domain);
+  }
+
+  hideLogo(domain: string): void {
+    if (this.hiddenLogos.has(domain)) {
       return;
     }
-    const next = new Set(this.hiddenImages);
-    next.add(id);
-    this.hiddenImages = next;
+    const next = new Set(this.hiddenLogos);
+    next.add(domain);
+    this.hiddenLogos = next;
   }
 
   select(id: number): void {
-    if (this.suppressClick || id === this.selectedId) {
+    if (id === this.selectedId) {
       return;
     }
     this.selectedChange.emit(id);
   }
 
-  step(direction: 1 | -1): void {
-    const article = this.articles[this.index + direction];
-    if (article) {
-      this.selectedChange.emit(article.id);
-    }
-  }
-
-  onKey(event: KeyboardEvent): void {
+  onGroupKey(event: KeyboardEvent): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
       return;
     }
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('input, textarea, select')) {
-      return;
-    }
-    event.preventDefault();
-    this.step(event.key === 'ArrowRight' ? 1 : -1);
-  }
-
-  onPointerDown(event: PointerEvent): void {
-    if (this.articles.length < 2 || event.button !== 0) {
-      return;
-    }
-    this.gesture = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      dragging: false
-    };
-    this.listenForPointer(event.pointerId);
-  }
-
-  onClick(event: MouseEvent): void {
-    if (!this.suppressClick) {
-      return;
-    }
-    this.suppressClick = false;
     event.preventDefault();
     event.stopPropagation();
+    const order = this.groups.map((group) => group.id);
+    const index = order.indexOf(this.group);
+    const next = event.key === 'ArrowRight'
+      ? order[(index + 1) % order.length]
+      : order[(index - 1 + order.length) % order.length];
+    this.setGroup(next);
+    queueMicrotask(() => document.getElementById(`source-group-${next}`)?.focus());
   }
+}
 
-  private listenForPointer(pointerId: number): void {
-    this.removePointerListeners?.();
-    const move = (event: PointerEvent) => {
-      if (event.pointerId === pointerId) {
-        this.onPointerMove(event);
-      }
-    };
-    const up = (event: PointerEvent) => {
-      if (event.pointerId !== pointerId) {
-        return;
-      }
-      this.removePointerListeners?.();
-      this.onPointerUp(event);
-    };
-    document.addEventListener('pointermove', move);
-    document.addEventListener('pointerup', up);
-    document.addEventListener('pointercancel', up);
-    this.removePointerListeners = () => {
-      document.removeEventListener('pointermove', move);
-      document.removeEventListener('pointerup', up);
-      document.removeEventListener('pointercancel', up);
-      this.removePointerListeners = null;
-    };
+function relativeTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) {
+    return '';
   }
-
-  private onPointerMove(event: PointerEvent): void {
-    const gesture = this.gesture;
-    if (!gesture || gesture.id !== event.pointerId) {
-      return;
-    }
-    const dx = event.clientX - gesture.x;
-    const dy = event.clientY - gesture.y;
-    if (!gesture.dragging) {
-      if (Math.hypot(dx, dy) < SLOP_PX) {
-        return;
-      }
-      if (Math.abs(dy) > Math.abs(dx)) {
-        this.gesture = null;
-        this.removePointerListeners?.();
-        return;
-      }
-      gesture.dragging = true;
-      this.suppressClick = true;
-    }
-    const limited = this.limitDrag(dx);
-    this.zone.run(() => {
-      this.dragging = true;
-      this.dragPx = limited;
-    });
+  const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (minutes < 1) {
+    return 'Just now';
   }
-
-  private onPointerUp(event: PointerEvent): void {
-    const gesture = this.gesture;
-    this.gesture = null;
-    if (!gesture || gesture.id !== event.pointerId || !gesture.dragging) {
-      return;
-    }
-    const dx = this.dragPx;
-    this.zone.run(() => {
-      this.dragging = false;
-      this.dragPx = 0;
-      if (dx <= -COMMIT_PX) {
-        this.step(1);
-      } else if (dx >= COMMIT_PX) {
-        this.step(-1);
-      }
-    });
+  if (minutes < 60) {
+    return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
   }
-
-  private limitDrag(dx: number): number {
-    if ((dx < 0 && this.atEnd) || (dx > 0 && this.atStart)) {
-      return dx * 0.35;
-    }
-    return dx;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) {
+    return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
   }
-
-  private cancelDrag(): void {
-    this.dragging = false;
-    this.dragPx = 0;
-    this.gesture = null;
-    this.removePointerListeners?.();
+  const days = Math.round(hours / 24);
+  if (days < 7) {
+    return days === 1 ? '1 day ago' : `${days} days ago`;
   }
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(then);
 }

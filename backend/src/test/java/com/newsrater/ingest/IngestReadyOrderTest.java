@@ -24,6 +24,7 @@ class IngestReadyOrderTest {
         IngestTestBox.migrate(dataSource);
         IngestSettings settings = fixtureSettings();
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment().addActiveProfile("ingest-box");
             context.registerBean("dataSource", DataSource.class, () -> dataSource);
             context.registerBean("ingestSettings", IngestSettings.class, () -> settings);
             context.registerBean("applicationArguments", ApplicationArguments.class,

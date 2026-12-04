@@ -1,0 +1,56 @@
+<section class="review" aria-label="Review">
+  <h1>Review</h1>
+  @if (loading) {
+    <p class="muted">Loading…</p>
+  } @else if (error) {
+    <p class="error" role="alert">{{ error }}</p>
+  } @else if (items.length === 0) {
+    <p class="muted" role="status">No articles are waiting for review.</p>
+  } @else {
+    <form class="review-actions" (submit)="$event.preventDefault()">
+      <label>
+        Survivor event
+        <input type="number" name="survivor" [(ngModel)]="survivorEventId" />
+      </label>
+      <label>
+        Absorbed event
+        <input type="number" name="absorbed" [(ngModel)]="absorbedEventId" />
+      </label>
+      <button type="button" (click)="merge()">Merge</button>
+      <label>
+        Split event
+        <input type="number" name="splitEvent" [(ngModel)]="splitEventId" />
+      </label>
+      <label>
+        Article keys
+        <input type="text" name="articleKeys" [(ngModel)]="splitArticleKeys" />
+      </label>
+      <button type="button" (click)="split()">Split</button>
+    </form>
+    <ol class="review-list">
+      @for (item of items; track item.membershipId) {
+        <li class="review-item">
+          <h2>{{ item.headline }}</h2>
+          <p>Candidate: {{ item.candidateTitle }}</p>
+          <p>Object: {{ item.objectTokens }}</p>
+          @if (item.veto) {
+            <p>Veto: {{ item.veto }}</p>
+          }
+          @if (item.sharedEntities.length) {
+            <p>Shared: {{ item.sharedEntities.join(', ') }}</p>
+          }
+          <p class="scores">{{ score(item) }}</p>
+          <div class="review-buttons">
+            <button type="button" (click)="approve(item)">Approve</button>
+            <button type="button" (click)="reject(item)">Reject</button>
+            <label>
+              Reassign to
+              <input type="number" [name]="'reassign-' + item.membershipId" #destination />
+            </label>
+            <button type="button" (click)="reassign(item, destination.value)">Reassign</button>
+          </div>
+        </li>
+      }
+    </ol>
+  }
+</section>

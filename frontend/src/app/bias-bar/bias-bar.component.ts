@@ -18,8 +18,8 @@ interface BarSide {
 export class BiasBarComponent {
   @Input({ required: true }) distribution!: BiasDistribution;
   @Input() compact = false;
-  /** `strip` labels percents under the bar (tracked home lead). Compact default is an unlabeled mark. */
-  @Input() appearance: 'default' | 'strip' = 'default';
+  /** `strip` labels percents under the bar. `pill` draws them inside a tall bar. */
+  @Input() appearance: 'default' | 'strip' | 'pill' = 'default';
   /** Bar, then the leading side and how many articles are in it. */
   @Input() articleLine = false;
 
@@ -31,6 +31,10 @@ export class BiasBarComponent {
 
   get isStrip(): boolean {
     return this.appearance === 'strip';
+  }
+
+  get isPill(): boolean {
+    return this.appearance === 'pill';
   }
 
   /** Compact marks have no visible percents, so the API percents name the bar. */

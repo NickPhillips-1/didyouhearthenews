@@ -38,10 +38,19 @@ public class AtomFeedParser {
             String image = null;
             for (Element candidate : entry.select("link")) {
                 if ("enclosure".equals(candidate.attr("rel"))) {
-                    image = candidate.attr("href");
-                    break;
+                    image = FeedTexts.storyImage(candidate.attr("href"), candidate.attr("type"));
+                    if (image != null) {
+                        break;
+                    }
                 }
             }
+            if (image == null) {
+                image = FeedTexts.elementImage(entry.selectFirst("content"));
+            }
+            if (image == null) {
+                image = FeedTexts.elementImage(entry.selectFirst("summary"));
+            }
+            image = FeedTexts.absolute(image, baseUrl);
             Instant published = FeedTexts.timestamp(FeedTexts.text(entry, "published"));
             Instant updated = FeedTexts.timestamp(FeedTexts.text(entry, "updated"));
             Element author = entry.selectFirst("author");

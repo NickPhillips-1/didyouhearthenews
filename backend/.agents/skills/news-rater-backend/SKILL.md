@@ -119,4 +119,4 @@ Article bias is `outlet.getBias()`, or `UNTRACKED` when there is no outlet. `out
 
 - Match surrounding style. Small diffs. Do not add tests unless asked.
 - Do not commit `backend/data/`, `backend/target/`, or `*.class`.
-- `CLUSTERED` origin is reserved for a future clustering job. Manual paste stays `MANUAL`.
+- `CLUSTERED` stories are written by the clustering job in [docs/cluster.md](../../../../docs/cluster.md). Manual paste stays `MANUAL`.

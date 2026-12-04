@@ -1,3 +1,14 @@
+@if (isPill) {
+  <div class="bar pill" [attr.aria-label]="accessibleName">
+    @for (side of sides; track side.id) {
+      @if (pct(side) > 0) {
+        <div class="seg {{ side.id.toLowerCase() }}" [style.flex-grow]="pct(side)">
+          <span>{{ side.label }} {{ pct(side) }}%</span>
+        </div>
+      }
+    }
+  </div>
+} @else {
 <div class="bar-row" [class.with-line]="articleLine">
   <div
     class="bar"
@@ -25,4 +36,5 @@
       <span class="right">Right {{ distribution.rightPct }}%</span>
     </div>
   </div>
+}
 }

@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
-import { BiasDistribution, BiasSide, FeedItem, RatedSource, StorySummary } from '../../models';
+import { BiasDistribution, BiasSide, FeedItem, RatedSource, Story, StorySummary } from '../../models';
 import { StoryApiService } from '../../story-api.service';
 import { HomeComponent } from './home.component';
 
@@ -10,10 +10,12 @@ describe('HomeComponent', () => {
   let fixture: ComponentFixture<HomeComponent>;
   let queryParamMap: BehaviorSubject<ParamMap>;
   let feed: jasmine.Spy;
+  let create: jasmine.Spy;
 
   function setup(listResult: Observable<StorySummary[]>, feedResult: Observable<FeedItem[]>): void {
     queryParamMap = new BehaviorSubject(convertToParamMap({}));
     feed = jasmine.createSpy('feed').and.returnValue(feedResult);
+    create = jasmine.createSpy('create').and.returnValue(of({ id: 44 } as Story));
     TestBed.configureTestingModule({
       imports: [HomeComponent],
       providers: [
@@ -22,7 +24,8 @@ describe('HomeComponent', () => {
           provide: StoryApiService,
           useValue: {
             list: () => listResult,
-            feed
+            feed,
+            create
           }
         },
         {
@@ -54,14 +57,18 @@ describe('HomeComponent', () => {
       headline: 'Council sets the housing vote',
       publishedAt: null,
       url: 'https://example.com/housing',
-      imageUrl: 'https://example.com/housing.jpg'
+      imageUrl: 'https://example.com/housing.jpg',
+      distribution: bias({ untracked: 1 }),
+      storyId: 12
     };
     const dated: FeedItem = {
       publisherName: 'WESA',
       headline: 'River talks resume',
       publishedAt: '2026-11-29T15:04:00.000Z',
       url: 'https://example.com/river',
-      imageUrl: null
+      imageUrl: null,
+      distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 }),
+      storyId: null
     };
     setup(of<StorySummary[]>([]), of([undated, dated]));
 
@@ -75,9 +82,9 @@ describe('HomeComponent', () => {
     expect(undatedRow.textContent).toContain('NPR');
     const link = undatedRow.querySelector('a') as HTMLAnchorElement;
     expect(link.querySelector('.latest-headline')?.textContent?.trim()).toBe(undated.headline);
-    expect(link.getAttribute('href')).toBe(undated.url);
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toBe('noopener');
+    expect(link.getAttribute('href')).toBe('/stories/12');
+    expect(link.getAttribute('target')).toBeNull();
+    expect(link.getAttribute('rel')).toBeNull();
     expect(undatedRow.querySelector('img')?.getAttribute('src')).toBe(undated.imageUrl);
     expect(undatedRow.querySelector('time')).toBeNull();
     expect(datedRow.querySelector('img')).toBeNull();
@@ -86,6 +93,34 @@ describe('HomeComponent', () => {
     expect(formatted).not.toBe('');
     expect(datedRow.querySelector('time')?.textContent?.trim()).toBe(formatted);
     expect(datedRow.textContent).toContain('WESA');
+    expect(datedRow.querySelector('a')?.getAttribute('href')).toBeNull();
+    expect(datedRow.querySelector('a')?.getAttribute('target')).toBeNull();
+  });
+
+  it('opens a new story from a Latest headline that has none', () => {
+    const fresh: FeedItem = {
+      publisherName: 'CNN',
+      headline: 'House passes the files bill',
+      publishedAt: null,
+      url: 'https://cnn.com/files',
+      imageUrl: null,
+      distribution: bias({ left: 1, trackedTotal: 1, leftPct: 100 }),
+      storyId: null
+    };
+    setup(of<StorySummary[]>([]), of([fresh]));
+    const navigate = spyOn(TestBed.inject(Router), 'navigate');
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      'section[aria-label="Latest"] a'
+    ) as HTMLAnchorElement;
+    link.click();
+
+    expect(create).toHaveBeenCalledOnceWith({
+      title: fresh.headline,
+      urls: [fresh.url]
+    });
+    expect(navigate).toHaveBeenCalledOnceWith(['/stories', 44]);
+    expect(link.getAttribute('href')).not.toBe(fresh.url);
   });
 
   it('keeps the stories alert when the feed also fails', () => {
@@ -105,7 +140,9 @@ describe('HomeComponent', () => {
       headline: 'Council sets the housing vote',
       publishedAt: null,
       url: 'https://example.com/housing',
-      imageUrl: null
+      imageUrl: null,
+      distribution: bias({ untracked: 1 }),
+      storyId: null
     };
     setup(of<StorySummary[]>([]), of([item]));
 
@@ -192,7 +229,7 @@ describe('HomeComponent', () => {
     expect(hero.querySelector('.article-line')?.textContent?.trim()).toBe('34% Left · 3 articles');
   });
 
-  it('shows the article line on every Latest row', () => {
+  it('puts the outlet bar under a Latest headline', () => {
     const scored = story({
       id: 13,
       title: 'NASA Science, Cargo Launch Aboard Northrop Grumman CRS-25',
@@ -208,21 +245,27 @@ describe('HomeComponent', () => {
       headline: scored.title,
       publishedAt: null,
       url: 'https://www.nasa.gov/crs-25',
-      imageUrl: null
+      imageUrl: null,
+      distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 }),
+      storyId: null
     };
     const untracked: FeedItem = {
       publisherName: 'NPR',
       headline: quiet.title,
       publishedAt: null,
       url: 'https://www.npr.org/mike-love',
-      imageUrl: null
+      imageUrl: null,
+      distribution: bias({ untracked: 1 }),
+      storyId: null
     };
     const unknown: FeedItem = {
       publisherName: 'NPR',
       headline: 'Voters in Spain cast ballots in hotly contested elections',
       publishedAt: null,
       url: 'https://www.npr.org/spain-voters',
-      imageUrl: null
+      imageUrl: null,
+      distribution: bias({ right: 1, trackedTotal: 1, rightPct: 100 }),
+      storyId: null
     };
     setup(of([scored, quiet]), of([matched, untracked, unknown]));
 
@@ -234,17 +277,24 @@ describe('HomeComponent', () => {
         item.textContent?.includes(headline)
       ) as HTMLElement;
 
-    const scoredRow = row(matched.headline);
-    expect(scoredRow.querySelector('app-bias-bar')).not.toBeNull();
-    expect(scoredRow.querySelector('.article-line')?.textContent?.trim()).toBe('100% Left · 1 article');
-    const untrackedRow = row(untracked.headline);
-    expect(untrackedRow.querySelector('app-bias-bar')).not.toBeNull();
-    expect(untrackedRow.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 1 article');
-    const unknownRow = row(unknown.headline);
-    expect(unknownRow.querySelector('app-bias-bar')).not.toBeNull();
-    expect(unknownRow.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 1 article');
-    expect(untrackedRow.textContent).not.toContain('No tracked sources');
-    expect(unknownRow.textContent).not.toContain('No tracked sources');
+    const matchedRow = row(matched.headline);
+    expect(matchedRow.querySelector('app-bias-bar')).not.toBeNull();
+    expect(matchedRow.querySelector('.article-line')?.textContent?.trim()).toBe('100% Center · 1 article');
+    expect(matchedRow.textContent).not.toContain('100% Left');
+    expect(row(untracked.headline).querySelector('.article-line')?.textContent?.trim()).toBe(
+      'Untracked · 1 article'
+    );
+    expect(row(unknown.headline).querySelector('.article-line')?.textContent?.trim()).toBe(
+      '100% Right · 1 article'
+    );
+
+    expect(heroOf(fixture).querySelector('app-bias-bar')).not.toBeNull();
+    const more = (fixture.nativeElement as HTMLElement).querySelector(
+      'section[aria-label="More stories"]'
+    ) as HTMLElement;
+    const card = cardIn(more, quiet.title);
+    expect(card.querySelector('app-bias-bar')).not.toBeNull();
+    expect(card.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 1 article');
   });
 
   it('renders Gaps and More stories through one card', () => {

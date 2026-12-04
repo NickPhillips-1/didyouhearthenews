@@ -18,47 +18,54 @@
     <p class="muted">No stories match {{ emptyMatchLabel }}.</p>
   } @else if (lead) {
     <article class="hero" [class.hero--text]="!showImage(lead)">
-      <div class="hero-copy">
-        <a class="hero-title" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
-          <h1 class="story-title story-title--lead">{{ lead.title }}</h1>
-          <app-bias-bar [distribution]="lead.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
-        </a>
-        @if (lead.summary) {
-          <p class="dek">{{ lead.summary }}</p>
-        }
-        @if (lead.distribution.trackedTotal > 0) {
-          <app-bias-bar [distribution]="lead.distribution" appearance="strip"></app-bias-bar>
-          @if (countLine(lead); as counts) {
-            <p class="counts">{{ counts }}</p>
-          }
-          @if (sourceNames(lead); as names) {
-            <p class="source-names">{{ names }}</p>
-          }
-          @if (unratedLine(lead); as unrated) {
-            <p class="unrated">{{ unrated }}</p>
-          }
-        } @else if (sourceLine(lead); as line) {
-          <p class="source-line">{{ line }}</p>
-        }
-        @if (differences(lead); as points) {
-          <section class="differs" aria-label="How coverage differs">
-            <h2>How coverage differs</h2>
-            @for (point of points; track point.url) {
-              <p class="differs-point" [attr.data-side]="point.side">
-                <a [href]="point.url" target="_blank" rel="noopener">
-                  <span class="differs-outlet">{{ point.outletName }}</span>
-                  {{ point.text }}
-                </a>
-              </p>
-            }
-          </section>
-        }
-        <a class="compare" [routerLink]="['/stories', lead.id]">Compare coverage</a>
-      </div>
       @if (showImage(lead)) {
-        <a class="hero-photo" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Photo for ' + lead.title">
+        <a class="hero-frame" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
           <img [src]="lead.imageUrl" alt="" (error)="hideImage(lead.id)" />
+          <span class="hero-frame-copy">
+            <h1 class="story-title story-title--lead story-title--on-photo">{{ lead.title }}</h1>
+            @if (lead.distribution.trackedTotal > 0) {
+              <app-bias-bar [distribution]="lead.distribution" appearance="pill"></app-bias-bar>
+            }
+          </span>
         </a>
+      }
+      @if (!showImage(lead)) {
+        <div class="hero-copy">
+          <a class="hero-title" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
+            <h1 class="story-title story-title--lead">{{ lead.title }}</h1>
+            <app-bias-bar [distribution]="lead.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
+          </a>
+          @if (lead.summary) {
+            <p class="dek">{{ lead.summary }}</p>
+          }
+          @if (lead.distribution.trackedTotal > 0) {
+            <app-bias-bar [distribution]="lead.distribution" appearance="strip"></app-bias-bar>
+            @if (countLine(lead); as counts) {
+              <p class="counts">{{ counts }}</p>
+            }
+            @if (sourceNames(lead); as names) {
+              <p class="source-names">{{ names }}</p>
+            }
+            @if (unratedLine(lead); as unrated) {
+              <p class="unrated">{{ unrated }}</p>
+            }
+          } @else if (sourceLine(lead); as line) {
+            <p class="source-line">{{ line }}</p>
+          }
+          @if (differences(lead); as points) {
+            <section class="differs" aria-label="How coverage differs">
+              <h2>How coverage differs</h2>
+              @for (point of points; track point.url) {
+                <p class="differs-point" [attr.data-side]="point.side">
+                  <a [href]="point.url" target="_blank" rel="noopener">
+                    <span class="differs-outlet">{{ point.outletName }}</span>
+                    {{ point.text }}
+                  </a>
+                </p>
+              }
+            </section>
+          }
+        </div>
       }
     </article>
 
@@ -157,11 +164,18 @@
     } @else if (feedItems.length === 0) {
       <p class="muted">No articles in the last day.</p>
     } @else {
+      @if (openError) {
+        <p class="error" role="alert">{{ openError }}</p>
+      }
       <ul class="latest-list">
-        @for (item of feedItems; track item.url) {
+        @for (item of latestItems; track item.url) {
           <li class="latest-item">
-            <a class="latest-link" [href]="item.url" target="_blank" rel="noopener">
-              <span class="latest-copy">
+            <a
+              class="latest-link"
+              [routerLink]="item.storyId != null ? ['/stories', item.storyId] : null"
+              (click)="openLatest(item, $event)"
+            >
+              <div class="latest-copy">
                 <span class="latest-meta muted">
                   <span>{{ item.publisherName }}</span>
                   @if (item.publishedAt) {
@@ -169,10 +183,12 @@
                   }
                 </span>
                 <span class="latest-headline">{{ item.headline }}</span>
-                @if (distributionForFeed(item); as distribution) {
-                  <app-bias-bar [distribution]="distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
-                }
-              </span>
+                <app-bias-bar
+                  [distribution]="item.distribution"
+                  [compact]="true"
+                  [articleLine]="true"
+                ></app-bias-bar>
+              </div>
               @if (showFeedImage(item)) {
                 <img
                   class="latest-photo"

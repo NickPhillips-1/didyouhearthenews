@@ -39,9 +39,10 @@ public class Article {
     @Column(nullable = false, length = 2000)
     private String url;
 
+    @Column(length = 4000)
     private String title;
 
-    @Column(length = 2000)
+    @Column(length = 4000)
     private String excerpt;
 
     /** Lead image, usually the page's og:image. Null when the page has none. */

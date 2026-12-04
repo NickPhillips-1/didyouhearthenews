@@ -37,7 +37,7 @@ public class NewsSitemapParser {
                     baseUrl,
                     descendantEnding(url, "title"),
                     null,
-                    null,
+                    imageLoc(url, baseUrl),
                     null,
                     null,
                     published,
@@ -69,6 +69,22 @@ public class NewsSitemapParser {
 
     private static String first(String a, String b) {
         return a != null ? a : b;
+    }
+
+    /** {@code image:loc} under an image element. The article {@code loc} is not a photo. */
+    private static String imageLoc(Element url, String baseUrl) {
+        for (Element child : url.children()) {
+            String name = child.tagName().toLowerCase(Locale.ROOT);
+            if (!name.equals("image") && !name.endsWith(":image")) {
+                continue;
+            }
+            String loc = descendantEnding(child, "loc");
+            String image = FeedTexts.storyImage(loc, "image");
+            if (image != null) {
+                return FeedTexts.absolute(image, baseUrl);
+            }
+        }
+        return null;
     }
 
     /** First descendant whose tag is {@code suffix} or ends with {@code :suffix}, and has no child elements. */
