@@ -1,0 +1,311 @@
+package com.newsrater.cluster;
+
+import com.newsrater.ingest.ContentHash;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Component;
+
+/**
+ * Scores a headline against a posting list. Object agreement assigns.
+ * A different object, a place conflict, or a person as the only shared
+ * entity waits when any candidate remains. Cosine is not the cutoff.
+ */
+@Component
+public class ClusterEngine {
+
+    static final Duration NEAR = Duration.ofHours(48);
+    static final Duration FAR = Duration.ofDays(7);
+    static final int MAX_CANDIDATES = 25;
+    static final double OBJECT_AGREE = 0.8;
+    static final int CONTENT_FLOOR = 2;
+    static final double MIN_TIME = 0.5;
+
+    private final Lexicon lexicon;
+    private final Embedder embedder;
+
+    public ClusterEngine(Lexicon lexicon, Embedder embedder) {
+        this.lexicon = lexicon;
+        this.embedder = embedder;
+    }
+
+    public HeadlineFeatures analyze(String headline) {
+        String normalized = lexicon.normalize(headline);
+        List<String> tokens = lexicon.tokens(normalized);
+        boolean[] marks = new boolean[tokens.size()];
+        Set<String> people = Lexicon.setOf(lexicon.matchPeople(tokens, marks));
+        Set<String> places = Lexicon.setOf(lexicon.matchPlaces(tokens, marks));
+        Set<String> organizations = Lexicon.setOf(lexicon.matchInstitutions(tokens, marks));
+        boolean[] objectMarks = marks.clone();
+        String lemma = lexicon.lemma(tokens, objectMarks);
+        LinkedHashSet<String> objectTokens = new LinkedHashSet<>();
+        LinkedHashSet<String> contentTokens = new LinkedHashSet<>();
+        for (int i = 0; i < tokens.size(); i++) {
+            String token = tokens.get(i);
+            if (!Lexicon.STOP.contains(token)) {
+                contentTokens.add(token);
+            }
+            if (!objectMarks[i] && !Lexicon.STOP.contains(token) && !Lexicon.TITLES.contains(token)) {
+                objectTokens.add(token);
+            }
+        }
+        return new HeadlineFeatures(
+                headline,
+                normalized,
+                ContentHash.sha256(normalized),
+                null,
+                lemma,
+                Set.copyOf(objectTokens),
+                Set.copyOf(contentTokens),
+                people,
+                organizations,
+                places);
+    }
+
+    public float[] embed(String normalized) {
+        return embedder.embed(normalized);
+    }
+
+    public List<EventView> select(List<EventView> events, HeadlineFeatures incoming, Instant publishedAt) {
+        List<EventView> matched = new ArrayList<>();
+        if (events == null || incoming == null) {
+            return matched;
+        }
+        for (EventView event : events) {
+            if (event == null || event.core() == null) {
+                continue;
+            }
+            if (!sharesPosting(event, incoming)) {
+                continue;
+            }
+            if (!inWindow(event, incoming, publishedAt)) {
+                continue;
+            }
+            matched.add(event);
+        }
+        matched.sort(Comparator
+                .comparingInt((EventView event) -> sharedCount(incoming.objectTokens(), event.core().objectTokens()))
+                .reversed()
+                .thenComparing(Comparator.comparingInt((EventView event) ->
+                        sharedCount(incoming.contentTokens(), event.core().contentTokens())).reversed())
+                .thenComparing(EventView::publishedAt, Comparator.nullsLast(Comparator.reverseOrder())));
+        if (matched.size() > MAX_CANDIDATES) {
+            return List.copyOf(matched.subList(0, MAX_CANDIDATES));
+        }
+        return List.copyOf(matched);
+    }
+
+    public ClusterDecision decide(HeadlineFeatures incoming, List<EventView> candidates, Instant publishedAt) {
+        String objectText = String.join(" ", incoming.objectTokens());
+        if (candidates == null || candidates.isEmpty()) {
+            return new ClusterDecision(
+                    ClusterDecision.Kind.CREATE, null, null, ClusterScores.zeros(), false, List.of(), objectText);
+        }
+        Scored bestAssign = null;
+        Scored bestHold = null;
+        for (EventView candidate : candidates) {
+            Scored scored = score(incoming, candidate, publishedAt);
+            if (scored.assign && (bestAssign == null || better(scored, bestAssign))) {
+                bestAssign = scored;
+            }
+            if (scored.hold && (bestHold == null || better(scored, bestHold))) {
+                bestHold = scored;
+            }
+        }
+        if (bestAssign != null) {
+            return bestAssign.toDecision(ClusterDecision.Kind.ASSIGN, objectText);
+        }
+        if (bestHold != null) {
+            return bestHold.toDecision(ClusterDecision.Kind.REVIEW, objectText);
+        }
+        return new ClusterDecision(
+                ClusterDecision.Kind.CREATE, null, null, ClusterScores.zeros(), false, List.of(), objectText);
+    }
+
+    private Scored score(HeadlineFeatures incoming, EventView event, Instant publishedAt) {
+        HeadlineFeatures core = event.core();
+        boolean identical = incoming.normalized().equals(core.normalized());
+        double objectScore = jaccard(incoming.objectTokens(), core.objectTokens());
+        boolean objectAgrees = identical
+                || (!incoming.objectTokens().isEmpty() && objectScore >= OBJECT_AGREE);
+        double cosine = Embedder.cosine(incoming.vector(), core.vector());
+        Set<String> sharedPeople = intersect(incoming.people(), event.people());
+        Set<String> sharedOrgs = intersect(incoming.organizations(), event.organizations());
+        Set<String> sharedPlaces = sharedPlaces(incoming.places(), event.places());
+        double entityScore = jaccard(entities(incoming), entities(event));
+        double timeScore = time(event.publishedAt(), publishedAt);
+        double lemmaScore = lemmaScore(incoming.lemma(), core.lemma());
+        boolean placeOk = lexicon.samePlace(incoming.places(), event.places());
+        double placeScore = placeOk ? 1 : 0;
+        boolean personOnly = !sharedPeople.isEmpty()
+                && sharedOrgs.isEmpty()
+                && sharedPlaces.isEmpty()
+                && intersect(incoming.objectTokens(), core.objectTokens()).isEmpty()
+                && !identical;
+        boolean lemmaOk = identical
+                || lemmaScore == 1
+                || (objectScore == 1 && !incoming.objectTokens().isEmpty());
+        boolean assign = (identical || (objectAgrees && lemmaOk))
+                && placeOk
+                && !personOnly
+                && timeScore >= MIN_TIME;
+        boolean hold = sharesObject(incoming, core)
+                || sharedCount(incoming.contentTokens(), core.contentTokens()) >= CONTENT_FLOOR;
+        String veto = null;
+        if (!assign) {
+            if (!placeOk) {
+                veto = ClusterDecision.PLACE;
+            } else if (personOnly) {
+                veto = ClusterDecision.PERSON;
+            } else if (!objectAgrees) {
+                veto = ClusterDecision.DIFFERENT_OBJECT;
+            } else if (!lemmaOk) {
+                veto = ClusterDecision.ACTION;
+            }
+        }
+        List<String> shared = new ArrayList<>();
+        shared.addAll(sharedPeople);
+        shared.addAll(sharedOrgs);
+        shared.addAll(sharedPlaces);
+        boolean duplicate = identical && event.headlines() != null && event.headlines().contains(incoming.normalized());
+        ClusterScores scores = new ClusterScores(objectScore, cosine, entityScore, timeScore, lemmaScore, placeScore);
+        return new Scored(event.eventKey(), veto, scores, duplicate, List.copyOf(shared), assign, hold || identical);
+    }
+
+    private boolean inWindow(EventView event, HeadlineFeatures incoming, Instant publishedAt) {
+        if (event.publishedAt() == null || publishedAt == null) {
+            return true;
+        }
+        Duration age = Duration.between(event.publishedAt(), publishedAt).abs();
+        if (age.compareTo(NEAR) <= 0) {
+            return true;
+        }
+        if (age.compareTo(FAR) <= 0) {
+            return sharesObject(incoming, event.core())
+                    || (incoming.lemma() != null && incoming.lemma().equals(event.core().lemma()));
+        }
+        return false;
+    }
+
+    private static boolean sharesPosting(EventView event, HeadlineFeatures incoming) {
+        Set<String> posted = event.postingTokens();
+        for (String token : incoming.retrievalTokens()) {
+            if (posted.contains(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean sharesObject(HeadlineFeatures incoming, HeadlineFeatures core) {
+        return !intersect(incoming.objectTokens(), core.objectTokens()).isEmpty();
+    }
+
+    private Set<String> sharedPlaces(Set<String> left, Set<String> right) {
+        LinkedHashSet<String> shared = new LinkedHashSet<>();
+        for (String place : left) {
+            for (String other : right) {
+                if (lexicon.contains(place, other) || lexicon.contains(other, place)) {
+                    shared.add(place);
+                    shared.add(other);
+                }
+            }
+        }
+        return shared;
+    }
+
+    private static Set<String> entities(HeadlineFeatures features) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        values.addAll(features.people());
+        values.addAll(features.organizations());
+        values.addAll(features.places());
+        return values;
+    }
+
+    private static Set<String> entities(EventView event) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        values.addAll(event.people());
+        values.addAll(event.organizations());
+        values.addAll(event.places());
+        return values;
+    }
+
+    private static double lemmaScore(String left, String right) {
+        if (left == null || right == null) {
+            return left == null && right == null ? 1 : 0.5;
+        }
+        return left.equals(right) ? 1 : 0;
+    }
+
+    private static double time(Instant core, Instant incoming) {
+        if (core == null || incoming == null) {
+            return 1;
+        }
+        Duration age = Duration.between(core, incoming).abs();
+        if (age.compareTo(NEAR) <= 0) {
+            return 1;
+        }
+        if (age.compareTo(FAR) <= 0) {
+            return 0.5;
+        }
+        return 0;
+    }
+
+    static double jaccard(Set<String> left, Set<String> right) {
+        if (left.isEmpty() && right.isEmpty()) {
+            return 1;
+        }
+        int shared = sharedCount(left, right);
+        int union = left.size() + right.size() - shared;
+        if (union == 0) {
+            return 0;
+        }
+        return (double) shared / union;
+    }
+
+    static int sharedCount(Set<String> left, Set<String> right) {
+        int shared = 0;
+        for (String token : left) {
+            if (right.contains(token)) {
+                shared++;
+            }
+        }
+        return shared;
+    }
+
+    private static Set<String> intersect(Set<String> left, Set<String> right) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (String token : left) {
+            if (right.contains(token)) {
+                values.add(token);
+            }
+        }
+        return values;
+    }
+
+    private static boolean better(Scored left, Scored right) {
+        int object = Double.compare(left.scores.objectScore(), right.scores.objectScore());
+        if (object != 0) {
+            return object > 0;
+        }
+        return Double.compare(left.scores.cosine(), right.scores.cosine()) > 0;
+    }
+
+    private record Scored(
+            long eventKey,
+            String veto,
+            ClusterScores scores,
+            boolean duplicate,
+            List<String> shared,
+            boolean assign,
+            boolean hold
+    ) {
+        private ClusterDecision toDecision(ClusterDecision.Kind kind, String objectText) {
+            return new ClusterDecision(kind, eventKey, veto, scores, duplicate, shared, objectText);
+        }
+    }
+}

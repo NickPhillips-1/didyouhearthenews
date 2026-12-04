@@ -21,11 +21,12 @@ describe('BiasDistributionComponent', () => {
     })];
     fixture.detectChanges();
 
-    const button = circle('spotlightpa.org, Left');
-    const img = button.querySelector('img');
+    const link = circle('spotlightpa.org, Left');
+    const img = link.querySelector('img');
+    expect(link.getAttribute('href')).toBe('https://spotlightpa.org/story');
     expect(img?.getAttribute('src')).toBe('logos/spotlightpa.org.png');
-    expect(button.textContent?.trim()).toBe('');
-    expect(button.textContent).not.toContain('SPO');
+    expect(link.textContent?.trim()).toBe('');
+    expect(link.textContent).not.toContain('SPO');
   });
 
   it('leaves a circle empty when the domain has no logo file', () => {
@@ -37,18 +38,19 @@ describe('BiasDistributionComponent', () => {
     })];
     fixture.detectChanges();
 
-    const button = circle('Spotlight, Center');
-    expect(button.querySelector('img')).toBeNull();
-    expect(button.textContent?.trim()).toBe('');
-    expect(button.textContent).not.toContain('SPO');
+    const link = circle('Spotlight, Center');
+    expect(link.getAttribute('href')).toBe('https://not-a-catalog.example/story');
+    expect(link.querySelector('img')).toBeNull();
+    expect(link.textContent?.trim()).toBe('');
+    expect(link.textContent).not.toContain('SPO');
   });
 
-  function circle(label: string): HTMLButtonElement {
-    const button = (fixture.nativeElement as HTMLElement).querySelector(
-      `button[aria-label="${label}"]`
+  function circle(label: string): HTMLAnchorElement {
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      `a[aria-label="${label}"]`
     );
-    expect(button).not.toBeNull();
-    return button as HTMLButtonElement;
+    expect(link).not.toBeNull();
+    return link as HTMLAnchorElement;
   }
 });
 

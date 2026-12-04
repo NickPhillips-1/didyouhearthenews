@@ -1,0 +1,12 @@
+tokyo | japan
+osaka | japan
+kyoto | japan
+japan
+texas | united states
+ohio | united states
+california | united states
+florida | united states
+iowa | united states
+new hampshire | united states
+new york | united states
+united states

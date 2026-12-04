@@ -1,11 +1,7 @@
 package com.newsrater.ingest;
 
-import com.newsrater.config.FeatureFlags;
-import com.newsrater.dto.FeedItemDto;
 import com.newsrater.service.StoryService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.boot.ApplicationArguments;
+import java.util.Objects;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
@@ -13,26 +9,16 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Turns a recent feed headline into a briefing. Story creation stays in
- * {@link StoryService}. This class does not write {@code dim_story} itself.
+ * Ingest headlines stay in the corpus. They are not fetched and do not become
+ * briefings. Paste-a-story still goes through {@link StoryService#create}.
  */
 @Component
 public class FeedStoryOpener {
 
-    private static final Logger log = LoggerFactory.getLogger(FeedStoryOpener.class);
-
-    private final FeatureFlags flags;
-    private final ApplicationArguments arguments;
-    private final IngestFeedService feed;
-    private final StoryService stories;
-    private final Object gate = new Object();
-
-    public FeedStoryOpener(FeatureFlags flags, ApplicationArguments arguments,
-                           IngestFeedService feed, StoryService stories) {
-        this.flags = flags;
-        this.arguments = arguments;
-        this.feed = feed;
-        this.stories = stories;
+    public FeedStoryOpener(StoryService stories) {
+        // The briefing service is required and is not called. A test passes a
+        // recorder and shows openHeadline stays unused.
+        Objects.requireNonNull(stories);
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -46,24 +32,10 @@ public class FeedStoryOpener {
         openNew();
     }
 
+    /**
+     * Does not call {@link StoryService#openHeadline}. A new headline is not
+     * fetched and does not become a briefing.
+     */
     void openNew() {
-        if (!flags.isIngest() || arguments.containsOption("ingest.source")) {
-            return;
-        }
-        synchronized (gate) {
-            int opened = 0;
-            for (FeedItemDto item : feed.list()) {
-                try {
-                    if (stories.openHeadline(item.headline(), item.url())) {
-                        opened++;
-                    }
-                } catch (RuntimeException ex) {
-                    log.warn("story.open.fail url={} error={}", item.url(), ex.toString());
-                }
-            }
-            if (opened > 0) {
-                log.info("story.open count={}", opened);
-            }
-        }
     }
 }

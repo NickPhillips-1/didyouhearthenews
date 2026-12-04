@@ -2,11 +2,13 @@ package com.newsrater.ingest.fetch;
 
 import com.newsrater.ingest.PreparedItem;
 import com.newsrater.ingest.RejectCodes;
+import com.newsrater.service.ArticleFetchService;
 import java.net.URI;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 
 final class FeedTexts {
@@ -95,6 +97,67 @@ final class FeedTexts {
                 published,
                 updated == null ? published : updated,
                 reject);
+    }
+
+    /**
+     * A story photo URL, or null for a blank, a tracking pixel, or a non-image type.
+     * A blank type is accepted when the URL itself is not a known audio or video file.
+     */
+    static String storyImage(String raw, String type) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String value = raw.trim();
+        if (value.startsWith("data:") || value.startsWith("blob:")) {
+            return null;
+        }
+        if (ArticleFetchService.isGenericImage(value) || nonImageFile(value)) {
+            return null;
+        }
+        if (type != null && !type.isBlank()) {
+            String kind = type.toLowerCase(Locale.ROOT);
+            if (kind.startsWith("image/") || kind.equals("image")) {
+                return value;
+            }
+            return null;
+        }
+        return value;
+    }
+
+    /** First real photo in this element, including an image tag stored as escaped HTML. */
+    static String elementImage(Element container) {
+        if (container == null) {
+            return null;
+        }
+        for (Element candidate : container.select("img[src]")) {
+            String src = storyImage(candidate.attr("src"), null);
+            if (src != null) {
+                return src;
+            }
+        }
+        String html = container.text();
+        if (html == null || !html.toLowerCase(Locale.ROOT).contains("<img")) {
+            return null;
+        }
+        for (Element candidate : Jsoup.parse(html).select("img[src]")) {
+            String src = storyImage(candidate.attr("src"), null);
+            if (src != null) {
+                return src;
+            }
+        }
+        return null;
+    }
+
+    private static boolean nonImageFile(String value) {
+        String lower = value.toLowerCase(Locale.ROOT);
+        int query = lower.indexOf('?');
+        String path = query >= 0 ? lower.substring(0, query) : lower;
+        return path.endsWith(".mp3")
+                || path.endsWith(".mp4")
+                || path.endsWith(".m4a")
+                || path.endsWith(".m3u8")
+                || path.endsWith(".mpeg")
+                || path.endsWith(".mov");
     }
 
     static String childEnding(Element parent, String suffix) {

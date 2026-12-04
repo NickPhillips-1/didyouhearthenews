@@ -1,6 +1,6 @@
 # Story detail
 
-One story shows its title, coverage overview, evidence list, and the article track.
+One story shows its title, coverage overview, and the article track.
 
 ## Sub-features
 
@@ -8,6 +8,7 @@ One story shows its title, coverage overview, evidence list, and the article tra
 - `story-missing`: an unknown id shows an alert.
 - `story-track`: sources sit in the region named "Sources".
 - `story-back`: "All stories" returns to the front page.
+- `story-more-like`: under Bias distribution, the coverage rail lists other briefings headed "More stories like this" when their titles share at least two content words. The block is absent when none do.
 
 ## How to get to it (user POV)
 
@@ -24,6 +25,8 @@ Preconditions: `up`, `doctor ok`, and a story id that `GET /api/stories/:id` ret
 - Action: screenshot the story before going back. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/story-<id>.png`.
 
 `story-missing`: `goto /stories/999999` expects an alert. That path does not prove a real story.
+
+`story-more-like`: create two stories through the verification API whose titles share two content words, for example "Federal regulators shut Indiana bank" and "Federal regulators close another bank". Open the first. The rail heading is styled in capitals, so `expect --text` sees "MORE STORIES LIKE THIS" under Bias distribution, plus the second title. A story with no such pair does not show that heading.
 
 ## Gotchas
 

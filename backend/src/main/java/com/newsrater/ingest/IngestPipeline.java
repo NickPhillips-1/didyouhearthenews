@@ -8,12 +8,18 @@ import com.newsrater.ingest.fetch.IngestFetchException;
 import com.newsrater.ingest.fetch.NewsSitemapParser;
 import com.newsrater.ingest.fetch.RssFeedParser;
 import com.newsrater.ingest.RawPayloadStore.StoredDocument;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -28,6 +34,9 @@ import org.springframework.stereotype.Service;
 public class IngestPipeline {
 
     private static final Logger log = LoggerFactory.getLogger(IngestPipeline.class);
+    private static final Duration[] RETRY_WAITS = {
+            Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(4)
+    };
 
     private final IngestSettings settings;
     private final JdbcTemplate jdbc;
@@ -40,6 +49,19 @@ public class IngestPipeline {
     private final NewsSitemapParser newsSitemap;
     private final FixtureParser fixtures;
     private final String holder = "ingest-" + UUID.randomUUID();
+    private final Map<String, Instant> backoffUntil = new ConcurrentHashMap<>();
+    private Clock clock = Clock.systemUTC();
+    private Sleeper sleeper = delay -> Thread.sleep(delay.toMillis());
+
+    /** Test seam. */
+    void setClock(Clock clock) {
+        this.clock = clock;
+    }
+
+    /** Test seam. */
+    void setSleeper(Sleeper sleeper) {
+        this.sleeper = sleeper;
+    }
 
     public IngestPipeline(IngestSettings settings, JdbcTemplate jdbc, IngestLeaseService leases,
                           IngestPageWriter writer, RawPayloadStore raw, HttpsFetchClient client,
@@ -58,11 +80,14 @@ public class IngestPipeline {
     }
 
     public List<String> dueSourceCodes() {
-        return jdbc.queryForList("""
+        List<String> codes = jdbc.queryForList("""
                 SELECT source_code FROM ingest.dim_source
                 WHERE is_current = TRUE AND enabled = TRUE AND approved = TRUE AND reviewed_at IS NOT NULL
                 ORDER BY source_code
                 """, String.class);
+        Instant now = clock.instant();
+        codes.removeIf(code -> inBackoff(code, now) || insideMinInterval(code, now));
+        return codes;
     }
 
     public void recoverOutstanding() {
@@ -99,7 +124,8 @@ public class IngestPipeline {
             closeFailed(runKey);
         } catch (RuntimeException ex) {
             if (runKey != null) {
-                log.warn("ingest.fetch.fail run_key={} source_code={}", runKey, sourceCode);
+                log.warn("ingest.fetch.fail run_key={} source_code={} code={}",
+                        runKey, sourceCode, failCode(ex));
             }
             closeFailed(runKey);
         } finally {
@@ -108,18 +134,21 @@ public class IngestPipeline {
     }
 
     private void fetchLive(SourceRow source, LeaseTicket ticket, long runKey, Grant grant) {
+        if (source.endpoint() == null || source.endpoint().isBlank()) {
+            throw new IngestFetchException("blank-endpoint");
+        }
         Cursor cursor = cursor(source.code());
         boolean archive = "ATOM_ARCHIVE".equals(source.kind());
-        FetchResponse response = client.get(
-                source.endpoint(),
+        FetchResponse response = fetchRetrying(
+                source,
                 archive ? null : cursor.etag(),
-                archive ? null : cursor.lastModified(),
-                credential(source));
+                archive ? null : cursor.lastModified());
+        backoffUntil.remove(source.code());
         if (response.notModified()) {
             return;
         }
         if (response.status() >= 400) {
-            throw new IngestFetchException("http-status");
+            throw new IngestFetchException("http-" + response.status());
         }
         String etag = archive ? null : response.etag();
         String modified = archive ? null : response.lastModified();
@@ -150,7 +179,8 @@ public class IngestPipeline {
             writer.close(runKey, "SUCCEEDED");
         } catch (RuntimeException ex) {
             if (runKey != null) {
-                log.warn("ingest.fetch.fail run_key={} source_code={}", runKey, document.sourceCode());
+                log.warn("ingest.fetch.fail run_key={} source_code={} code={}",
+                        runKey, document.sourceCode(), failCode(ex));
             }
             closeFailed(runKey);
         } finally {
@@ -211,7 +241,10 @@ public class IngestPipeline {
                 permissionKey, etag, lastModified, archiveUrl, items,
                 spec == null ? null : spec.getPermittedFields(),
                 spec == null ? null : spec.getRequireHost(),
-                spec == null ? null : spec.getRequirePath());
+                spec == null ? null : spec.getRequirePath(),
+                spec != null && spec.isPoliticsScope(),
+                spec != null && spec.isSectionFeed(),
+                spec != null && spec.isPoliticsPath());
     }
 
     private IngestSettings.SourceSpec sourceSpec(String sourceCode) {
@@ -279,6 +312,102 @@ public class IngestPipeline {
         return rows.isEmpty() ? new Cursor(null, null, null) : rows.get(0);
     }
 
+    /**
+     * One fetch retries HTTP 429 and 503 three times, at 1s, 2s, and 4s.
+     * Other statuses, including other 4xx responses, are returned immediately.
+     * A 429 that survives the retries skips later polls until Retry-After, or 15 minutes.
+     * A 503 does not.
+     */
+    private FetchResponse fetchRetrying(SourceRow source, String etag, String modified) {
+        FetchResponse response = null;
+        for (int attempt = 0; attempt <= RETRY_WAITS.length; attempt++) {
+            if (attempt > 0) {
+                pause(RETRY_WAITS[attempt - 1]);
+            }
+            response = client.get(source.endpoint(), etag, modified, credential(source));
+            int status = response.status();
+            if (status != 429 && status != 503) {
+                return response;
+            }
+        }
+        if (response.status() == 429) {
+            backoffUntil.put(source.code(), backoffDeadline(response));
+        }
+        throw new IngestFetchException("http-" + response.status());
+    }
+
+    private void pause(Duration delay) {
+        try {
+            sleeper.sleep(delay);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IngestFetchException("fetch-failed");
+        }
+    }
+
+    private Instant backoffDeadline(FetchResponse response) {
+        Instant now = clock.instant();
+        String header = response.retryAfter();
+        if (header == null || header.isBlank()) {
+            return now.plus(Duration.ofMinutes(15));
+        }
+        String value = header.trim();
+        if (!value.isEmpty() && value.chars().allMatch(Character::isDigit)) {
+            try {
+                return now.plusSeconds(Long.parseLong(value));
+            } catch (NumberFormatException ex) {
+                return now.plus(Duration.ofMinutes(15));
+            }
+        }
+        try {
+            return ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+        } catch (DateTimeParseException ex) {
+            return now.plus(Duration.ofMinutes(15));
+        }
+    }
+
+    private boolean inBackoff(String code, Instant now) {
+        Instant until = backoffUntil.get(code);
+        if (until == null) {
+            return false;
+        }
+        if (now.isBefore(until)) {
+            return true;
+        }
+        backoffUntil.remove(code, until);
+        return false;
+    }
+
+    private boolean insideMinInterval(String code, Instant now) {
+        IngestSettings.SourceSpec spec = sourceSpec(code);
+        Duration interval = spec == null ? null : spec.getMinInterval();
+        if (interval == null || interval.isZero() || interval.isNegative()) {
+            return false;
+        }
+        Instant finished = latestSuccess(code);
+        return finished != null && now.isBefore(finished.plus(interval));
+    }
+
+    private Instant latestSuccess(String sourceCode) {
+        var rows = jdbc.query("""
+                SELECT finished_at FROM ingest.fact_ingestion_run
+                WHERE source_code = ? AND status = 'SUCCEEDED' AND finished_at IS NOT NULL
+                ORDER BY finished_at DESC
+                FETCH FIRST 1 ROW ONLY
+                """,
+                (rs, n) -> readInstant(rs.getObject("finished_at", OffsetDateTime.class)),
+                sourceCode);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    private static String failCode(RuntimeException ex) {
+        if (ex instanceof IngestFetchException) {
+            String code = ex.getMessage();
+            return code == null || code.isBlank() ? "fetch-failed" : code;
+        }
+        return ex.getClass().getSimpleName();
+    }
+
     private static Map<String, String> credential(SourceRow source) {
         if (source.credentialEnv() == null || source.credentialEnv().isBlank()) {
             return Map.of();
@@ -314,5 +443,10 @@ public class IngestPipeline {
     }
 
     private record Cursor(String etag, String lastModified, String archiveUrl) {
+    }
+
+    @FunctionalInterface
+    interface Sleeper {
+        void sleep(Duration delay) throws InterruptedException;
     }
 }

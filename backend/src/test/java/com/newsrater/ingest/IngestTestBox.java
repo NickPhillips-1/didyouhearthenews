@@ -11,6 +11,7 @@ import org.flywaydb.core.Flyway;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -35,6 +36,7 @@ public final class IngestTestBox implements AutoCloseable {
         this.dataSource = dataSource;
         this.settings = settings;
         this.context = new AnnotationConfigApplicationContext();
+        context.getEnvironment().addActiveProfile("ingest-box");
         context.registerBean("dataSource", DataSource.class, () -> dataSource);
         context.registerBean("ingestSettings", IngestSettings.class, () -> settings);
         context.register(Beans.class);
@@ -84,6 +86,7 @@ public final class IngestTestBox implements AutoCloseable {
     }
 
     @Configuration
+    @Profile("ingest-box")
     @EnableTransactionManagement
     static class Beans {
         @Bean

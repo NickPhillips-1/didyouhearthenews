@@ -60,7 +60,8 @@ class FeedParserTest {
         byte[] body = """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-                        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+                        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"
+                        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
                   <url>
                     <loc>https://www.cnn.com/2026/11/30/politics/example</loc>
                     <lastmod>2026-11-30T17:11:38.850000+00:00</lastmod>
@@ -68,6 +69,9 @@ class FeedParserTest {
                       <news:publication_date>2026-11-30T17:11:00.000Z</news:publication_date>
                       <news:title>Example headline</news:title>
                     </news:news>
+                    <image:image>
+                      <image:loc>https://media.example/schumer.jpg</image:loc>
+                    </image:image>
                   </url>
                   <url>
                     <loc>https://www.cnn.com/cnn-underscored/deals/mattress</loc>
@@ -86,6 +90,63 @@ class FeedParserTest {
         assertThat(items.get(0).canonicalUrl()).isEqualTo("https://www.cnn.com/2026/11/30/politics/example");
         assertThat(items.get(0).headline()).isEqualTo("Example headline");
         assertThat(items.get(0).publishedAt()).isEqualTo(Instant.parse("2026-11-30T17:11:00.000Z"));
+        assertThat(items.get(0).imageUrl()).isEqualTo("https://media.example/schumer.jpg");
         assertThat(items.get(1).rejectCode()).isEqualTo(RejectCodes.MISSING_IDENTITY);
+    }
+
+    @Test
+    void rssPrefersMediaAndSkipsAudioAndTrackingPixels() {
+        byte[] body = """
+                <rss><channel>
+                  <item>
+                    <guid>media</guid>
+                    <link>https://example.com/media</link>
+                    <title>Media photo</title>
+                    <enclosure url="https://cdn.example/audio.mp3" type="audio/mpeg"/>
+                    <media:content url="https://cdn.example/media.jpg" type="image/jpeg"/>
+                    <description><![CDATA[<img src="https://cdn.example/other.jpg"/>]]></description>
+                  </item>
+                  <item>
+                    <guid>html</guid>
+                    <link>https://example.com/html</link>
+                    <title>HTML photo</title>
+                    <description><![CDATA[
+                      <img src="https://media.npr.org/include/images/tracking/npr-rss-pixel.png"/>
+                      <img src="https://cdn.example/story.jpg"/>
+                    ]]></description>
+                  </item>
+                  <item>
+                    <guid>audio</guid>
+                    <link>https://example.com/audio</link>
+                    <title>Audio only</title>
+                    <enclosure url="https://cdn.example/only.mp3" type="audio/mpeg"/>
+                  </item>
+                </channel></rss>
+                """.getBytes(StandardCharsets.UTF_8);
+        List<PreparedItem> items = new RssFeedParser().items(body, "https://example.com/feed");
+        assertThat(items).extracting(PreparedItem::imageUrl)
+                .containsExactly(
+                        "https://cdn.example/media.jpg",
+                        "https://cdn.example/story.jpg",
+                        null);
+    }
+
+    @Test
+    void atomReadsAPhotoFromContentHtml() {
+        byte[] body = """
+                <feed xmlns="http://www.w3.org/2005/Atom">
+                  <entry>
+                    <id>tag:example.com,2024:1</id>
+                    <title>With photo</title>
+                    <updated>2024-06-01T12:00:00Z</updated>
+                    <link rel="alternate" href="https://example.com/a"/>
+                    <link rel="enclosure" type="audio/mpeg" href="https://cdn.example/a.mp3"/>
+                    <content type="html">&lt;img src="https://cdn.example/atom.jpg" /&gt;</content>
+                  </entry>
+                </feed>
+                """.getBytes(StandardCharsets.UTF_8);
+        List<PreparedItem> items = new AtomFeedParser().items(body, "https://example.com/feed");
+        assertThat(items).extracting(PreparedItem::imageUrl)
+                .containsExactly("https://cdn.example/atom.jpg");
     }
 }

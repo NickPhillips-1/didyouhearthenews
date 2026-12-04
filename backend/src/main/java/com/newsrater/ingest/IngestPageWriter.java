@@ -5,6 +5,7 @@ import com.newsrater.service.DomainUtil;
 import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -80,7 +81,7 @@ public class IngestPageWriter {
 
     @Transactional
     public void apply(PreparedPage incoming) {
-        PreparedPage page = PageValidator.validate(incoming);
+        PreparedPage page = PageValidator.validate(dropOutOfScope(incoming));
         Instant now = Instant.now();
         Set<String> domains = domains(page.publisherCode());
         for (PreparedItem item : page.items()) {
@@ -121,6 +122,27 @@ public class IngestPageWriter {
         if (rows == 1) {
             log.info("ingest.run run_key={} source_code={}", runKey, source);
         }
+    }
+
+    /** A scope miss is omitted. It is not an observation and it is not a REJECT. */
+    private PreparedPage dropOutOfScope(PreparedPage incoming) {
+        if (!incoming.politicsScope()) {
+            return incoming;
+        }
+        List<PreparedItem> kept = new ArrayList<>();
+        int dropped = 0;
+        for (PreparedItem item : incoming.items()) {
+            if (item.rejected() || UsPoliticsScope.keep(item, incoming.sectionFeed(), incoming.politicsPath())) {
+                kept.add(item);
+            } else {
+                dropped++;
+            }
+        }
+        if (dropped == 0) {
+            return incoming;
+        }
+        log.info("ingest.scope.drop count={} source_code={}", dropped, incoming.sourceCode());
+        return incoming.withItems(List.copyOf(kept));
     }
 
     private void upsert(PreparedPage page, PreparedItem item, Set<String> domains, Instant now) {
@@ -403,14 +425,16 @@ public class IngestPageWriter {
     }
 
     private static String canonical(String url, Set<String> domains) {
-        if (url == null || url.isBlank()) {
+        String normalized = CanonicalUrls.normalize(url);
+        if (normalized == null) {
             return null;
         }
-        String host = DomainUtil.registrableDomain(url);
-        if (host == null || !domains.contains(host)) {
-            return null;
+        for (String domain : domains) {
+            if (DomainUtil.matchesPublisherDomain(normalized, domain)) {
+                return normalized;
+            }
         }
-        return url;
+        return null;
     }
 
     private BridgeRow findBridge(String sourceCode, String dedupKey) {

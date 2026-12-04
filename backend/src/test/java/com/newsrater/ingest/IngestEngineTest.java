@@ -4,11 +4,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.newsrater.ingest.IngestSettings.SourceSpec;
+import com.newsrater.ingest.fetch.AtomFeedParser;
+import com.newsrater.ingest.fetch.FetchResponse;
 import com.newsrater.ingest.fetch.FixtureParser;
+import com.newsrater.ingest.fetch.HttpsFetchClient;
+import com.newsrater.ingest.fetch.IngestFetchException;
+import com.newsrater.ingest.fetch.NewsSitemapParser;
+import com.newsrater.ingest.fetch.RssFeedParser;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Queue;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -214,7 +228,7 @@ class IngestEngineTest {
                 Instant.parse("2024-06-01T15:00:00Z"), Instant.parse("2024-06-03T15:00:00Z"), null);
         box.writer.apply(new PreparedPage(
                 "wire-b", "example", otherRun, otherTicket.holder(), otherTicket.generation(),
-                other, null, null, null, List.of(different), null, null, null));
+                other, null, null, null, List.of(different), null, null, null, false, false, false));
         box.purge.purgePermission(other);
         assertThat(box.jdbc.queryForObject("SELECT headline FROM ingest.fact_article", String.class)).isNull();
 
@@ -455,7 +469,7 @@ class IngestEngineTest {
         assertThat(count("ingest.fact_article")).isEqualTo(1);
         assertThat(box.jdbc.queryForObject(
                 "SELECT canonical_url FROM ingest.dim_article", String.class))
-                .isEqualTo("https://www.example.com/news-release/harbor");
+                .isEqualTo("https://example.com/news-release/harbor");
     }
 
     @Test
@@ -492,6 +506,336 @@ class IngestEngineTest {
         assertThat(box.jdbc.queryForObject("""
                 SELECT outcome FROM ingest.fact_article_observation WHERE dedup_key = 'off'
                 """, String.class)).isEqualTo("UPDATED");
+    }
+
+    @Test
+    void politicsScopeDropsTheHarborUrlWithoutAnObservation() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        box.writer.apply(scoped(ticket, run, List.of(
+                story("harbor", "https://www.example.com/news-release/harbor", "Harbor plan"),
+                story("senate-kept", "https://example.com/politics/senate-vote", "Senate passes the bill"),
+                storyAt("ancient-senate", "https://example.com/senate-ancient", "Senate meets in the archive",
+                        "1899-12-31T00:00:00Z")), false, false));
+        assertThat(observationsFor("harbor")).isZero();
+        assertThat(headlines()).containsExactly("Senate passes the bill");
+        assertThat(box.jdbc.queryForObject("""
+                SELECT error_code FROM ingest.fact_article_observation WHERE dedup_key = 'ancient-senate'
+                """, String.class)).isEqualTo(RejectCodes.DATE_OUT_OF_RANGE);
+    }
+
+    @Test
+    void politicsScopeKeepsSampleSignalsAndDropsTheRest() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        box.writer.apply(scoped(ticket, run, List.of(
+                story("congress", "https://www.npr.org/2026/11/30/nx-s1-6043189/twins",
+                        "These identical twins are making history, with one replacing the other in Congress"),
+                story("senate", "https://www.npr.org/2026/11/30/nx-s1-6045928/majority-leader",
+                        "What does a Senate majority leader actually do anyway?"),
+                story("scotus", "https://www.npr.org/2026/11/30/g-s1-155272/gun-laws",
+                        "The Supreme Court case that could change America's gun laws"),
+                story("white-house", "https://www.nytimes.com/2026/11/30/us/white-house-ally-watchdog.html",
+                        "An ally could soon assume a watchdog role"),
+                story("immigration", "https://www.axios.com/2026/11/30/democrats-border-immigration-asylum",
+                        "Dems' coming border war"),
+                story("kbj",
+                        "https://nypost.com/2026/11/30/us-news/ketanji-brown-jackson-supreme-court-green-card-case",
+                        "Ketanji Brown Jackson shockingly grills pro-immigration plaintiffs in Supreme Court green card case"),
+                story("local", "https://www.example.com/politics/school-board-budget",
+                        "School board adopts a budget"),
+                story("pokemon", "https://nypost.com/2026/11/30/us-news/florida-ups-worker-pokemon-cards",
+                        "Florida UPS worker accused of stealing a shipment of Pokemon cards"),
+                story("abc-football", "https://abcnews.com/Politics/wireStory/falcons-quarterback-138545941",
+                        "Losses continue to mount for a struggling quarterback"),
+                story("bbc", "https://www.bbc.co.uk/news/articles/cmqj5envp778o",
+                        "No10 shelves immediate plans to strip Lord Mandelson of his peerage"),
+                story("cypriot", "https://www.cnn.com/2026/11/30/world/cypriot-president",
+                        "Cypriot president arrives for talks"),
+                story("encryption",
+                        "https://www.npr.org/2026/11/30/nx-s1-6058206/anthropic-ai-lattice-advanced-encryption",
+                        "Anthropic has found a theoretical way to crack advanced encryption"),
+                story("opinion", "https://www.example.com/2026/11/30/pass-the-bill",
+                        "Opinion: Congress should pass the bill"),
+                story("howto", "https://www.propublica.org/article/how-to-read-a-hospital-inspection",
+                        "How to read a hospital inspection report"),
+                story("congressional", "https://www.npr.org/2026/11/30/nx-s1-2/leaders-meet",
+                        "Congressional leaders meet on the budget"),
+                story("permitting",
+                        "https://www.npr.org/2026/11/30/nx-s1-6054091/baaja-permitting-reform-bill-controversy",
+                        "Unpacking BAAJA, the permitting reform bill that both sides say will reshape the U.S."),
+                story("comment", "https://www.theguardian.com/commentisfree/2026/nov/30/congress-should-move",
+                        "Congress should move faster"),
+                story("outkick", "https://www.example.com/outkick-sports/congress-debates",
+                        "Congress debates the bill"),
+                story("court", "https://www.cnn.com/2026/11/30/us/court-delays-hearing",
+                        "A court delays the hearing"),
+                story("party", "https://www.example.com/us-news/party-rally",
+                        "The party announces a rally")), false, false));
+        assertThat(headlines()).containsExactlyInAnyOrder(
+                "These identical twins are making history, with one replacing the other in Congress",
+                "What does a Senate majority leader actually do anyway?",
+                "The Supreme Court case that could change America's gun laws",
+                "An ally could soon assume a watchdog role",
+                "Dems' coming border war",
+                "Ketanji Brown Jackson shockingly grills pro-immigration plaintiffs in Supreme Court green card case",
+                "School board adopts a budget");
+        for (String dropped : List.of(
+                "pokemon", "abc-football", "bbc", "cypriot", "encryption", "opinion", "howto",
+                "congressional", "permitting", "comment", "outkick", "court", "party")) {
+            assertThat(observationsFor(dropped)).as(dropped).isZero();
+        }
+    }
+
+    @Test
+    void sectionFeedSkipsTheSignalAndStillDropsSportsAndOpinion() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        box.writer.apply(scoped(ticket, run, List.of(
+                story("fish", "https://www.nytimes.com/2026/11/28/us/dead-fish-mystery-seattle.html",
+                        "This Seattle Engineering Marvel Hid a Mystery: Pyramids of Dead Fish"),
+                story("sports", "https://www.nytimes.com/2026/11/30/us/politics/game.html",
+                        "The quarterback visits the Capitol"),
+                story("opinion", "https://www.nytimes.com/2026/11/30/opinion/note.html",
+                        "Congress should move faster")), true, false));
+        assertThat(headlines()).containsExactly(
+                "This Seattle Engineering Marvel Hid a Mystery: Pyramids of Dead Fish");
+        assertThat(observationsFor("sports")).isZero();
+        assertThat(observationsFor("opinion")).isZero();
+    }
+
+    @Test
+    void politicsPathRequiresAPoliticsSegment() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        box.writer.apply(scoped(ticket, run, List.of(
+                story("kept", "https://www.cnn.com/2026/11/30/politics/leaders-gather",
+                        "Leaders gather downtown"),
+                story("world", "https://www.cnn.com/2026/11/30/world/congress-bill",
+                        "Congress passes the bill"),
+                story("cypriot", "https://www.cnn.com/2026/11/30/world/cypriot-president",
+                        "Cypriot president arrives for talks"),
+                story("court", "https://www.cnn.com/2026/11/30/us/court-delays-hearing",
+                        "A court delays the hearing"),
+                story("football", "https://www.cnn.com/2026/11/30/politics/nfl-game",
+                        "A quarterback throws a touchdown"),
+                story("opinion", "https://www.cnn.com/2026/11/30/politics/opinion/note",
+                        "Leaders gather downtown again")), false, true));
+        assertThat(headlines()).containsExactly("Leaders gather downtown");
+        for (String dropped : List.of("world", "cypriot", "court", "football", "opinion")) {
+            assertThat(observationsFor(dropped)).as(dropped).isZero();
+        }
+    }
+
+    @Test
+    void politicsScopeDropsTheCityCouncilFixture() {
+        SourceSpec source = spec("wire", "Example", "classpath:ingest/fixtures/briefing.json");
+        source.setPoliticsScope(true);
+        reconcileAndRun(source);
+        assertThat(count("ingest.fact_article")).isZero();
+        assertThat(count("ingest.fact_article_observation")).isZero();
+        assertThat(runStatus()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void trackingParametersAndHostFormsCollapseToOneArticle() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        String[] same = {
+                "https://example.com/story?utm_source=newsletter",
+                "http://www.example.com/story/?smid=tw&utm_medium=social",
+                "https://EXAMPLE.com/story/index.html?intcmp=hero",
+                "https://example.com/story/?at_medium=email&at_campaign=fall#section",
+                "https://www.example.com/story?fbclid=1&gclid=2&mc_cid=3&mc_eid=4",
+                "https://example.com/story/index.html/"
+        };
+        List<PreparedItem> items = new ArrayList<>();
+        for (int i = 0; i < same.length; i++) {
+            items.add(story("same-" + i, same[i], "Shared"));
+        }
+        items.add(story("id-1", "https://example.com/story?id=1", "First id"));
+        items.add(story("id-2", "https://example.com/story?id=2", "Second id"));
+        box.writer.apply(page(ticket, run, items, "e-canon"));
+        assertThat(box.jdbc.queryForList(
+                "SELECT canonical_url FROM ingest.dim_article ORDER BY canonical_url", String.class))
+                .containsExactly(
+                        "https://example.com/story",
+                        "https://example.com/story?id=1",
+                        "https://example.com/story?id=2");
+        assertThat(count("ingest.fact_article")).isEqualTo(3);
+    }
+
+    @Test
+    void abcPublisherKeepsItsHostAndLeavesEspnUnmatched() {
+        box.close();
+        SourceSpec source = new SourceSpec();
+        source.setCode("abc");
+        source.setPublisherCode("abc");
+        source.setPublisherName("ABC News");
+        source.setDomains(new ArrayList<>(List.of("abcnews.go.com")));
+        source.setKind("RSS");
+        source.setEndpoint("https://abcnews.go.com/unused");
+        source.setApproved(true);
+        IngestSettings settings = new IngestSettings();
+        settings.setSources(new ArrayList<>(List.of(source)));
+        box = IngestTestBox.open(settings);
+        box.reconciler.reconcile();
+        assertThat(box.jdbc.queryForList(
+                "SELECT domain FROM ingest.dim_publisher_domain WHERE publisher_code = 'abc'", String.class))
+                .containsExactly("abcnews.go.com");
+        LeaseTicket ticket = box.leases.acquire("abc", "worker", Duration.ofMinutes(5)).orElseThrow();
+        long run = box.writer.openRun(ticket);
+        box.writer.apply(new PreparedPage(
+                "abc", "abc", run, ticket.holder(), ticket.generation(),
+                null, null, null, null, List.of(
+                        story("abc", "https://abcnews.go.com/Politics/senate-vote", "Senate passes the bill"),
+                        story("espn", "https://espn.go.com/nfl/story", "Quarterback throws a touchdown")),
+                null, null, null, false, false, false));
+        assertThat(canonicalFor("Senate passes the bill"))
+                .isEqualTo("https://abcnews.go.com/Politics/senate-vote");
+        assertThat(canonicalFor("Quarterback throws a touchdown")).isNull();
+    }
+
+    @Test
+    void endpointChangeClearsCheckpointValidators() {
+        SourceSpec source = spec("wire", "Example", "https://news.example/feed.xml");
+        source.setKind("RSS");
+        ScriptedFetch fetch = new ScriptedFetch();
+        fetch.ok("etag-old", "Mon, 01 Jun 2024 00:00:00 GMT");
+        IngestPipeline pipeline = openFetched(source, fetch, new ArrayList<>(), null);
+        pipeline.runOne("wire");
+        assertThat(runStatus()).isEqualTo("SUCCEEDED");
+        box.jdbc.update("""
+                UPDATE ingest.ops_source_checkpoint
+                SET archive_url = 'https://news.example/old-archive'
+                WHERE source_code = 'wire'
+                """);
+        source.setEndpoint("https://news.example/politics.xml");
+        box.reconciler.reconcile();
+        assertThat(checkpoint("etag")).isNull();
+        assertThat(checkpoint("last_modified")).isNull();
+        assertThat(checkpoint("archive_url")).isNull();
+        fetch.ok("etag-new", "Tue, 02 Jun 2024 00:00:00 GMT");
+        pipeline.runOne("wire");
+        assertThat(fetch.etags).containsExactly(null, null);
+        assertThat(fetch.modified).containsExactly(null, null);
+        assertThat(checkpoint("etag")).isEqualTo("etag-new");
+        assertThat(runStatus()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void serviceUnavailableThenSuccessAppliesOnce() {
+        SourceSpec source = spec("wire", "Example", "https://news.example/feed.xml");
+        source.setKind("RSS");
+        List<Duration> sleeps = new ArrayList<>();
+        ScriptedFetch fetch = new ScriptedFetch();
+        fetch.status(503, null);
+        fetch.ok(null, null);
+        IngestPipeline pipeline = openFetched(source, fetch, sleeps, null);
+        pipeline.runOne("wire");
+        assertThat(fetch.calls).isEqualTo(2);
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(1));
+        assertThat(count("ingest.fact_article")).isEqualTo(1);
+        assertThat(runStatus()).isEqualTo("SUCCEEDED");
+        assertThat(pipeline.dueSourceCodes()).contains("wire");
+    }
+
+    @Test
+    void exhaustedServiceUnavailableStaysDue() {
+        SourceSpec source = spec("wire", "Example", "https://news.example/feed.xml");
+        source.setKind("RSS");
+        List<Duration> sleeps = new ArrayList<>();
+        ScriptedFetch fetch = new ScriptedFetch();
+        for (int i = 0; i < 4; i++) {
+            fetch.status(503, null);
+        }
+        IngestPipeline pipeline = openFetched(source, fetch, sleeps, null);
+        pipeline.runOne("wire");
+        assertThat(fetch.calls).isEqualTo(4);
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(4));
+        assertThat(count("ingest.fact_article")).isZero();
+        assertThat(runStatus()).isEqualTo("FAILED");
+        assertThat(pipeline.dueSourceCodes()).contains("wire");
+    }
+
+    @Test
+    void blankEndpointClosesTheRunFailed() {
+        SourceSpec source = spec("wire", "Example", " ");
+        source.setKind("RSS");
+        ScriptedFetch fetch = new ScriptedFetch();
+        IngestPipeline pipeline = openFetched(source, fetch, new ArrayList<>(), null);
+        pipeline.runOne("wire");
+        assertThat(fetch.calls).isZero();
+        assertThat(runStatus()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void clientErrorIsNotRetried() {
+        SourceSpec source = spec("wire", "Example", "https://news.example/feed.xml");
+        source.setKind("RSS");
+        List<Duration> sleeps = new ArrayList<>();
+        ScriptedFetch fetch = new ScriptedFetch();
+        fetch.status(404, null);
+        IngestPipeline pipeline = openFetched(source, fetch, sleeps, null);
+        pipeline.runOne("wire");
+        assertThat(fetch.calls).isEqualTo(1);
+        assertThat(sleeps).isEmpty();
+        assertThat(runStatus()).isEqualTo("FAILED");
+        assertThat(pipeline.dueSourceCodes()).contains("wire");
+    }
+
+    @Test
+    void rateLimitSkipsTheNextPollInsideTheBackoffWindow() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-11-30T18:00:00Z"));
+        SourceSpec source = spec("wire", "Example", "https://news.example/feed.xml");
+        source.setKind("RSS");
+        List<Duration> sleeps = new ArrayList<>();
+        ScriptedFetch fetch = new ScriptedFetch();
+        for (int i = 0; i < 4; i++) {
+            fetch.status(429, "120");
+        }
+        IngestPipeline pipeline = openFetched(source, fetch, sleeps, clock);
+        pipeline.runOne("wire");
+        assertThat(fetch.calls).isEqualTo(4);
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(4));
+        assertThat(runStatus()).isEqualTo("FAILED");
+        assertThat(pipeline.dueSourceCodes()).doesNotContain("wire");
+        clock.advance(Duration.ofSeconds(119));
+        assertThat(pipeline.dueSourceCodes()).doesNotContain("wire");
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(pipeline.dueSourceCodes()).contains("wire");
+    }
+
+    @Test
+    void missingRetryAfterWaitsFifteenMinutes() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-11-30T18:00:00Z"));
+        SourceSpec source = spec("wire", "Example", "https://news.example/feed.xml");
+        source.setKind("RSS");
+        ScriptedFetch fetch = new ScriptedFetch();
+        for (int i = 0; i < 4; i++) {
+            fetch.status(429, null);
+        }
+        IngestPipeline pipeline = openFetched(source, fetch, new ArrayList<>(), clock);
+        pipeline.runOne("wire");
+        assertThat(runStatus()).isEqualTo("FAILED");
+        assertThat(pipeline.dueSourceCodes()).doesNotContain("wire");
+        clock.advance(Duration.ofMinutes(14));
+        assertThat(pipeline.dueSourceCodes()).doesNotContain("wire");
+        clock.advance(Duration.ofMinutes(1));
+        assertThat(pipeline.dueSourceCodes()).contains("wire");
+    }
+
+    @Test
+    void minIntervalSkipsARecentSuccessAndFailuresStayDue() {
+        SourceSpec source = spec("wire", "Example", "classpath:ingest/fixtures/briefing.json");
+        reconcileAndRun(source);
+        assertThat(box.pipeline.dueSourceCodes()).contains("wire");
+        source.setMinInterval(Duration.ofHours(1));
+        assertThat(box.pipeline.dueSourceCodes()).doesNotContain("wire");
+        box.jdbc.update("""
+                UPDATE ingest.fact_ingestion_run SET status = 'FAILED' WHERE status = 'SUCCEEDED'
+                """);
+        assertThat(box.pipeline.dueSourceCodes()).contains("wire");
     }
 
     private void applyRacing(LeaseTicket ticket, long run, CyclicBarrier barrier, AtomicReference<Throwable> error) {
@@ -600,7 +944,8 @@ class IngestEngineTest {
                               List<String> permitted, String requireHost, String requirePath) {
         return new PreparedPage(
                 ticket.sourceCode(), "example", run, ticket.holder(), ticket.generation(),
-                permission, etag, null, null, items, permitted, requireHost, requirePath);
+                permission, etag, null, null, items, permitted, requireHost, requirePath,
+                false, false, false);
     }
 
     private void reconcileAndRun(SourceSpec source) {
@@ -655,5 +1000,153 @@ class IngestEngineTest {
         spec.setEndpoint(endpoint);
         spec.setApproved(true);
         return spec;
+    }
+
+    private PreparedPage scoped(LeaseTicket ticket, long run, List<PreparedItem> items,
+                                boolean sectionFeed, boolean politicsPath) {
+        Long permission = box.jdbc.queryForObject("""
+                SELECT permission_key FROM ingest.dim_permission
+                WHERE publisher_code IS NULL AND is_current = TRUE
+                """, Long.class);
+        return new PreparedPage(
+                ticket.sourceCode(), "example", run, ticket.holder(), ticket.generation(),
+                permission, null, null, null, items, null, null, null,
+                true, sectionFeed, politicsPath);
+    }
+
+    private static PreparedItem story(String dedup, String url, String headline) {
+        return storyAt(dedup, url, headline, "2026-11-30T15:00:00Z");
+    }
+
+    private static PreparedItem storyAt(String dedup, String url, String headline, String published) {
+        Instant at = Instant.parse(published);
+        return new PreparedItem(dedup, url, headline, null, null, null, null, at, at, null);
+    }
+
+    private List<String> headlines() {
+        return box.jdbc.queryForList("SELECT headline FROM ingest.fact_article", String.class);
+    }
+
+    private int observationsFor(String dedup) {
+        Integer count = box.jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ingest.fact_article_observation WHERE dedup_key = ?
+                """, Integer.class, dedup);
+        return count == null ? 0 : count;
+    }
+
+    private String canonicalFor(String headline) {
+        return box.jdbc.queryForObject("""
+                SELECT a.canonical_url
+                FROM ingest.dim_article a
+                JOIN ingest.fact_article f ON f.article_key = a.article_key
+                WHERE f.headline = ?
+                """, String.class, headline);
+    }
+
+    private String runStatus() {
+        return box.jdbc.queryForObject("""
+                SELECT status FROM ingest.fact_ingestion_run
+                ORDER BY run_key DESC
+                FETCH FIRST 1 ROW ONLY
+                """, String.class);
+    }
+
+    private String checkpoint(String column) {
+        return box.jdbc.queryForObject(
+                "SELECT " + column + " FROM ingest.ops_source_checkpoint WHERE source_code = 'wire'",
+                String.class);
+    }
+
+    private IngestPipeline openFetched(SourceSpec source, ScriptedFetch fetch, List<Duration> sleeps, Clock clock) {
+        box.close();
+        IngestSettings settings = new IngestSettings();
+        settings.setSources(new ArrayList<>(List.of(source)));
+        box = IngestTestBox.open(settings);
+        box.reconciler.reconcile();
+        IngestPipeline pipeline = new IngestPipeline(
+                settings, box.jdbc, box.leases, box.writer, box.raw, fetch,
+                new RssFeedParser(), new AtomFeedParser(), new NewsSitemapParser(), new FixtureParser());
+        pipeline.setSleeper(delay -> {
+            if (sleeps != null) {
+                sleeps.add(delay);
+            }
+        });
+        if (clock != null) {
+            pipeline.setClock(clock);
+        }
+        return pipeline;
+    }
+
+    private static byte[] rss(String link, String title) {
+        return """
+                <rss><channel><item>
+                  <guid>item-1</guid>
+                  <link>%s</link>
+                  <title>%s</title>
+                  <pubDate>Sat, 01 Jun 2024 12:00:00 GMT</pubDate>
+                </item></channel></rss>
+                """.formatted(link, title).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static final class ScriptedFetch extends HttpsFetchClient {
+        private final Queue<FetchResponse> script = new ArrayDeque<>();
+        private final List<String> etags = new ArrayList<>();
+        private final List<String> modified = new ArrayList<>();
+        private int calls;
+
+        private ScriptedFetch() {
+            super(host -> List.of(), (uri, etag, lastModified, headers) -> {
+                throw new IOException("unused");
+            });
+        }
+
+        private void ok(String etag, String lastModified) {
+            script.add(new FetchResponse(
+                    200, rss("https://example.com/city-council", "Council adopts the budget"),
+                    etag, lastModified, "https://news.example/feed.xml"));
+        }
+
+        private void status(int code, String retryAfter) {
+            script.add(new FetchResponse(
+                    code, new byte[0], null, null, "https://news.example/feed.xml", retryAfter));
+        }
+
+        @Override
+        public FetchResponse get(String url, String etag, String lastModified, Map<String, String> headers) {
+            calls++;
+            etags.add(etag);
+            modified.add(lastModified);
+            if (script.isEmpty()) {
+                throw new IngestFetchException("empty-script");
+            }
+            return script.remove();
+        }
+    }
+
+    private static final class MutableClock extends Clock {
+        private Instant now;
+
+        private MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        private void advance(Duration delay) {
+            now = now.plus(delay);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
     }
 }

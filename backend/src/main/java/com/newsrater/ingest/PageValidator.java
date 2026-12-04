@@ -50,12 +50,12 @@ public final class PageValidator {
         return host != null && !host.isBlank() && path != null && !path.isBlank();
     }
 
-    /** Registrable host must equal {@code requireHost}, and the path must start with {@code requirePath}. */
+    /** Host equals {@code requireHost} or is a subdomain of it, and the path starts with {@code requirePath}. */
     private static boolean hostAndPath(String url, String requireHost, String requirePath) {
         if (url == null || url.isBlank()) {
             return false;
         }
-        if (!requireHost.equals(DomainUtil.registrableDomain(url))) {
+        if (!DomainUtil.matchesPublisherDomain(url, requireHost)) {
             return false;
         }
         try {

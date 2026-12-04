@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { CreateStoryRequest, FeedItem, Story, StorySummary } from './models';
+import { CreateStoryRequest, ClusterReview, FeedItem, Story, StorySummary } from './models';
 
 /** Thin wrapper over the backend API. Components depend on this, not HttpClient. */
 @Injectable({ providedIn: 'root' })
@@ -24,5 +24,29 @@ export class StoryApiService {
 
   feed(): Observable<FeedItem[]> {
     return this.http.get<FeedItem[]>('/api/feed');
+  }
+
+  reviewQueue(): Observable<ClusterReview[]> {
+    return this.http.get<ClusterReview[]>('/api/cluster/review');
+  }
+
+  approveReview(membershipId: number): Observable<void> {
+    return this.http.post<void>(`/api/cluster/review/${membershipId}/approve`, {});
+  }
+
+  rejectReview(membershipId: number): Observable<void> {
+    return this.http.post<void>(`/api/cluster/review/${membershipId}/reject`, {});
+  }
+
+  mergeReview(survivorEventId: number, absorbedEventId: number): Observable<void> {
+    return this.http.post<void>('/api/cluster/review/merge', { survivorEventId, absorbedEventId });
+  }
+
+  splitReview(eventId: number, articleKeys: number[]): Observable<void> {
+    return this.http.post<void>('/api/cluster/review/split', { eventId, articleKeys });
+  }
+
+  reassignReview(membershipId: number, destinationEventId: number): Observable<void> {
+    return this.http.post<void>('/api/cluster/review/reassign', { membershipId, destinationEventId });
   }
 }

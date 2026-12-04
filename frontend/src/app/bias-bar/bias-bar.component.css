@@ -118,6 +118,38 @@
   }
 }
 
+.bar.pill {
+  height: 34px;
+  gap: 0;
+  background: transparent;
+}
+
+.bar.pill .seg {
+  min-width: 0;
+  padding: 0 12px;
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.bar.pill .seg span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bar.pill .seg.left {
+  background: #2f6fed;
+}
+
+.bar.pill .seg.center {
+  background: #8b9098;
+}
+
+.bar.pill .seg.right {
+  background: #ef5b2a;
+}
+
 .strip-labels .left {
   color: var(--color-bias-left-text);
 }

@@ -23,6 +23,9 @@ class IngestSchemaFilterProviderTest {
         Table ingest = new Table();
         ingest.setName("fact_article");
         ingest.setSchema("ingest");
+        Table cluster = new Table();
+        cluster.setName("fact_feature");
+        cluster.setSchema("CLUSTER");
         Table outlet = new Table();
         outlet.setName("dim_outlet");
 
@@ -43,6 +46,7 @@ class IngestSchemaFilterProviderTest {
         for (SchemaFilter filter : filters) {
             assertThat(filter.includeTable(lean)).isFalse();
             assertThat(filter.includeTable(ingest)).isFalse();
+            assertThat(filter.includeTable(cluster)).isFalse();
             assertThat(filter.includeTable(outlet)).isTrue();
             assertThat(filter.includeSequence(leanSequence)).isFalse();
             assertThat(filter.includeSequence(publicSequence)).isTrue();

@@ -85,7 +85,8 @@ public class HttpsFetchClient {
             if (body.length > MAX_BYTES) {
                 throw new IngestFetchException("body-cap");
             }
-            return new FetchResponse(result.status(), body, result.etag(), result.lastModified(), uri.toString());
+            return new FetchResponse(
+                    result.status(), body, result.etag(), result.lastModified(), uri.toString(), result.retryAfter());
         } catch (IngestFetchException e) {
             throw e;
         } catch (InterruptedException e) {
@@ -163,7 +164,12 @@ public class HttpsFetchClient {
                 throws IOException, InterruptedException;
     }
 
-    public record TransportResult(int status, byte[] body, String etag, String lastModified, String location) {
+    public record TransportResult(
+            int status, byte[] body, String etag, String lastModified, String location, String retryAfter) {
+
+        public TransportResult(int status, byte[] body, String etag, String lastModified, String location) {
+            this(status, body, etag, lastModified, location, null);
+        }
     }
 
     static final class JdkTransport implements HttpTransport {
@@ -197,7 +203,8 @@ public class HttpsFetchClient {
                     body,
                     response.headers().firstValue("etag").orElse(null),
                     response.headers().firstValue("last-modified").orElse(null),
-                    response.headers().firstValue("location").orElse(null));
+                    response.headers().firstValue("location").orElse(null),
+                    response.headers().firstValue("retry-after").orElse(null));
         }
     }
 }

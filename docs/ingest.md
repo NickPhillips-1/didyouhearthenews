@@ -2,14 +2,14 @@
 
 The briefing a reader opens is the PUBLIC star: `dim_outlet`, `dim_story`, `dim_date`, and `fact_article`. Paste-a-story still goes through `StoryService.create` and writes only that star.
 
-Schema `ingest` is the corpus. The engine never inserts `PUBLIC.fact_article` or `dim_story`. There is no cluster job, no LLM, and no bias score. `CLUSTERED` stays reserved for a later job.
+Schema `ingest` is the corpus. The engine never inserts `PUBLIC.fact_article` or `dim_story`. There is no LLM and no bias score. Headline clustering is a separate job, described in [cluster.md](cluster.md). `FeedStoryOpener` still does not call `StoryService.openHeadline`.
 
 ## Grain
 
 | Table | One row is |
 | --- | --- |
 | `ingest.dim_publisher` | One version of a publisher. `publisher_code` is the business key. |
-| `ingest.dim_publisher_domain` | One registrable domain of a publisher, keyed by `publisher_code`. |
+| `ingest.dim_publisher_domain` | One publisher host, lowercased, with a leading `www.` removed. It is not shortened to the registrable domain. Keyed by `publisher_code`. |
 | `ingest.dim_source` | One version of a feed. `source_code` is the business key. |
 | `ingest.dim_permission` | One version of a grant. A null `publisher_code` is the default. |
 | `ingest.dim_article` | One publisher copy. Unique on `(publisher_code, canonical_url)` when the URL is present. Null URLs do not dedupe. |
@@ -30,7 +30,9 @@ SCD2 keeps one current row with a generated column (`NULLS DISTINCT`, so closed 
 
 Sources live in `news-rater.ingest.sources`. A source stays disabled until `approved` is true. Reconciliation then sets `reviewed_at`, enables the row, and inserts the lease if it is missing. Credentials are the names of environment variables, not the secrets.
 
-`news-rater.flags.ingest` is true in the main file and false in the canary profile. The scheduler polls only while the flag is on. `--ingest.source=<code>` runs one approved source on the same lease and does not poll. The one-shot listens on `ApplicationReadyEvent` after reconcile and does not read the flag. The 60-second poll fetches approved sources. Latest's 24-hour window is the daily surface. The picture beside a Latest headline is the briefing photo already stored for that URL, when the opened story has one. Share defaults stay off the row. Ingest facts are still headline-only. Each headline in that window becomes one briefing through `StoryService.create`, titled with the headline. A URL already stored on a story is skipped. The ingest flag must be on. A one-shot run does not open stories.
+`news-rater.flags.ingest` is true in the main file and false in the canary profile. The scheduler polls only while the flag is on. `--ingest.source=<code>` runs one approved source on the same lease and does not poll. The one-shot listens on `ApplicationReadyEvent` after reconcile and does not read the flag. The 60-second poll fetches approved sources. Latest's 24-hour window is the daily surface, and a row appears only when that publisher has a current source with `approved` and `enabled` set. The picture beside a Latest headline is the opened briefing photo for that URL when one exists, otherwise the feed image stored on the fact. Share defaults stay off the row. Excerpt, byline, and body stay null. `FeedStoryOpener` does not call `StoryService.openHeadline`. A headline stays in the corpus until someone chooses it. That choice opens the briefing with the same title, or creates one through `StoryService.create`. The one-shot writes that corpus row and leaves the public star alone.
+
+Clear local briefings and the corpus from `backend/` with `mvn -q exec:java -Dexec.mainClass=com.newsrater.ingest.NewsDataReset`. The command does not start the scheduler. It dry-runs `jdbc:h2:file:./data/newsrater;IFEXISTS=TRUE` and refuses `AUTO_SERVER`. Delete only with `-Dexec.args='--execute --confirm RESET-NEWS-DATA'`, which writes `./data/backups/newsrater-<timestamp>.sql` first. Stop the backend before a confirmed run.
 
 The retry unit is one fetched document:
 
@@ -38,6 +40,7 @@ The retry unit is one fetched document:
 - An Atom archive stores that archive URL after the document is fully applied.
 - A classpath fixture replays to the same facts and bridges.
 - A news sitemap (`NEWS_SITEMAP`) stores `ETag` and `Last-Modified` the same way RSS does. The item key is the `loc`. `exclude-paths` drops a URL whose path starts with one of those prefixes before validation. That URL is not stored and is not a `REJECT`.
+- When `politics-scope` is on, a miss is dropped before validation. The log line is `ingest.scope.drop`. That item is not stored and is not a `REJECT`. `section-feed` is off on every configured source, so the positive U.S. politics signal still applies. CNN instead requires a `politics` path segment. Opinion paths, the path denylist, and sports words still apply.
 
 An item missing from a later document is not a delete. A missing identity, a broken URL, a `published_at` outside `dim_date` (1900-01-01 through 2100-12-31), or `HOST_PATH` is a `REJECT` for that item. The rest of the document still commits, and the cursor advances.
 
@@ -53,10 +56,10 @@ Unset `grant-expires-at` means `raw_payload` is not kept, and purge does not nul
 
 ## Host and path
 
-`domains` assigns the canonical URL. An item whose host is outside that list still inserts, with `canonical_url` null. Domains are not a reject.
+`domains` assigns the canonical URL. The stored value is the configured host after lowercasing and stripping a leading `www.`. It is not shortened to the registrable domain, so `abcnews.go.com` stays `abcnews.go.com`. An item whose host is outside that list still inserts, with `canonical_url` null. A URL matches when its host equals a stored domain or ends with `.<stored domain>`. Domains are not a reject.
 
-`HOST_PATH` fires only when both `require-host` and `require-path` are set. A URL passes only when its registrable domain equals `require-host` and its path starts with `require-path`. `www.nasa.gov` matches `nasa.gov`. A matching host with another path is `HOST_PATH`. When either field is blank, the item is not rejected.
+`HOST_PATH` fires only when both `require-host` and `require-path` are set. A URL passes when its host equals `require-host` or ends with `.<require-host>`, and its path starts with `require-path`. `www.nasa.gov` matches `nasa.gov`. A matching host with another path is `HOST_PATH`. When either field is blank, the item is not rejected.
 
-The ten configured sources are approved. Each sets `permitted-fields` to `headline` only, so excerpt, image, byline, and body stay null. `require-host` and `require-path` stay unset. The NASA news-release feed currently links image and science items, not only `/news-release/` paths, so a path rule would store nothing from that feed. Fox News and the New York Times are RSS. CNN is the news sitemap, with `/cnn-underscored/` excluded so commerce URLs are not headlines.
+Every configured source keeps `headline` and `image_url`. The ten sources already enabled in the operator database are approved: NASA, NPR, PublicSource, Spotlight PA, WESA, ProPublica, The Conversation, Fox News, the New York Times, and CNN. Every other source stays unapproved. A public feed is not a grant for excerpt, byline, or body. Those stay null. `grant-expires-at` stays unset, so raw payloads are not retained. `require-host` and `require-path` stay unset. The NASA news-release feed currently links image and science items, not only `/news-release/` paths, so a path rule would store nothing from that feed. Fox News and the New York Times are RSS. CNN is the news sitemap, with `/cnn-underscored/` excluded and a `politics` path segment required. The catalog, the HTTP results, and the reset limits are in [us-politics-corpus.md](us-politics-corpus.md).
 
 Headline-window samples, reviews, and proposals live in schema `lean`. See [lean.md](lean.md). That CLI does not write `dim_outlet`.

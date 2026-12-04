@@ -1,56 +1,82 @@
-<section
-  class="carousel"
-  [class.is-single]="articles.length < 2"
-  tabindex="0"
-  role="region"
-  aria-roledescription="carousel"
-  aria-labelledby="source-carousel-title"
-  [style.--strip.px]="strip"
-  [style.--gap.px]="gap"
-  (keydown)="onKey($event)"
->
+<div class="sources">
   <div class="head">
-    <div>
-      <h2 id="source-carousel-title">Sources</h2>
-      <p>See how each outlet tells it.</p>
-    </div>
-    <div class="arrows">
-      <button type="button" class="arrow" aria-label="Previous source" [disabled]="atStart" (click)="step(-1)">
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-      <button type="button" class="arrow" aria-label="Next source" [disabled]="atEnd" (click)="step(1)">
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
-    </div>
+    <h2>Sources</h2>
+    <p>See how each outlet tells it.</p>
   </div>
 
-  <div class="viewport" (pointerdown)="onPointerDown($event)" (click)="onClick($event)">
-    <div class="row" [class.is-dragging]="dragging" [style.transform]="rowTransform">
-      @for (article of articles; track article.id) {
-        <article class="card" [class.is-wide]="isWide(article)" [class.is-plain]="!showImage(article)">
-          @if (showImage(article)) {
-            <div class="frame">
-              <img class="photo" [src]="article.imageUrl" alt="" draggable="false" (error)="hideImage(article.id)" />
-            </div>
-          }
-          @if (isWide(article)) {
-            <span class="pill" [attr.data-bias]="article.bias">{{ article.biasLabel }}</span>
-            <div class="caption">
-              <a class="outlet" [href]="article.url" target="_blank" rel="noopener">{{ article.outletName }}</a>
-            </div>
-          } @else {
-            <button type="button" class="pick" [attr.aria-label]="'Show ' + article.outletName" (click)="select(article.id)">
-              @if (!showImage(article)) {
-                <span class="fallback-name" aria-hidden="true">{{ article.outletName }}</span>
-              }
-            </button>
-          }
-        </article>
-      }
-    </div>
+  <div class="segments" role="radiogroup" aria-label="Source group" (keydown)="onGroupKey($event)">
+    @for (option of groups; track option.id) {
+      <button
+        type="button"
+        role="radio"
+        [id]="'source-group-' + option.id"
+        [attr.aria-checked]="group === option.id"
+        [class.is-selected]="group === option.id"
+        [class.is-empty]="count(option.id) === 0"
+        (click)="setGroup(option.id)"
+      >
+        {{ option.label }}
+        <span class="count">{{ count(option.id) }}</span>
+      </button>
+    }
   </div>
-</section>
+
+  @if (selected; as article) {
+    <article class="lead" aria-current="true">
+      <p class="meta">
+        @if (logo(article); as src) {
+          <img class="mark" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+        }
+        <span class="outlet-name">{{ article.outletName }}</span>
+        @if (when(article); as time) {
+          <time [attr.datetime]="article.publishedAt">{{ time }}</time>
+        }
+        @if (article.biasLabel) {
+          <span class="lean" [attr.data-bias]="article.bias">
+            <span class="pip" aria-hidden="true"></span>
+            {{ article.biasLabel }}
+          </span>
+        }
+      </p>
+      <a class="lead-headline" [href]="article.url" target="_blank" rel="noopener">{{ headline(article) }}</a>
+    </article>
+  }
+
+  @if (visibleArticles.length === 0) {
+    <p class="empty">No sources in this group.</p>
+  } @else {
+    <ul class="source-list">
+      @for (article of visibleArticles; track article.id) {
+        <li class="source-item" [class.is-selected]="article.id === selectedId">
+          <div class="source-row">
+            <button
+              type="button"
+              class="row-select"
+              [attr.aria-current]="article.id === selectedId ? 'true' : null"
+              [attr.aria-label]="'Show ' + article.outletName"
+              (click)="select(article.id)"
+            ></button>
+            <div class="source-copy">
+              <p class="meta">
+                @if (logo(article); as src) {
+                  <img class="mark" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+                }
+                <span class="outlet-name">{{ article.outletName }}</span>
+                @if (when(article); as time) {
+                  <time [attr.datetime]="article.publishedAt">{{ time }}</time>
+                }
+                @if (article.biasLabel) {
+                  <span class="lean" [attr.data-bias]="article.bias">
+                    <span class="pip" aria-hidden="true"></span>
+                    {{ article.biasLabel }}
+                  </span>
+                }
+              </p>
+              <a class="source-headline" [href]="article.url" target="_blank" rel="noopener">{{ headline(article) }}</a>
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</div>

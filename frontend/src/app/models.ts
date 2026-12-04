@@ -83,6 +83,28 @@ export interface FeedItem {
   headline: string;
   publishedAt: string | null;
   url: string;
-  /** Briefing photo for this URL. Null when the opened story has no real picture. */
+  /** Briefing photo, or the feed photo when the opened story has none. */
   imageUrl: string | null;
+  /** This outlet's lean. One untracked article when the domain is off the catalog. */
+  distribution: BiasDistribution;
+  /** Briefing whose title is this headline. Null until that story exists. */
+  storyId: number | null;
+}
+
+/** One headline waiting in the editorial cluster queue. */
+export interface ClusterReview {
+  membershipId: number;
+  eventId: number;
+  storyId: number | null;
+  headline: string;
+  candidateTitle: string;
+  objectTokens: string;
+  veto: string | null;
+  objectScore: number;
+  cosine: number;
+  entityScore: number;
+  timeScore: number;
+  lemmaScore: number;
+  placeScore: number;
+  sharedEntities: string[];
 }

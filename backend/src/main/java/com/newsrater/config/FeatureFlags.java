@@ -20,6 +20,9 @@ public class FeatureFlags {
     /** Poll approved sources. The main file turns this on. Canary keeps it off. The field default stays off. */
     private boolean ingest = false;
 
+    /** Cluster ingest headlines. Off in the field, the main file, and canary until an operator turns it on. */
+    private boolean cluster = false;
+
     public boolean isImageBackfill() {
         return imageBackfill;
     }
@@ -42,5 +45,13 @@ public class FeatureFlags {
 
     public void setIngest(boolean ingest) {
         this.ingest = ingest;
+    }
+
+    public boolean isCluster() {
+        return cluster;
+    }
+
+    public void setCluster(boolean cluster) {
+        this.cluster = cluster;
     }
 }

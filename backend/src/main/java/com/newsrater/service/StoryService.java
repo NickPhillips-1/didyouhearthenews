@@ -18,6 +18,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,8 @@ public class StoryService {
     private final Summarizer summarizer;
     private final BiasDistributionService distributionService;
     private final ProposalLean proposals;
+    /** Newest story whose page had no usable photo, so list does not fetch it again. */
+    private final Set<Long> leadImageMisses = ConcurrentHashMap.newKeySet();
 
     public StoryService(StoryRepository stories,
                         ArticleRepository articles,
@@ -97,17 +101,73 @@ public class StoryService {
         return true;
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Writes origin {@code CLUSTERED} from headlines the caller already checked
+     * against an approved enabled source. Does not fetch. An empty list deletes
+     * the story so a rejected last article does not keep its wording.
+     */
+    @Transactional
+    public Long syncClustered(Long storyId, String title, String overview, List<ClusteredHeadline> headlines) {
+        if (headlines == null || headlines.isEmpty()) {
+            if (storyId != null) {
+                stories.findById(storyId).ifPresent(story -> {
+                    stories.delete(story);
+                    stories.flush();
+                });
+            }
+            return null;
+        }
+        Story story = storyId == null ? null : stories.findById(storyId).orElse(null);
+        if (story == null) {
+            story = new Story(title, Story.Origin.CLUSTERED);
+        }
+        story.setTitle(title);
+        story.setSummary(overview);
+        story.setOrigin(Story.Origin.CLUSTERED);
+        story.getArticles().clear();
+        for (ClusteredHeadline headline : headlines) {
+            if (headline == null || isBlank(headline.url()) || isBlank(headline.title())) {
+                continue;
+            }
+            String domain = Optional.ofNullable(DomainUtil.registrableDomain(headline.url()))
+                    .orElseGet(() -> Optional.ofNullable(DomainUtil.publisherHost(headline.url())).orElse("unknown"));
+            Article article = new Article(headline.url(), domain);
+            outletMatcher.match(headline.url()).ifPresent(article::setOutlet);
+            article.setFetchStatus(Article.FetchStatus.OK);
+            article.setTitle(headline.title());
+            article.setExcerpt(headline.title());
+            article.setPublishedAt(headline.publishedAt());
+            story.addArticle(article);
+        }
+        Story saved = stories.saveAndFlush(story);
+        return saved.getId();
+    }
+
+    /** Opens a new CLUSTERED story. The caller has already checked the source grant. */
+    @Transactional
+    public Long openClustered(String title, String overview, List<ClusteredHeadline> headlines) {
+        return syncClustered(null, title, overview, headlines);
+    }
+
+    @Transactional
     public List<StorySummaryDto> list() {
         Map<String, Bias> proposed = proposals.latestNonAbstain();
-        return stories.findAllByOrderByCreatedAtDesc().stream()
-                .map(s -> {
-                    var articles = s.getArticles();
+        List<Story> ordered = stories.findAllByOrderByCreatedAtDesc().stream()
+                .filter(story -> story.getOrigin() != Story.Origin.CLUSTERED || !story.getArticles().isEmpty())
+                .toList();
+        ensureNewestLeadImage(ordered);
+        return ordered.stream()
+                .map(story -> {
+                    List<Article> articles = story.getArticles();
+                    List<Article> counted = counted(story);
+                    String summary = story.getOrigin() == Story.Origin.CLUSTERED
+                            ? story.getSummary()
+                            : CoverageComparison.lede(articles);
                     return StorySummaryDto.from(
-                            s,
-                            distributionService.compute(articles, proposed),
+                            story,
+                            distributionService.compute(counted, proposed),
                             pickLeadImageUrl(articles),
-                            CoverageComparison.lede(articles),
+                            summary,
                             CoverageComparison.difference(articles),
                             CoverageComparison.sources(articles),
                             sideHeadlines(articles));
@@ -115,10 +175,53 @@ public class StoryService {
                 .toList();
     }
 
+    /**
+     * The landing lead is the newest briefing. A clustered row is stored
+     * without a photo, so the first list that shows it fetches one image URL.
+     */
+    private void ensureNewestLeadImage(List<Story> ordered) {
+        if (ordered.isEmpty()) {
+            return;
+        }
+        Story story = ordered.get(0);
+        if (pickLeadImageUrl(story.getArticles()) != null) {
+            return;
+        }
+        Long id = story.getId();
+        if (id != null && leadImageMisses.contains(id)) {
+            return;
+        }
+        int attempts = 0;
+        for (Article article : story.getArticles()) {
+            if (attempts >= 3) {
+                break;
+            }
+            if (article.getFetchStatus() != Article.FetchStatus.OK || isBlank(article.getUrl())) {
+                continue;
+            }
+            if (!isBlank(article.getImageUrl()) && !ArticleFetchService.isGenericImage(article.getImageUrl())) {
+                continue;
+            }
+            attempts++;
+            ArticleFetchService.FetchResult result = fetchService.fetch(article.getUrl());
+            if (result.ok()
+                    && !isBlank(result.imageUrl())
+                    && !ArticleFetchService.isGenericImage(result.imageUrl())) {
+                article.setImageUrl(result.imageUrl());
+                return;
+            }
+        }
+        if (id != null) {
+            leadImageMisses.add(id);
+        }
+    }
+
     @Transactional(readOnly = true)
     public Optional<StoryDto> get(Long id) {
         Map<String, Bias> proposed = proposals.latestNonAbstain();
-        return stories.findById(id).map(story -> toDto(story, proposed));
+        return stories.findById(id)
+                .filter(story -> story.getOrigin() != Story.Origin.CLUSTERED || !story.getArticles().isEmpty())
+                .map(story -> toDto(story, proposed));
     }
 
     private StoryDto toDto(Story story, Map<String, Bias> proposed) {
@@ -126,7 +229,14 @@ public class StoryService {
         List<ArticleDto> articles = storyArticles.stream()
                 .map(article -> ArticleDto.from(article, distributionService.countedBias(article, proposed)))
                 .toList();
-        return StoryDto.from(story, distributionService.compute(storyArticles, proposed), articles);
+        return StoryDto.from(story, distributionService.compute(counted(story), proposed), articles);
+    }
+
+    private static List<Article> counted(Story story) {
+        if (story.getOrigin() == Story.Origin.CLUSTERED) {
+            return ClusteredBar.dedupe(story.getArticles());
+        }
+        return story.getArticles();
     }
 
     private Article buildArticle(String url) {

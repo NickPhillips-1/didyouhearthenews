@@ -21,17 +21,7 @@ public class RssFeedParser {
                 Element linkEl = item.selectFirst("link");
                 link = linkEl == null ? null : linkEl.attr("href");
             }
-            String image = null;
-            Element enclosure = item.selectFirst("enclosure");
-            if (enclosure != null && !enclosure.attr("url").isBlank()) {
-                image = enclosure.attr("url");
-            }
-            if (image == null) {
-                image = attrEnding(item, "content", "url");
-            }
-            if (image == null) {
-                image = attrEnding(item, "thumbnail", "url");
-            }
+            String image = itemImage(item, baseUrl);
             String encoded = FeedTexts.childEnding(item, "encoded");
             Instant published = FeedTexts.timestamp(FeedTexts.text(item, "pubDate"));
             items.add(FeedTexts.item(
@@ -53,14 +43,53 @@ public class RssFeedParser {
         return a != null ? a : b;
     }
 
-    private static String attrEnding(Element parent, String suffix, String attr) {
+    /**
+     * Feed media first, then an image enclosure, then a photo inside the HTML.
+     * Audio enclosures and tracking pixels are skipped.
+     */
+    private static String itemImage(Element item, String baseUrl) {
+        String image = imageAttr(item, "content");
+        if (image == null) {
+            image = imageAttr(item, "thumbnail");
+        }
+        if (image == null) {
+            Element enclosure = item.selectFirst("enclosure");
+            if (enclosure != null) {
+                image = FeedTexts.storyImage(enclosure.attr("url"), enclosure.attr("type"));
+            }
+        }
+        if (image == null) {
+            image = FeedTexts.elementImage(item.selectFirst("description"));
+        }
+        if (image == null) {
+            image = FeedTexts.elementImage(childEndingElement(item, "encoded"));
+        }
+        return FeedTexts.absolute(image, baseUrl);
+    }
+
+    private static String imageAttr(Element parent, String suffix) {
+        for (Element child : parent.children()) {
+            String name = child.tagName().toLowerCase(java.util.Locale.ROOT);
+            if (!name.equals(suffix) && !name.endsWith(":" + suffix)) {
+                continue;
+            }
+            String type = child.attr("type");
+            if (type == null || type.isBlank()) {
+                type = child.attr("medium");
+            }
+            String image = FeedTexts.storyImage(child.attr("url"), type);
+            if (image != null) {
+                return image;
+            }
+        }
+        return null;
+    }
+
+    private static Element childEndingElement(Element parent, String suffix) {
         for (Element child : parent.children()) {
             String name = child.tagName().toLowerCase(java.util.Locale.ROOT);
             if (name.equals(suffix) || name.endsWith(":" + suffix)) {
-                String value = child.attr(attr);
-                if (value != null && !value.isBlank()) {
-                    return value.trim();
-                }
+                return child;
             }
         }
         return null;

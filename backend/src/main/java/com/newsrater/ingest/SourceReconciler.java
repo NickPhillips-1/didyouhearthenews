@@ -72,7 +72,7 @@ public class SourceReconciler {
     private void ensurePublisher(SourceSpec spec, Instant now) {
         Set<String> wanted = new HashSet<>();
         for (String domain : spec.getDomains()) {
-            wanted.add(registrable(domain));
+            wanted.add(publisherDomain(domain));
         }
         List<PublisherRow> rows = jdbc.query("""
                 SELECT publisher_key, name FROM ingest.dim_publisher
@@ -176,7 +176,8 @@ public class SourceReconciler {
             return;
         }
         SourceRow current = rows.get(0);
-        if (Objects.equals(current.endpoint(), spec.getEndpoint())
+        boolean endpointChanged = !Objects.equals(current.endpoint(), spec.getEndpoint());
+        if (!endpointChanged
                 && Objects.equals(current.kind(), kind)
                 && current.approved() == spec.isApproved()
                 && Objects.equals(current.credentialEnv(), spec.getCredentialEnv())) {
@@ -193,6 +194,23 @@ public class SourceReconciler {
         long key = insertSource(spec, kind, now);
         audit.write("ingest.dim_source", key, "SCD_OPEN", "source_code", spec.getCode(),
                 now, null, spec.getCode());
+        if (endpointChanged) {
+            clearCheckpointValidators(spec.getCode(), now);
+        }
+    }
+
+    /** Old feed validators would 304 the new endpoint and store nothing. */
+    private void clearCheckpointValidators(String sourceCode, Instant now) {
+        jdbc.update("""
+                UPDATE ingest.ops_source_checkpoint
+                SET etag = NULL,
+                    last_modified = NULL,
+                    archive_url = NULL,
+                    updated_at = ?,
+                    updated_by = 'ingest',
+                    record_version = record_version + 1
+                WHERE source_code = ?
+                """, SqlTime.ts(now), sourceCode);
     }
 
     private long insertSource(SourceSpec spec, String kind, Instant now) {
@@ -302,8 +320,9 @@ public class SourceReconciler {
                 """, sourceCode, SqlTime.ts(now), SqlTime.ts(now), sourceCode);
     }
 
-    private static String registrable(String domain) {
-        String host = DomainUtil.registrableDomain("https://" + domain.trim());
+    /** Lowercase host with www stripped. {@code abcnews.go.com} is not shortened to {@code go.com}. */
+    private static String publisherDomain(String domain) {
+        String host = DomainUtil.publisherHost(domain);
         return host == null ? domain.trim().toLowerCase(Locale.ROOT) : host;
     }
 

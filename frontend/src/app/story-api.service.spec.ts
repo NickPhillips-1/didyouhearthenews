@@ -46,11 +46,29 @@ describe('StoryApiService', () => {
       headline: 'City housing plan',
       publishedAt: null,
       url: 'https://example.com/a',
-      imageUrl: null
+      imageUrl: null,
+      distribution: {
+        left: 0,
+        center: 0,
+        right: 0,
+        untracked: 1,
+        trackedTotal: 0,
+        leftPct: 0,
+        centerPct: 0,
+        rightPct: 0
+      },
+      storyId: null
     };
     service.feed().subscribe((items) => expect(items).toEqual([item]));
     const req = http.expectOne('/api/feed');
     expect(req.request.method).toBe('GET');
     req.flush([item]);
+  });
+
+  it('GET /api/cluster/review for the queue', () => {
+    service.reviewQueue().subscribe((items) => expect(items).toEqual([]));
+    const req = http.expectOne('/api/cluster/review');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
   });
 });

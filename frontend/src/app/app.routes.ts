@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { AccountComponent } from './pages/account/account.component';
 import { HomeComponent } from './pages/home/home.component';
 import { RatingSystemComponent } from './pages/rating-system/rating-system.component';
+import { ReviewComponent } from './pages/review/review.component';
 import { StoryComponent } from './pages/story/story.component';
 import { ShellComponent } from './shell/shell.component';
 
@@ -14,6 +15,7 @@ export const routes: Routes = [
     children: [
       { path: '', component: HomeComponent },
       { path: 'stories/:id', component: StoryComponent },
+      { path: 'review', component: ReviewComponent },
       { path: 'rating-system', component: RatingSystemComponent },
       { path: '**', redirectTo: '/' }
     ]

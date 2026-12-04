@@ -28,6 +28,7 @@ class StoryServiceTest {
     private final java.util.Map<String, ArticleFetchService.FetchResult> fetches = new java.util.HashMap<>();
     private final java.util.Map<String, Bias> proposed = new java.util.HashMap<>();
     private final Set<String> knownUrls = new HashSet<>();
+    private final java.util.List<Story> savedStories = new java.util.ArrayList<>();
     private StoryService service;
 
     @BeforeEach
@@ -35,6 +36,7 @@ class StoryServiceTest {
         fetches.clear();
         proposed.clear();
         knownUrls.clear();
+        savedStories.clear();
         ArticleFetchService fetchService = new ArticleFetchService() {
             @Override
             public FetchResult fetch(String url) {
@@ -49,6 +51,43 @@ class StoryServiceTest {
                 (title, articles) -> "summary",
                 new BiasDistributionService(),
                 () -> proposed);
+    }
+
+    @Test
+    void newestBriefingWithoutAPhotoFetchesOne() {
+        Story story = new Story("Amish country", Story.Origin.CLUSTERED);
+        Article article = new Article(
+                "https://spotlightpa.org/amish",
+                "spotlightpa.org");
+        article.setFetchStatus(Article.FetchStatus.OK);
+        article.setTitle("Amish country");
+        story.addArticle(article);
+        savedStories.add(story);
+        fetches.put(
+                "https://spotlightpa.org/amish",
+                new ArticleFetchService.FetchResult(
+                        true, "Amish country", "excerpt", null, "https://cdn.example/amish.jpg", null));
+
+        assertThat(service.list()).extracting(summary -> summary.imageUrl())
+                .containsExactly("https://cdn.example/amish.jpg");
+        assertThat(article.getImageUrl()).isEqualTo("https://cdn.example/amish.jpg");
+    }
+
+    @Test
+    void newestBriefingKeepsThePhotoItAlreadyHas() {
+        Story story = new Story("Already pictured", Story.Origin.CLUSTERED);
+        Article article = new Article("https://example.com/pictured", "example.com");
+        article.setFetchStatus(Article.FetchStatus.OK);
+        article.setImageUrl("https://cdn.example/already.jpg");
+        story.addArticle(article);
+        savedStories.add(story);
+        fetches.put(
+                "https://example.com/pictured",
+                new ArticleFetchService.FetchResult(
+                        true, "Already pictured", "excerpt", null, "https://cdn.example/other.jpg", null));
+
+        assertThat(service.list()).extracting(summary -> summary.imageUrl())
+                .containsExactly("https://cdn.example/already.jpg");
     }
 
     @Test
@@ -145,6 +184,18 @@ class StoryServiceTest {
     }
 
     @Test
+    void pastedStoryKeepsCenterPercentOnCreateAndOnList() {
+        StoryDto created = service.create(new CreateStoryRequest("Paste", List.of(
+                "https://www.reuters.com/one",
+                "https://apnews.com/two",
+                "https://www.nytimes.com/three")));
+        assertThat(created.origin()).isEqualTo("MANUAL");
+        assertThat(created.distribution().centerPct()).isEqualTo(67);
+        assertThat(service.list()).extracting(summary -> summary.distribution().centerPct())
+                .containsExactly(67);
+    }
+
+    @Test
     void blankUrlsAreRejected() {
         assertThatThrownBy(() -> service.create(new CreateStoryRequest("T", List.of("  \n"))))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -174,7 +225,11 @@ class StoryServiceTest {
             if ("save".equals(method.getName())) {
                 Story story = (Story) args[0];
                 story.getArticles().forEach(article -> knownUrls.add(article.getUrl()));
+                savedStories.add(story);
                 return story;
+            }
+            if ("findAllByOrderByCreatedAtDesc".equals(method.getName())) {
+                return List.copyOf(savedStories);
             }
             return defaultValue(method.getReturnType());
         });
@@ -194,6 +249,12 @@ class StoryServiceTest {
             if ("findByDomain".equals(method.getName())) {
                 if ("reuters.com".equals(args[0])) {
                     return Optional.of(new Outlet("reuters.com", "Reuters", Bias.CENTER));
+                }
+                if ("apnews.com".equals(args[0])) {
+                    return Optional.of(new Outlet("apnews.com", "Associated Press", Bias.CENTER));
+                }
+                if ("nytimes.com".equals(args[0])) {
+                    return Optional.of(new Outlet("nytimes.com", "New York Times", Bias.LEAN_LEFT));
                 }
                 return Optional.<Outlet>empty();
             }

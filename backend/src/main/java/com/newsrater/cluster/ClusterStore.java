@@ -1,0 +1,671 @@
+package com.newsrater.cluster;
+
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.jdbc.core.SqlParameterValue;
+import org.springframework.stereotype.Component;
+
+/** JDBC for schema {@code cluster}. Hibernate does not map these tables. */
+@Component
+public class ClusterStore {
+
+    private final JdbcTemplate jdbc;
+
+    public ClusterStore(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<Incoming> unlabeled() {
+        return jdbc.query("""
+                SELECT a.article_key, a.canonical_url, a.publisher_code, f.headline, f.published_at
+                FROM ingest.fact_article f
+                JOIN ingest.dim_article a ON a.article_key = f.article_key
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM cluster.fact_membership m WHERE m.article_key = a.article_key
+                )
+                ORDER BY f.published_at NULLS LAST, a.article_key
+                """, (rs, row) -> new Incoming(
+                rs.getLong("article_key"),
+                rs.getString("canonical_url"),
+                rs.getString("publisher_code"),
+                rs.getString("headline"),
+                instant(rs, "published_at")));
+    }
+
+    public List<Revoked> revoked() {
+        return jdbc.query("""
+                SELECT m.article_key, m.event_key
+                FROM cluster.fact_membership m
+                JOIN ingest.fact_article f ON f.article_key = m.article_key
+                WHERE f.headline IS NULL AND m.state = 'APPROVED'
+                """, (rs, row) -> new Revoked(rs.getLong("article_key"), rs.getLong("event_key")));
+    }
+
+    public List<Long> heldEvents() {
+        return jdbc.queryForList("""
+                SELECT e.event_key
+                FROM cluster.dim_event e
+                WHERE e.story_key IS NULL
+                  AND EXISTS (
+                      SELECT 1 FROM cluster.fact_membership m
+                      WHERE m.event_key = e.event_key AND m.state = 'APPROVED' AND m.duplicate_of IS NULL
+                  )
+                ORDER BY e.event_key
+                """, Long.class);
+    }
+
+    public boolean publicUrlExists(String url) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM PUBLIC.fact_article WHERE url = ?", Integer.class, url);
+        return count != null && count > 0;
+    }
+
+    public Optional<String> cachedEmbedding(String contentHash) {
+        List<String> rows = jdbc.query("""
+                SELECT embedding FROM cluster.fact_feature
+                WHERE content_hash = ? AND embedder_version = ?
+                FETCH FIRST 1 ROW ONLY
+                """, (rs, row) -> rs.getString("embedding"), contentHash, Embedder.VERSION);
+        return rows.stream().findFirst();
+    }
+
+    public void insertFeature(long articleKey, HeadlineFeatures features, String publisherCode, Instant publishedAt) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_feature (
+                    article_key, embedder_version, headline, normalized_headline, content_hash, embedding,
+                    people, organizations, places, action_lemma, object_tokens, content_tokens, event_date,
+                    publisher_code, published_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                articleKey,
+                Embedder.VERSION,
+                features.headline(),
+                features.normalized(),
+                features.contentHash(),
+                Embedder.encode(features.vector() == null ? new float[Embedder.DIMENSIONS] : features.vector()),
+                join(features.people()),
+                join(features.organizations()),
+                join(features.places()),
+                features.lemma(),
+                String.join(" ", features.objectTokens()),
+                String.join(" ", features.contentTokens()),
+                publishedAt == null ? null : com.newsrater.model.DateKeys.toKey(publishedAt),
+                publisherCode,
+                ts(publishedAt));
+    }
+
+    public List<EventView> candidateEvents(Set<String> tokens, Instant since) {
+        if (tokens == null || tokens.isEmpty()) {
+            return List.of();
+        }
+        List<String> values = tokens.stream().limit(80).toList();
+        String placeholders = String.join(", ", values.stream().map(ignored -> "?").toList());
+        List<Object> args = new ArrayList<>(values);
+        args.add(ts(since));
+        List<Long> keys = jdbc.query("""
+                SELECT DISTINCT e.event_key
+                FROM cluster.dim_event e
+                JOIN cluster.fact_posting p ON p.event_key = e.event_key
+                WHERE p.token IN (%s)
+                  AND (e.published_at IS NULL OR e.published_at >= ?)
+                """.formatted(placeholders), (rs, row) -> rs.getLong(1), args.toArray());
+        List<EventView> events = new ArrayList<>();
+        for (Long key : keys) {
+            EventView event = loadEvent(key);
+            if (event != null) {
+                events.add(event);
+            }
+        }
+        return events;
+    }
+
+    public long insertEvent(long coreArticleKey, String headline, Instant publishedAt) {
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement("""
+                    INSERT INTO cluster.dim_event (
+                        story_key, core_article_key, core_headline, confirmed_tokens, member_version,
+                        approved_content_hash, confidence, published_at, opened_at)
+                    VALUES (NULL, ?, ?, '', 0, NULL, 1, ?, ?)
+                    """, new String[] {"event_key"});
+            ps.setLong(1, coreArticleKey);
+            ps.setString(2, headline);
+            ps.setObject(3, offset(publishedAt));
+            ps.setObject(4, offset(Instant.now()));
+            return ps;
+        }, keys);
+        Number key = keys.getKey();
+        if (key == null) {
+            throw new IllegalStateException("event key was not generated");
+        }
+        return key.longValue();
+    }
+
+    public void insertMembership(
+            long articleKey,
+            Long eventKey,
+            String state,
+            ClusterScores scores,
+            String veto,
+            String actor,
+            Long duplicateOf,
+            List<String> shared) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_membership (
+                    article_key, event_key, state, object_score, cosine, entity_score, time_score,
+                    lemma_score, place_score, veto, actor, duplicate_of, shared_entities)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                articleKey,
+                eventKey,
+                state,
+                scores.objectScore(),
+                scores.cosine(),
+                scores.entityScore(),
+                scores.timeScore(),
+                scores.lemmaScore(),
+                scores.placeScore(),
+                veto,
+                actor,
+                duplicateOf,
+                shared == null || shared.isEmpty() ? null : String.join(", ", shared));
+    }
+
+    public void updateMembership(
+            long membershipKey,
+            Long eventKey,
+            String state,
+            ClusterScores scores,
+            String veto,
+            String actor,
+            Long duplicateOf,
+            List<String> shared) {
+        jdbc.update("""
+                UPDATE cluster.fact_membership
+                SET event_key = ?, state = ?, object_score = ?, cosine = ?, entity_score = ?,
+                    time_score = ?, lemma_score = ?, place_score = ?, veto = ?, actor = ?,
+                    duplicate_of = ?, shared_entities = ?
+                WHERE membership_key = ?
+                """,
+                eventKey,
+                state,
+                scores.objectScore(),
+                scores.cosine(),
+                scores.entityScore(),
+                scores.timeScore(),
+                scores.lemmaScore(),
+                scores.placeScore(),
+                veto,
+                actor,
+                duplicateOf,
+                shared == null || shared.isEmpty() ? null : String.join(", ", shared),
+                membershipKey);
+    }
+
+    public Long duplicateTarget(long eventKey, String normalized, long articleKey) {
+        List<Long> keys = jdbc.query("""
+                SELECT m.article_key
+                FROM cluster.fact_membership m
+                JOIN cluster.fact_feature f
+                  ON f.article_key = m.article_key AND f.embedder_version = ?
+                WHERE m.event_key = ? AND f.normalized_headline = ? AND m.article_key <> ?
+                ORDER BY m.article_key
+                FETCH FIRST 1 ROW ONLY
+                """, (rs, row) -> rs.getLong(1), Embedder.VERSION, eventKey, normalized, articleKey);
+        return keys.isEmpty() ? null : keys.get(0);
+    }
+
+    public void addConfirmed(long eventKey, HeadlineFeatures features) {
+        EventHeader header = header(eventKey);
+        if (header == null) {
+            return;
+        }
+        LinkedHashSet<String> lines = new LinkedHashSet<>(split(header.confirmed()));
+        features.people().forEach(person -> lines.add("person:" + person));
+        features.organizations().forEach(org -> lines.add("org:" + org));
+        features.places().forEach(place -> lines.add("place:" + place));
+        jdbc.update(
+                "UPDATE cluster.dim_event SET confirmed_tokens = ? WHERE event_key = ?",
+                String.join("\n", lines),
+                eventKey);
+    }
+
+    public void replacePostings(long eventKey) {
+        jdbc.update("DELETE FROM cluster.fact_posting WHERE event_key = ?", eventKey);
+        EventView event = loadEvent(eventKey);
+        if (event == null || event.core() == null) {
+            return;
+        }
+        HeadlineFeatures core = event.core();
+        insertTokens(eventKey, core.objectTokens(), "object");
+        insertTokens(eventKey, core.contentTokens(), "content");
+        insertTokens(eventKey, event.people(), "person");
+        insertTokens(eventKey, event.organizations(), "organization");
+        insertTokens(eventKey, event.places(), "place");
+        if (core.lemma() != null && !core.lemma().isBlank()) {
+            insertTokens(eventKey, Set.of(core.lemma()), "lemma");
+        }
+    }
+
+    public void retargetCore(long eventKey, long articleKey, String headline, Instant publishedAt) {
+        jdbc.update("""
+                UPDATE cluster.dim_event
+                SET core_article_key = ?, core_headline = ?, published_at = ?, confirmed_tokens = ''
+                WHERE event_key = ?
+                """, articleKey, headline, ts(publishedAt), eventKey);
+    }
+
+    public void moveMemberships(long fromEvent, long toEvent) {
+        jdbc.update(
+                "UPDATE cluster.fact_membership SET event_key = ? WHERE event_key = ?",
+                toEvent, fromEvent);
+    }
+
+    public void deleteEvent(long eventKey) {
+        jdbc.update("DELETE FROM cluster.fact_posting WHERE event_key = ?", eventKey);
+        jdbc.update("DELETE FROM cluster.fact_briefing WHERE event_key = ?", eventKey);
+        jdbc.update("UPDATE cluster.dim_event SET story_key = NULL WHERE event_key = ?", eventKey);
+        jdbc.update("DELETE FROM cluster.dim_event WHERE event_key = ?", eventKey);
+    }
+
+    public Optional<Membership> membership(long membershipKey) {
+        List<Membership> rows = jdbc.query("""
+                SELECT m.membership_key, m.article_key, m.event_key, m.state, m.duplicate_of, a.publisher_code
+                FROM cluster.fact_membership m
+                JOIN ingest.dim_article a ON a.article_key = m.article_key
+                WHERE m.membership_key = ?
+                """, (rs, row) -> new Membership(
+                rs.getLong("membership_key"),
+                rs.getLong("article_key"),
+                nullableLong(rs, "event_key"),
+                rs.getString("state"),
+                nullableLong(rs, "duplicate_of"),
+                rs.getString("publisher_code")), membershipKey);
+        return rows.stream().findFirst();
+    }
+
+    public List<com.newsrater.dto.ClusterReviewDto> pending() {
+        return jdbc.query("""
+                SELECT m.membership_key, m.event_key, e.story_key, fa.headline,
+                       COALESCE(s.title, e.core_headline) AS candidate_title,
+                       f.object_tokens, m.veto, m.object_score, m.cosine, m.entity_score,
+                       m.time_score, m.lemma_score, m.place_score, m.shared_entities
+                FROM cluster.fact_membership m
+                JOIN cluster.dim_event e ON e.event_key = m.event_key
+                JOIN ingest.fact_article fa ON fa.article_key = m.article_key
+                LEFT JOIN cluster.fact_feature f
+                  ON f.article_key = m.article_key AND f.embedder_version = ?
+                LEFT JOIN PUBLIC.dim_story s ON s.story_key = e.story_key
+                WHERE m.state = 'PENDING'
+                ORDER BY m.membership_key
+                """, (rs, row) -> new com.newsrater.dto.ClusterReviewDto(
+                rs.getLong("membership_key"),
+                rs.getLong("event_key"),
+                nullableLong(rs, "story_key"),
+                rs.getString("headline"),
+                rs.getString("candidate_title"),
+                rs.getString("object_tokens") == null ? "" : rs.getString("object_tokens"),
+                rs.getString("veto"),
+                rs.getDouble("object_score"),
+                rs.getDouble("cosine"),
+                rs.getDouble("entity_score"),
+                rs.getDouble("time_score"),
+                rs.getDouble("lemma_score"),
+                rs.getDouble("place_score"),
+                splitList(rs.getString("shared_entities"))),
+                Embedder.VERSION);
+    }
+
+    public PublishSnapshot loadPublish(long eventKey) {
+        EventHeader header = header(eventKey);
+        if (header == null) {
+            return null;
+        }
+        List<PublishArticle> articles = jdbc.query("""
+                SELECT m.article_key, m.duplicate_of, a.canonical_url, fa.headline,
+                       f.people, f.organizations, f.places, f.object_tokens, f.action_lemma,
+                       f.normalized_headline, f.content_hash, f.publisher_code, f.published_at,
+                       p.name AS publisher_name
+                FROM cluster.fact_membership m
+                JOIN ingest.dim_article a ON a.article_key = m.article_key
+                JOIN ingest.fact_article fa ON fa.article_key = m.article_key
+                JOIN cluster.fact_feature f
+                  ON f.article_key = m.article_key AND f.embedder_version = ?
+                LEFT JOIN ingest.dim_publisher p
+                  ON p.publisher_code = a.publisher_code AND p.is_current = TRUE
+                WHERE m.event_key = ? AND m.state = 'APPROVED'
+                ORDER BY f.published_at NULLS LAST, m.article_key
+                """, (rs, row) -> new PublishArticle(
+                rs.getLong("article_key"),
+                nullableLong(rs, "duplicate_of"),
+                rs.getString("canonical_url"),
+                rs.getString("headline"),
+                rs.getString("publisher_code"),
+                rs.getString("publisher_name"),
+                rs.getString("normalized_headline"),
+                rs.getString("content_hash"),
+                rs.getString("action_lemma"),
+                tokens(rs.getString("object_tokens")),
+                lines(rs.getString("people")),
+                lines(rs.getString("organizations")),
+                lines(rs.getString("places")),
+                instant(rs, "published_at")),
+                Embedder.VERSION, eventKey);
+        String overview = jdbc.query("""
+                SELECT overview FROM cluster.fact_briefing
+                WHERE event_key = ?
+                ORDER BY briefing_key DESC
+                FETCH FIRST 1 ROW ONLY
+                """, (rs, row) -> rs.getString(1), eventKey).stream().findFirst().orElse(null);
+        return new PublishSnapshot(header, articles, overview);
+    }
+
+    public void appendBriefing(long eventKey, long version, String overview, String cited, String hash) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_briefing (
+                    event_key, member_version, overview, cited_article_keys, approved_content_hash, written_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, eventKey, version, cap(overview), cited, hash, ts(Instant.now()));
+        jdbc.update("""
+                UPDATE cluster.dim_event
+                SET member_version = ?, approved_content_hash = ?
+                WHERE event_key = ?
+                """, version, hash, eventKey);
+    }
+
+    public void clearStory(long eventKey) {
+        jdbc.update("UPDATE cluster.dim_event SET story_key = NULL WHERE event_key = ?", eventKey);
+    }
+
+    public void setStoryKey(long eventKey, Long storyKey) {
+        jdbc.update("UPDATE cluster.dim_event SET story_key = ? WHERE event_key = ?", storyKey, eventKey);
+    }
+
+    public boolean storyExists(long storyKey) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM PUBLIC.dim_story WHERE story_key = ?", Integer.class, storyKey);
+        return count != null && count > 0;
+    }
+
+    public boolean granted(String publisherCode) {
+        if (publisherCode == null) {
+            return false;
+        }
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ingest.dim_source
+                WHERE publisher_code = ? AND is_current = TRUE AND approved = TRUE AND enabled = TRUE
+                """, Integer.class, publisherCode);
+        return count != null && count > 0;
+    }
+
+    public void markState(long articleKey, String state, String actor) {
+        jdbc.update(
+                "UPDATE cluster.fact_membership SET state = ?, actor = ? WHERE article_key = ?",
+                state, actor, articleKey);
+    }
+
+    public void audit(String action, Long eventKey, Long articleKey, String actor, String detail) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_audit (action, event_key, article_key, actor, detail, occurred_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, action, eventKey, articleKey, actor == null ? "cluster" : actor, cap(detail), ts(Instant.now()));
+    }
+
+    public void insertRun(int seen, int cacheHits, int scored, int assigned, int created, int reviewed, long elapsedMs) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_run (
+                    articles_seen, cache_hits, candidates_scored, assigned, created, reviewed, elapsed_ms, started_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, seen, cacheHits, scored, assigned, created, reviewed, elapsedMs, ts(Instant.now()));
+    }
+
+    public EventView loadEvent(long eventKey) {
+        EventHeader header = header(eventKey);
+        if (header == null) {
+            return null;
+        }
+        HeadlineFeatures core = loadFeatures(header.coreArticleKey());
+        if (core == null) {
+            return null;
+        }
+        Confirmed confirmed = Confirmed.parse(header.confirmed());
+        List<String> headlines = jdbc.query("""
+                SELECT f.normalized_headline
+                FROM cluster.fact_membership m
+                JOIN cluster.fact_feature f
+                  ON f.article_key = m.article_key AND f.embedder_version = ?
+                WHERE m.event_key = ? AND m.state IN ('APPROVED', 'PENDING')
+                """, (rs, row) -> rs.getString(1), Embedder.VERSION, eventKey);
+        return new EventView(
+                eventKey,
+                header.coreArticleKey(),
+                header.coreHeadline(),
+                header.publishedAt(),
+                core,
+                confirmed.people(),
+                confirmed.organizations(),
+                confirmed.places(),
+                Set.copyOf(headlines));
+    }
+
+    public HeadlineFeatures loadFeatures(long articleKey) {
+        List<HeadlineFeatures> rows = jdbc.query("""
+                SELECT headline, normalized_headline, content_hash, embedding, people, organizations, places,
+                       action_lemma, object_tokens, content_tokens
+                FROM cluster.fact_feature
+                WHERE article_key = ? AND embedder_version = ?
+                """, (rs, row) -> new HeadlineFeatures(
+                rs.getString("headline"),
+                rs.getString("normalized_headline"),
+                rs.getString("content_hash"),
+                Embedder.decode(rs.getString("embedding")),
+                rs.getString("action_lemma"),
+                tokens(rs.getString("object_tokens")),
+                tokens(rs.getString("content_tokens")),
+                lines(rs.getString("people")),
+                lines(rs.getString("organizations")),
+                lines(rs.getString("places"))), articleKey, Embedder.VERSION);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    public List<MemberRef> members(long eventKey) {
+        return jdbc.query("""
+                SELECT m.membership_key, m.article_key, m.state, f.published_at, f.headline
+                FROM cluster.fact_membership m
+                LEFT JOIN cluster.fact_feature f
+                  ON f.article_key = m.article_key AND f.embedder_version = ?
+                WHERE m.event_key = ?
+                ORDER BY f.published_at NULLS LAST, m.article_key
+                """, (rs, row) -> new MemberRef(
+                rs.getLong("membership_key"),
+                rs.getLong("article_key"),
+                rs.getString("state"),
+                instant(rs, "published_at"),
+                rs.getString("headline")), Embedder.VERSION, eventKey);
+    }
+
+    private void insertTokens(long eventKey, Set<String> tokens, String kind) {
+        for (String token : tokens) {
+            if (token == null || token.isBlank()) {
+                continue;
+            }
+            String value = token.length() > 255 ? token.substring(0, 255) : token;
+            jdbc.update("""
+                    INSERT INTO cluster.fact_posting (event_key, token, kind)
+                    SELECT ?, ?, ? WHERE NOT EXISTS (
+                        SELECT 1 FROM cluster.fact_posting
+                        WHERE event_key = ? AND token = ? AND kind = ?
+                    )
+                    """, eventKey, value, kind, eventKey, value, kind);
+        }
+    }
+
+    private EventHeader header(long eventKey) {
+        List<EventHeader> rows = jdbc.query("""
+                SELECT event_key, story_key, core_article_key, core_headline, confirmed_tokens,
+                       member_version, approved_content_hash, published_at
+                FROM cluster.dim_event WHERE event_key = ?
+                """, (rs, row) -> new EventHeader(
+                rs.getLong("event_key"),
+                nullableLong(rs, "story_key"),
+                rs.getLong("core_article_key"),
+                rs.getString("core_headline"),
+                rs.getString("confirmed_tokens"),
+                rs.getLong("member_version"),
+                rs.getString("approved_content_hash"),
+                instant(rs, "published_at")), eventKey);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    private static String join(Set<String> values) {
+        return values == null || values.isEmpty() ? null : String.join("\n", values);
+    }
+
+    private static Set<String> lines(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Set.of();
+        }
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (String line : raw.split("\n")) {
+            if (!line.isBlank()) {
+                values.add(line.trim());
+            }
+        }
+        return Set.copyOf(values);
+    }
+
+    private static Set<String> tokens(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Set.of();
+        }
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (String token : raw.split(" ")) {
+            if (!token.isBlank()) {
+                values.add(token.trim());
+            }
+        }
+        return Set.copyOf(values);
+    }
+
+    private static List<String> split(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        return List.of(raw.split("\n"));
+    }
+
+    private static List<String> splitList(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>();
+        for (String part : raw.split(",")) {
+            if (!part.isBlank()) {
+                values.add(part.trim());
+            }
+        }
+        return List.copyOf(values);
+    }
+
+    private static String cap(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= 4000 ? value : value.substring(0, 4000);
+    }
+
+    private static Long nullableLong(ResultSet rs, String column) throws SQLException {
+        long value = rs.getLong(column);
+        return rs.wasNull() ? null : value;
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
+        return value == null ? null : value.toInstant();
+    }
+
+    private static SqlParameterValue ts(Instant instant) {
+        return new SqlParameterValue(Types.TIMESTAMP_WITH_TIMEZONE, offset(instant));
+    }
+
+    private static OffsetDateTime offset(Instant instant) {
+        return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    public record Incoming(long articleKey, String url, String publisherCode, String headline, Instant publishedAt) {
+    }
+
+    public record Revoked(long articleKey, long eventKey) {
+    }
+
+    public record Membership(
+            long membershipKey, long articleKey, Long eventKey, String state, Long duplicateOf, String publisherCode) {
+    }
+
+    public record MemberRef(long membershipKey, long articleKey, String state, Instant publishedAt, String headline) {
+    }
+
+    public record PublishArticle(
+            long articleKey,
+            Long duplicateOf,
+            String url,
+            String headline,
+            String publisherCode,
+            String publisherName,
+            String normalized,
+            String contentHash,
+            String lemma,
+            Set<String> objectTokens,
+            Set<String> people,
+            Set<String> organizations,
+            Set<String> places,
+            Instant publishedAt) {
+    }
+
+    public record PublishSnapshot(EventHeader header, List<PublishArticle> articles, String overview) {
+    }
+
+    public record EventHeader(
+            long eventKey,
+            Long storyKey,
+            long coreArticleKey,
+            String coreHeadline,
+            String confirmed,
+            long memberVersion,
+            String approvedHash,
+            Instant publishedAt) {
+    }
+
+    private record Confirmed(Set<String> people, Set<String> organizations, Set<String> places) {
+        private static Confirmed parse(String raw) {
+            LinkedHashSet<String> people = new LinkedHashSet<>();
+            LinkedHashSet<String> organizations = new LinkedHashSet<>();
+            LinkedHashSet<String> places = new LinkedHashSet<>();
+            if (raw != null) {
+                for (String line : raw.split("\n")) {
+                    if (line.startsWith("person:")) {
+                        people.add(line.substring("person:".length()));
+                    } else if (line.startsWith("org:")) {
+                        organizations.add(line.substring("org:".length()));
+                    } else if (line.startsWith("place:")) {
+                        places.add(line.substring("place:".length()));
+                    }
+                }
+            }
+            return new Confirmed(Set.copyOf(people), Set.copyOf(organizations), Set.copyOf(places));
+        }
+    }
+}

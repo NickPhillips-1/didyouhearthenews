@@ -8,8 +8,8 @@
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
-  gap: 48px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
   align-items: start;
 }
 
@@ -18,14 +18,13 @@
 }
 
 .hero-title,
-.hero-photo,
+.hero-frame,
 .card {
   display: block;
 }
 
 .hero-title,
-.hero-photo,
-.compare,
+.hero-frame,
 .card,
 .differs-point a {
   text-decoration: none;
@@ -33,8 +32,7 @@
 }
 
 .hero-title:focus-visible,
-.hero-photo:focus-visible,
-.compare:focus-visible,
+.hero-frame:focus-visible,
 .card:focus-visible,
 .differs-point a:focus-visible {
   outline: 2px solid var(--color-focus-ring);
@@ -117,38 +115,36 @@
   color: var(--color-bias-right-text);
 }
 
-.compare {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 18px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-
-.compare:hover {
-  background: var(--color-primary-hover);
-  color: var(--color-primary-contrast);
-}
-
-.hero-photo {
-  display: block;
-  background: var(--color-bias-track);
-  border-radius: 0;
+.hero-frame {
+  position: relative;
+  display: grid;
+  min-height: 280px;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
+  border-radius: 12px;
+  background: #1a1a1a;
+  color: #fff;
 }
 
-.hero-photo img {
-  display: block;
+.hero-frame img {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 100%;
   object-fit: cover;
+}
+
+.hero-frame-copy {
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  padding: 72px 28px 22px;
+  background: linear-gradient(to top, rgba(8, 8, 8, 0.88) 0%, rgba(8, 8, 8, 0.5) 46%, rgba(8, 8, 8, 0) 100%);
+  --color-text: #ffffff;
+}
+
+.hero-frame-copy app-bias-bar {
+  display: block;
 }
 
 .thumb {
@@ -195,6 +191,16 @@
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.08;
+}
+
+.story-title--on-photo {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: clamp(32px, 4vw, 46px);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-color: rgba(255, 255, 255, 0.92);
 }
 
 .hero-title app-bias-bar {
@@ -455,6 +461,7 @@
   align-items: start;
   color: inherit;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .latest-link:has(.latest-photo) {
@@ -467,7 +474,12 @@
 }
 
 .latest-copy {
+  display: block;
   min-width: 0;
+}
+
+.latest-copy app-bias-bar {
+  margin-top: 8px;
 }
 
 .latest-meta {
@@ -493,11 +505,6 @@
 .latest-link:hover .latest-headline {
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-
-.latest-copy app-bias-bar {
-  display: block;
-  margin-top: 8px;
 }
 
 .latest-photo {
@@ -677,15 +684,20 @@
   }
 
   .hero {
-    grid-template-columns: 1fr;
-    gap: 20px;
+    gap: 18px;
   }
 
-  .hero-photo {
-    order: 2;
+  .hero-frame {
+    aspect-ratio: auto;
+    min-height: 340px;
   }
 
-  .story-title--lead {
+  .hero-frame-copy {
+    padding: 56px 18px 18px;
+  }
+
+  .story-title--lead,
+  .story-title--on-photo {
     font-size: 32px;
   }
 

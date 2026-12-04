@@ -1,19 +1,19 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { EMPTY, Subscription, catchError, switchMap } from 'rxjs';
+import { EMPTY, Subscription, catchError, forkJoin, of, switchMap } from 'rxjs';
 import {
   biasSide,
   centerFirst,
   defaultArticle,
-  factCheckUrl,
   leadSentence,
   spectrumOrder,
 } from '../../bias-axis';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
-import { BiasDistributionComponent } from '../../bias-distribution/bias-distribution.component';
-import { Article, BiasSide, Story } from '../../models';
+import { BiasDistributionComponent, biasShare } from '../../bias-distribution/bias-distribution.component';
+import { Article, BiasSide, Story, StorySummary } from '../../models';
 import { StoryApiService } from '../../story-api.service';
 import { StoryArticleTrackComponent } from '../../story-article-track/story-article-track.component';
+import { storiesLikeThis } from './related-stories';
 
 interface BriefingLine {
   id: number;
@@ -32,11 +32,13 @@ interface BriefingLine {
 export class StoryComponent implements OnInit, OnDestroy {
   story: Story | null = null;
   articles: Article[] = [];
+  related: StorySummary[] = [];
   loading = true;
   error: string | null = null;
   selectedArticleId: number | null = null;
   overviewSide: BiasSide = 'CENTER';
   liveMessage = '';
+  private readonly hiddenRelatedImages = new Set<number>();
   readonly overviewSides: { id: BiasSide; label: string }[] = [
     { id: 'LEFT', label: 'Left' },
     { id: 'CENTER', label: 'Center' },
@@ -62,7 +64,10 @@ export class StoryComponent implements OnInit, OnDestroy {
             this.error = 'Story not found.';
             return EMPTY;
           }
-          return this.api.get(id).pipe(
+          return forkJoin({
+            story: this.api.get(id),
+            catalog: this.api.list().pipe(catchError(() => of([] as StorySummary[]))),
+          }).pipe(
             catchError(() => {
               this.story = null;
               this.loading = false;
@@ -72,8 +77,9 @@ export class StoryComponent implements OnInit, OnDestroy {
           );
         }),
       )
-      .subscribe((story) => {
+      .subscribe(({ story, catalog }) => {
         this.story = story;
+        this.related = storiesLikeThis(story.title, catalog, story.id);
         this.articles = spectrumOrder(story.articles);
         const picked = defaultArticle(this.articles);
         this.selectedArticleId = picked?.id ?? null;
@@ -89,16 +95,23 @@ export class StoryComponent implements OnInit, OnDestroy {
   briefing(): BriefingLine[] {
     return centerFirst(this.articles)
       .filter((article) => biasSide(article.bias) === this.overviewSide)
-      .filter(
-        (article) => article.fetchStatus === 'OK' && !!article.excerpt?.trim(),
-      )
+      .filter((article) => article.fetchStatus === 'OK' && !!this.sideText(article))
       .map((article) => ({
         id: article.id,
-        text: leadSentence(article.excerpt!),
+        text: this.sideText(article)!,
         outlet: article.outletName,
         url: article.url,
         bias: article.bias,
       }));
+  }
+
+  private sideText(article: Article): string | null {
+    const excerpt = article.excerpt?.trim();
+    if (excerpt) {
+      return leadSentence(excerpt);
+    }
+    const title = article.title?.trim();
+    return title ? leadSentence(title) : null;
   }
 
   sideHasCoverage(side: BiasSide): boolean {
@@ -159,12 +172,34 @@ export class StoryComponent implements OnInit, OnDestroy {
     }
   }
 
-  factCheck(article: Article): string {
-    return factCheckUrl(article.title, article.url);
-  }
-
   sourceCount(count: number): string {
     return `${count} ${count === 1 ? 'source' : 'sources'}`;
+  }
+
+  showRelatedImage(story: StorySummary): boolean {
+    return !!story.imageUrl && !this.hiddenRelatedImages.has(story.id);
+  }
+
+  hideRelatedImage(id: number): void {
+    this.hiddenRelatedImages.add(id);
+  }
+
+  /** Counts and the leading share for the coverage card. Percents come from the API. */
+  get coverage(): CoverageDetails | null {
+    const story = this.story;
+    if (!story) {
+      return null;
+    }
+    const dist = story.distribution;
+    const counted = dist.trackedTotal + dist.untracked;
+    return {
+      total: counted > 0 ? counted : story.articles.length,
+      left: dist.left,
+      right: dist.right,
+      center: dist.center,
+      updated: relativeTime(story.createdAt),
+      bias: biasShare(dist),
+    };
   }
 
   private announcement(id: number): string {
@@ -182,9 +217,43 @@ export class StoryComponent implements OnInit, OnDestroy {
     this.error = null;
     this.story = null;
     this.articles = [];
+    this.related = [];
+    this.hiddenRelatedImages.clear();
     this.selectedArticleId = null;
     this.overviewSide = 'CENTER';
     this.liveMessage = '';
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }
+}
+
+interface CoverageDetails {
+  total: number;
+  left: number;
+  right: number;
+  center: number;
+  updated: string;
+  bias: string;
+}
+
+function relativeTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) {
+    return '';
+  }
+  const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (minutes < 1) {
+    return 'Just now';
+  }
+  if (minutes < 60) {
+    return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
+  }
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) {
+    return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
+  }
+  const days = Math.round(hours / 24);
+  if (days < 7) {
+    return days === 1 ? '1 day ago' : `${days} days ago`;
+  }
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(then);
 }
