@@ -1,0 +1,61 @@
+<section class="band" aria-label="Watch">
+  <div class="section-rule">
+    <h2>Watch</h2>
+  </div>
+  <div class="watch-row">
+    @for (clip of clips; track clip.videoId) {
+      <button
+        type="button"
+        class="watch-card"
+        [attr.aria-label]="'Play ' + clip.seriesName + ': ' + clip.title"
+        (click)="play(clip, $event)"
+      >
+        <span class="watch-still">
+          @if (showImage(clip)) {
+            <img [src]="clip.imageUrl" alt="" (error)="hideImage(clip.videoId)" />
+          }
+          <span class="watch-play" aria-hidden="true">
+            <svg viewBox="0 0 12 12">
+              <path d="M4 2.5v7l6-3.5-6-3.5Z" fill="currentColor" />
+            </svg>
+          </span>
+        </span>
+        <span class="watch-kicker">{{ clip.seriesName }}</span>
+        <span class="watch-title">{{ clip.title }}</span>
+      </button>
+    }
+  </div>
+  @if (playing; as clip) {
+    <div class="watch-layer">
+      <button type="button" class="watch-backdrop" aria-label="Dismiss video" tabindex="-1" (click)="close()"></button>
+      <div
+        #dialog
+        class="watch-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="watch-dialog-title"
+      >
+        <button #closeButton type="button" class="watch-close" aria-label="Close video" (click)="close()">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          </svg>
+        </button>
+        <p class="watch-dialog-series">{{ clip.seriesName }}</p>
+        <h2 id="watch-dialog-title" class="watch-dialog-title">{{ clip.title }}</h2>
+        <div class="watch-frame">
+          @if (frameUrl(clip); as src) {
+            <iframe
+              [src]="src"
+              [title]="clip.title"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          }
+        </div>
+        @if (youtubeUrl(clip); as url) {
+          <a class="watch-open" [href]="url" target="_blank" rel="noopener">Open on YouTube</a>
+        }
+      </div>
+    </div>
+  }
+</section>

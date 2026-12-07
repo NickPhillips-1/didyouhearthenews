@@ -71,4 +71,11 @@ describe('StoryApiService', () => {
     expect(req.request.method).toBe('GET');
     req.flush([]);
   });
+
+  it('POST /api/cluster/review/all for the whole queue', () => {
+    service.reviewAll().subscribe();
+    const req = http.expectOne('/api/cluster/review/all');
+    expect(req.request.method).toBe('POST');
+    req.flush(null);
+  });
 });

@@ -3,6 +3,7 @@ import { AccountComponent } from './pages/account/account.component';
 import { HomeComponent } from './pages/home/home.component';
 import { RatingSystemComponent } from './pages/rating-system/rating-system.component';
 import { ReviewComponent } from './pages/review/review.component';
+import { SettingsComponent } from './pages/settings/settings.component';
 import { StoryComponent } from './pages/story/story.component';
 import { ShellComponent } from './shell/shell.component';
 
@@ -17,6 +18,7 @@ export const routes: Routes = [
       { path: 'stories/:id', component: StoryComponent },
       { path: 'review', component: ReviewComponent },
       { path: 'rating-system', component: RatingSystemComponent },
+      { path: 'account', component: SettingsComponent },
       { path: '**', redirectTo: '/' }
     ]
   }

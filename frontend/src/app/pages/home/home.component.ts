@@ -2,17 +2,23 @@ import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/co
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AccountApiService } from '../../account-api.service';
 import { StoryApiService } from '../../story-api.service';
-import { CoveragePoint, FeedItem, StorySummary } from '../../models';
+import { CoveragePoint, FeedItem, StorySummary, WatchClip } from '../../models';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
+import { TopicMarkComponent } from '../../topic-mark/topic-mark.component';
 import { WelcomeDialogComponent } from '../../welcome-dialog/welcome-dialog.component';
+import { WatchShelfComponent } from '../../watch-shelf/watch-shelf.component';
 import {
   FOR_YOU_TOPIC_ID,
+  onboardingDesks,
   storyMatchesTopic,
   storySubtopic,
   storyTopic,
+  toggleFollowedTopicIds,
   topicLabel,
-  TOPICS
+  TOPICS,
+  Topic
 } from '../../topics';
 
 type StorySegment =
@@ -29,9 +35,15 @@ type TopicBlock = {
   segments: StorySegment[];
 };
 
+type FrontBoard = {
+  today: StorySummary[];
+  underLead: StorySummary[];
+  remainder: StorySummary[];
+};
+
 @Component({
     selector: 'app-home',
-    imports: [CommonModule, RouterLink, BiasBarComponent, WelcomeDialogComponent],
+    imports: [CommonModule, RouterLink, BiasBarComponent, TopicMarkComponent, WelcomeDialogComponent, WatchShelfComponent],
     templateUrl: './home.component.html',
     styleUrl: './home.component.css'
 })
@@ -41,6 +53,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   stories: StorySummary[] = [];
   loadingList = true;
   feedItems: FeedItem[] = [];
+  clips: WatchClip[] = [];
   loadingFeed = true;
   feedError: string | null = null;
   openError: string | null = null;
@@ -50,14 +63,23 @@ export class HomeComponent implements OnInit, OnDestroy {
   query = '';
   railAtStart = true;
   railAtEnd = true;
+  readonly similarTopics = onboardingDesks().slice(0, 7);
+  followingId: string | null = null;
+  followError = '';
   private hiddenImages = new Set<number>();
   private hiddenFeedImages = new Set<string>();
   private querySub?: Subscription;
   private railRow?: HTMLElement;
   private readonly welcomeDismissedKey = 'news-rater.welcome-dismissed';
-  private readonly railSize = 8;
-  private readonly gapLimit = 3;
-  private readonly latestLimit = 8;
+  private readonly railSize = 6;
+  private readonly todayLimit = 3;
+  private readonly todayMinimum = 5;
+  private readonly underLeadLimit = 2;
+  private readonly latestLimit = 5;
+  /** Desk bands and More stories stop here so the front page stays a finite scroll. */
+  private readonly topicBlockLimit = 3;
+  private readonly topicBlockStoryLimit = 6;
+  private readonly moreStoriesLimit = 9;
   private welcomeDismissed = this.readWelcomeDismissed();
 
   @ViewChild('railRow') set railRowRef(ref: ElementRef<HTMLElement> | undefined) {
@@ -67,6 +89,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   constructor(
     private api: StoryApiService,
+    private accounts: AccountApiService,
     private route: ActivatedRoute,
     private router: Router
   ) {}
@@ -81,6 +104,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
     this.loadStories();
     this.loadFeed();
+    this.loadWatch();
   }
 
   ngOnDestroy(): void {
@@ -89,7 +113,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   get visibleStories(): StorySummary[] {
     const q = this.query.toLowerCase();
-    return this.stories.filter((story) => {
+    const matched = this.stories.filter((story) => {
       if (!storyMatchesTopic(story.title, this.topicId, this.subtopicId)) {
         return false;
       }
@@ -98,6 +122,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       }
       return story.title.toLowerCase().includes(q) || (story.summary ?? '').toLowerCase().includes(q);
     });
+    return this.partitionSavedDesks(matched);
   }
 
   get activeTopicLabel(): string {
@@ -111,22 +136,38 @@ export class HomeComponent implements OnInit, OnDestroy {
     return this.query ? `“${this.query}”` : this.activeTopicLabel;
   }
 
+  /** Performances sit on For you only, and only when a clip was stored. */
+  get showWatch(): boolean {
+    return this.topicId === FOR_YOU_TOPIC_ID && !this.subtopicId && this.clips.length > 0;
+  }
+
   get lead(): StorySummary | undefined {
     return this.visibleStories[0];
   }
 
-  /** First visit, and only when the lead still has a photo that loaded. */
+  /** First visit for a guest, and only when the lead still has a photo that loaded. */
   get welcomeOpen(): boolean {
+    if (!this.accounts.settled() || this.accounts.account() !== null) {
+      return false;
+    }
     const story = this.lead;
     return !this.welcomeDismissed && !this.loadingList && !!story && this.showImage(story);
   }
 
-  /** One side dominates. The lead stays out, and the row stops at a few stories. */
-  get blindspotStories(): StorySummary[] {
-    return this.visibleStories
-      .slice(1)
-      .filter((story) => this.isBlindspot(story))
-      .slice(0, this.gapLimit);
+  /** One story per desk, before the rows under the lead. Omitted when the pool is short. */
+  get todayStories(): StorySummary[] {
+    return this.frontBoard.today;
+  }
+
+  /** The next stories after Today, still above the topic desks. */
+  get underLeadStories(): StorySummary[] {
+    return this.frontBoard.underLead;
+  }
+
+  /** Count of stories on this page, for the line above Today. */
+  get pageStoryLabel(): string {
+    const count = this.visibleStories.length;
+    return `${count} ${count === 1 ? 'story' : 'stories'}`;
   }
 
   /** Newest articles from the day, capped so Latest stays a short list. */
@@ -134,8 +175,10 @@ export class HomeComponent implements OnInit, OnDestroy {
     return this.feedItems.slice(0, this.latestLimit);
   }
 
-  get feedStories(): StorySummary[] {
-    return this.visibleStories.slice(1).filter((story) => !this.isBlindspot(story));
+  /** Desk name for a row under the lead. The kicker links to that topic. */
+  deskFor(story: StorySummary): { id: string; label: string } | null {
+    const topic = storyTopic(story.title);
+    return topic ? { id: topic.id, label: topic.label } : null;
   }
 
   /** Last stories leave the grid and close the page as a sideways row. */
@@ -155,7 +198,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     if (this.subtopicId) {
       return [];
     }
-    const stories = this.feedStories;
+    const stories = this.frontBoard.remainder;
     const narrowed = this.topicId !== FOR_YOU_TOPIC_ID;
     const buckets = new Map<string, TopicBlock & { firstIndex: number; stories: StorySummary[] }>();
     stories.forEach((story, index) => {
@@ -185,14 +228,18 @@ export class HomeComponent implements OnInit, OnDestroy {
       .filter((bucket) => bucket.stories.length >= 3)
       .filter((bucket) => !(narrowed && bucket.stories.length === stories.length && buckets.size === 1))
       .sort((a, b) => a.firstIndex - b.firstIndex)
-      .map((bucket) => ({
-        id: bucket.id,
-        label: bucket.label,
-        topicId: bucket.topicId,
-        subtopicId: bucket.subtopicId,
-        storyIds: bucket.storyIds,
-        segments: this.segmentsFor(bucket.stories)
-      }));
+      .slice(0, this.topicBlockLimit)
+      .map((bucket) => {
+        const shown = bucket.stories.slice(0, this.topicBlockStoryLimit);
+        return {
+          id: bucket.id,
+          label: bucket.label,
+          topicId: bucket.topicId,
+          subtopicId: bucket.subtopicId,
+          storyIds: shown.map((story) => story.id),
+          segments: this.segmentsFor(shown)
+        };
+      });
   }
 
   blockQuery(block: TopicBlock): Record<string, string> {
@@ -207,7 +254,9 @@ export class HomeComponent implements OnInit, OnDestroy {
    */
   get storySegments(): StorySegment[] {
     const railIds = new Set(this.railStories.map((story) => story.id));
-    const stories = this.storiesOutsideTopics().filter((story) => !railIds.has(story.id));
+    const stories = this.storiesOutsideTopics()
+      .filter((story) => !railIds.has(story.id))
+      .slice(0, this.moreStoriesLimit);
     return this.segmentsFor(stories);
   }
 
@@ -339,9 +388,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       next: (stories) => {
         this.stories = stories;
         this.loadingList = false;
-        if (this.route.snapshot.fragment === 'blindspot') {
-          requestAnimationFrame(() => document.getElementById('blindspot')?.scrollIntoView({ block: 'start' }));
-        }
       },
       error: () => {
         this.stories = [];
@@ -366,6 +412,17 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
   }
 
+  loadWatch(): void {
+    this.api.watch().subscribe({
+      next: (clips) => {
+        this.clips = clips ?? [];
+      },
+      error: () => {
+        this.clips = [];
+      }
+    });
+  }
+
   private readWelcomeDismissed(): boolean {
     try {
       return localStorage.getItem(this.welcomeDismissedKey) === '1';
@@ -376,7 +433,119 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   private storiesOutsideTopics(): StorySummary[] {
     const grouped = new Set(this.topicBlocks.flatMap((block) => block.storyIds));
-    return this.feedStories.filter((story) => !grouped.has(story.id));
+    return this.frontBoard.remainder.filter((story) => !grouped.has(story.id));
+  }
+
+  /**
+   * Lead stays the first visible story. Everything else is ranked once:
+   * article count, then tracked total, then the current list order.
+   * Saved desks then lead the rows under the lead, still in that rank
+   * inside each tier. A story id is used once.
+   */
+  private get frontBoard(): FrontBoard {
+    const ordered = this.partitionSavedDesks(this.rankStories(this.visibleStories.slice(1)));
+    const today: StorySummary[] = [];
+    if (ordered.length >= this.todayMinimum) {
+      const seenTopics = new Set<string>();
+      for (const story of ordered) {
+        if (today.length >= this.todayLimit) {
+          break;
+        }
+        const topicKey = storyTopic(story.title)?.id ?? '';
+        if (seenTopics.has(topicKey)) {
+          continue;
+        }
+        seenTopics.add(topicKey);
+        today.push(story);
+      }
+    }
+    const todayIds = new Set(today.map((story) => story.id));
+    const afterToday = ordered.filter((story) => !todayIds.has(story.id));
+    return {
+      today,
+      underLead: afterToday.slice(0, this.underLeadLimit),
+      remainder: afterToday.slice(this.underLeadLimit)
+    };
+  }
+
+  /** For you, with saved desks and no search: matching stories keep their order and come first. */
+  private partitionSavedDesks(stories: StorySummary[]): StorySummary[] {
+    if (!this.prefersSavedDesks()) {
+      return stories;
+    }
+    const lead: StorySummary[] = [];
+    const rest: StorySummary[] = [];
+    for (const story of stories) {
+      if (this.matchesSavedDesk(story)) {
+        lead.push(story);
+      } else {
+        rest.push(story);
+      }
+    }
+    return lead.concat(rest);
+  }
+
+  private prefersSavedDesks(): boolean {
+    return this.topicId === FOR_YOU_TOPIC_ID
+      && !this.subtopicId
+      && !this.query
+      && this.savedDeskIds().length > 0;
+  }
+
+  private savedDeskIds(): string[] {
+    return this.accounts.account()?.topicIds ?? [];
+  }
+
+  isFollowed(id: string): boolean {
+    return this.savedDeskIds().includes(id);
+  }
+
+  followLabel(topic: Topic): string {
+    return this.isFollowed(topic.id) ? `Following ${topic.label}` : `Follow ${topic.label}`;
+  }
+
+  follow(topic: Topic): void {
+    if (this.followingId) {
+      return;
+    }
+    const account = this.accounts.account();
+    if (!account) {
+      void this.router.navigate(['/signup']);
+      return;
+    }
+    const topicIds = toggleFollowedTopicIds(account.topicIds, topic.id);
+    this.followingId = topic.id;
+    this.followError = '';
+    this.accounts.onboarding(topicIds).subscribe({
+      next: () => {
+        this.followingId = null;
+      },
+      error: () => {
+        this.followingId = null;
+        this.followError = 'Could not update that desk. Try again.';
+      }
+    });
+  }
+
+  private matchesSavedDesk(story: StorySummary): boolean {
+    return this.savedDeskIds().some((id) => storyMatchesTopic(story.title, id));
+  }
+
+  private rankStories(stories: StorySummary[]): StorySummary[] {
+    return stories
+      .map((story, index) => ({ story, index }))
+      .sort((left, right) => {
+        const byCount = right.story.articleCount - left.story.articleCount;
+        if (byCount !== 0) {
+          return byCount;
+        }
+        const byTracked = right.story.distribution.trackedTotal - left.story.distribution.trackedTotal;
+        if (byTracked !== 0) {
+          return byTracked;
+        }
+        return left.index - right.index;
+      })
+      .map((entry) => entry.story);
   }
 
   private segmentsFor(stories: StorySummary[]): StorySegment[] {
@@ -439,16 +608,5 @@ export class HomeComponent implements OnInit, OnDestroy {
       names.push(name);
     }
     return names;
-  }
-
-  /** One side has at least 60% and is strictly the largest. The lead is excluded by the caller. */
-  private isBlindspot(story: StorySummary): boolean {
-    const dist = story.distribution;
-    if (!dist || dist.trackedTotal === 0) {
-      return false;
-    }
-    const leftWins = dist.leftPct >= 60 && dist.leftPct > dist.centerPct && dist.leftPct > dist.rightPct;
-    const rightWins = dist.rightPct >= 60 && dist.rightPct > dist.centerPct && dist.rightPct > dist.leftPct;
-    return leftWins || rightWins;
   }
 }

@@ -12,6 +12,10 @@ describe('BiasDistributionComponent', () => {
     fixture = TestBed.createComponent(BiasDistributionComponent);
   });
 
+  afterEach(() => {
+    fixture.destroy();
+  });
+
   it('shows the Spotlight PA logo instead of generated initials', () => {
     fixture.componentInstance.articles = [article({
       id: 1,
@@ -20,6 +24,7 @@ describe('BiasDistributionComponent', () => {
       displayBias: 'LEFT'
     })];
     fixture.detectChanges();
+    openDialog();
 
     const link = circle('spotlightpa.org, Left');
     const img = link.querySelector('img');
@@ -37,6 +42,7 @@ describe('BiasDistributionComponent', () => {
       displayBias: 'CENTER'
     })];
     fixture.detectChanges();
+    openDialog();
 
     const link = circle('Spotlight, Center');
     expect(link.getAttribute('href')).toBe('https://not-a-catalog.example/story');
@@ -45,10 +51,18 @@ describe('BiasDistributionComponent', () => {
     expect(link.textContent).not.toContain('SPO');
   });
 
-  function circle(label: string): HTMLAnchorElement {
-    const link = (fixture.nativeElement as HTMLElement).querySelector(
-      `a[aria-label="${label}"]`
+  function openDialog(): void {
+    const launcher = (fixture.nativeElement as HTMLElement).querySelector(
+      'button[aria-label="Open bias distribution"]'
     );
+    expect(launcher).not.toBeNull();
+    (launcher as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(document.body.querySelector('.layer')).not.toBeNull();
+  }
+
+  function circle(label: string): HTMLAnchorElement {
+    const link = document.body.querySelector(`a[aria-label="${label}"]`);
     expect(link).not.toBeNull();
     return link as HTMLAnchorElement;
   }

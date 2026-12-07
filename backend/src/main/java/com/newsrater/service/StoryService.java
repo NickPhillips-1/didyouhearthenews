@@ -159,13 +159,12 @@ public class StoryService {
         return ordered.stream()
                 .map(story -> {
                     List<Article> articles = story.getArticles();
-                    List<Article> counted = counted(story);
                     String summary = story.getOrigin() == Story.Origin.CLUSTERED
                             ? story.getSummary()
                             : CoverageComparison.lede(articles);
                     return StorySummaryDto.from(
                             story,
-                            distributionService.compute(counted, proposed),
+                            distributionService.compute(articles, proposed),
                             pickLeadImageUrl(articles),
                             summary,
                             CoverageComparison.difference(articles),
@@ -229,14 +228,7 @@ public class StoryService {
         List<ArticleDto> articles = storyArticles.stream()
                 .map(article -> ArticleDto.from(article, distributionService.countedBias(article, proposed)))
                 .toList();
-        return StoryDto.from(story, distributionService.compute(counted(story), proposed), articles);
-    }
-
-    private static List<Article> counted(Story story) {
-        if (story.getOrigin() == Story.Origin.CLUSTERED) {
-            return ClusteredBar.dedupe(story.getArticles());
-        }
-        return story.getArticles();
+        return StoryDto.from(story, distributionService.compute(storyArticles, proposed), articles);
     }
 
     private Article buildArticle(String url) {

@@ -1,10 +1,9 @@
 <main class="auth" aria-labelledby="account-title">
   <a routerLink="/" class="auth-brand" aria-label="Did you hear the news">
-    <app-brand-mark [size]="36" />
+    <app-brand-mark [size]="24" />
     <span class="auth-brand-words">Did you hear <span class="auth-brand-rest">the news</span></span>
   </a>
   <h1 id="account-title">{{ heading }}</h1>
-  <p class="auth-lede">{{ lede }}</p>
   <form class="auth-form" method="post" (submit)="submit($event)">
     <label class="auth-field">
       <span>Email</span>
@@ -25,10 +24,17 @@
         name="password"
         [attr.autocomplete]="passwordAutocomplete"
         minlength="8"
+        maxlength="72"
         required
       />
     </label>
-    <button type="submit" class="auth-submit">{{ heading }}</button>
+    <button type="submit" class="auth-submit" [disabled]="pending" [attr.aria-busy]="pending">
+      <span class="auth-spinner" aria-hidden="true"></span>
+      {{ heading }}
+    </button>
+    @if (error) {
+      <p class="auth-notice" role="alert">{{ error }}</p>
+    }
   </form>
   <p class="auth-switch">
     @if (mode === 'signup') {
@@ -37,7 +43,4 @@
       New here? <a routerLink="/signup">Sign up</a>
     }
   </p>
-  @if (notice) {
-    <p class="auth-notice" role="status">{{ notice }}</p>
-  }
 </main>

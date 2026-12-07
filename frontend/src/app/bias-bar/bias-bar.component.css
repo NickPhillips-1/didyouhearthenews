@@ -65,12 +65,13 @@
 
 .article-line {
   margin: 0;
+  min-width: 0;
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .strip-foot {
@@ -111,7 +112,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@container (max-width: 720px) {
   .strip-foot {
     gap: 8px;
     flex-wrap: wrap;

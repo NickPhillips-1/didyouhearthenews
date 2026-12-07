@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { CreateStoryRequest, ClusterReview, FeedItem, Story, StorySummary } from './models';
+import { CreateStoryRequest, ClusterReview, FeedItem, Story, StorySummary, WatchClip } from './models';
 
 /** Thin wrapper over the backend API. Components depend on this, not HttpClient. */
 @Injectable({ providedIn: 'root' })
@@ -26,6 +26,10 @@ export class StoryApiService {
     return this.http.get<FeedItem[]>('/api/feed');
   }
 
+  watch(): Observable<WatchClip[]> {
+    return this.http.get<WatchClip[]>('/api/watch');
+  }
+
   reviewQueue(): Observable<ClusterReview[]> {
     return this.http.get<ClusterReview[]>('/api/cluster/review');
   }
@@ -36,6 +40,10 @@ export class StoryApiService {
 
   rejectReview(membershipId: number): Observable<void> {
     return this.http.post<void>(`/api/cluster/review/${membershipId}/reject`, {});
+  }
+
+  reviewAll(): Observable<void> {
+    return this.http.post<void>('/api/cluster/review/all', {});
   }
 
   mergeReview(survivorEventId: number, absorbedEventId: number): Observable<void> {

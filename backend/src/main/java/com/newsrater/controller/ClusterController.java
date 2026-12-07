@@ -44,6 +44,13 @@ public class ClusterController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/review/all")
+    public ResponseEntity<Void> reviewAll(
+            @RequestHeader(value = "X-Reviewer-Id", required = false) String reviewer) {
+        reviews.rejectAll(actor(reviewer));
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/review/{membershipId}/reject")
     public ResponseEntity<Void> reject(
             @PathVariable long membershipId,

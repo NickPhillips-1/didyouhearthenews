@@ -57,9 +57,17 @@ import { Component, Input } from '@angular/core';
           <path d="M15.25 9.4h1.4a2.15 2.15 0 0 1 0 4.3h-1.4" />
           <path d="M6.5 19.25h11" />
         }
+        @case ('us') {
+          <path d="M4.75 6.25h14.5v11.5H4.75z" />
+          <path d="M4.75 10h6.2M4.75 13.5h6.2M10.95 6.25v11.5" />
+        }
       }
     </svg>
   `,
+  host: {
+    '[style.width.px]': 'size',
+    '[style.height.px]': 'size'
+  },
   styles: `
     :host {
       display: inline-flex;
@@ -68,12 +76,12 @@ import { Component, Input } from '@angular/core';
       justify-content: center;
       width: 18px;
       height: 18px;
-      color: var(--color-text-faint);
+      color: var(--topic-mark, var(--color-text-faint));
     }
 
     svg {
-      width: 18px;
-      height: 18px;
+      width: 100%;
+      height: 100%;
       fill: none;
       stroke: currentColor;
       stroke-width: 1.75;
@@ -84,4 +92,5 @@ import { Component, Input } from '@angular/core';
 })
 export class TopicMarkComponent {
   @Input({ required: true }) id = '';
+  @Input() size = 18;
 }

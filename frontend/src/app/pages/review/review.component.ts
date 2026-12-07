@@ -17,11 +17,34 @@ export class ReviewComponent implements OnInit {
   absorbedEventId: number | null = null;
   splitEventId: number | null = null;
   splitArticleKeys = '';
+  reviewing = false;
 
   constructor(private api: StoryApiService) {}
 
   ngOnInit(): void {
     this.reload();
+  }
+
+  reviewAll(): void {
+    if (this.reviewing || this.items.length === 0) {
+      return;
+    }
+    const confirmed = confirm('Reject every article waiting for review? They stay off those stories.');
+    if (!confirmed) {
+      return;
+    }
+    this.reviewing = true;
+    this.error = null;
+    this.api.reviewAll().subscribe({
+      next: () => {
+        this.reviewing = false;
+        this.reload();
+      },
+      error: () => {
+        this.reviewing = false;
+        this.error = 'Could not review every article.';
+      },
+    });
   }
 
   approve(item: ClusterReview): void {

@@ -13,7 +13,8 @@ Read this index, then the feature file. The harness is `scripts/control-news-rat
 
 - Start from `/` unless the feature says otherwise.
 - Click with `click --name` using the accessible name.
-- `expect --text` checks visible copy after the action.
+- `fill --name --text` types into the control with that exact label. A password field is included.
+- `expect --text` polls until the copy is present. `expect-absent --text` polls until it is gone.
 - Screenshots go to `artifacts/verify/evidence/`.
 - `down` removes the instance and keeps evidence.
 
@@ -34,3 +35,6 @@ Read this index, then the feature file. The harness is `scripts/control-news-rat
 - [Welcome dialog](welcome-dialog.md) covers the first-visit dialog when the lead story has a photo.
 - [Rating system](rating-system.md) covers the methodology page and the footer link to it.
 - [Cluster review](cluster-review.md) covers the empty editorial queue.
+- [Account onboarding](account-onboarding.md) covers signup, three desks, finish, logout, and a return login that stays on the front page.
+- [Watch shelf](watch-shelf.md) covers the For you band of performances and political programs, the play dialog, and a desk that hides it.
+- [Sidebar trending](sidebar-trending.md) covers Trending desks from coverage, follow from the rail, and unfollow.

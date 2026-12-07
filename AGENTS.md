@@ -20,9 +20,9 @@ A change is done when the check that defines it passes.
 
 | Work | Path | Call |
 | --- | --- | --- |
-| HTTP from the UI | `frontend/src/app/story-api.service.ts` | `list`, `get`, `create`, `feed` |
-| Screens | `frontend/src/app/pages/` and the components next to them | `StoryApiService` only |
-| HTTP in | `backend/.../controller/` | `StoryController` → `StoryService` and `FeedController` → `IngestFeedService` |
+| HTTP from the UI | `frontend/src/app/story-api.service.ts` and `frontend/src/app/account-api.service.ts` | `list`, `get`, `create`, `feed`, `watch`; `me`, `signup`, `login`, `onboarding`, `finish`, `logout` |
+| Screens | `frontend/src/app/pages/` and the components next to them | `StoryApiService` or `AccountApiService` |
+| HTTP in | `backend/.../controller/` | `StoryController` → `StoryService`, `FeedController` → `IngestFeedService`, `WatchController` → `WatchService`, and `AccountController` → `AccountService` |
 | Create, fetch, bias, summary | `backend/.../service/` | repositories and each other |
 | Rows | `backend/.../model/`, `repository/` | not from controllers |
 | Wire shapes | Java records in `dto/` and `frontend/src/app/models.ts` | change both in the same commit |
@@ -35,7 +35,7 @@ When a correction repeats, change the check, then this row. `/correct` does that
 
 | Rule | Enforced by |
 | --- | --- |
-| UI HTTP only through `StoryApiService` | `frontend` ESLint `no-restricted-imports` on `@angular/common/http` |
+| UI HTTP only through `StoryApiService` and `AccountApiService` | `frontend` ESLint `no-restricted-imports` on `@angular/common/http` |
 | Do not recompute Left/Center/Right percents in templates | `scripts/check-bias-templates.mjs` |
 | `frontend/src` does not import `com.newsrater` or `backend/` | `scripts/check-frontend-boundaries.mjs` |
 | Controllers do not call repositories | ArchUnit `LayerRulesTest` |

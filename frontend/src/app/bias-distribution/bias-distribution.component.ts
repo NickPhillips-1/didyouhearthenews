@@ -1,4 +1,5 @@
-import { Component, Input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { AfterViewChecked, Component, ElementRef, Input, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { logoForDomain } from '../article-card/outlet-skins';
 import { BIAS_AXIS } from '../bias-axis';
 import { Article, BiasDistribution } from '../models';
@@ -32,6 +33,29 @@ function joinShares(sides: { label: string; pct: number }[]): string {
   return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
 }
 
+/** Open-distribution line. Percents come from the API. "69% of the sources are Center". */
+function biasShareSentence(dist: BiasDistribution): string {
+  if (dist.trackedTotal === 0) {
+    return '';
+  }
+  const sides = leadingSides(dist);
+  if (sides.length === 0) {
+    return '';
+  }
+  const parts = sides.map((side, index) =>
+    index === 0
+      ? `${side.pct}% of the sources are ${side.label}`
+      : `${side.pct}% are ${side.label}`
+  );
+  if (parts.length === 1) {
+    return parts[0];
+  }
+  if (parts.length === 2) {
+    return `${parts[0]} and ${parts[1]}`;
+  }
+  return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
+}
+
 interface Column {
   id: string;
   label: string;
@@ -56,25 +80,91 @@ const AXIS_IDS = new Set<string>(BIAS_AXIS.map((point) => point.id));
 @Component({
   selector: 'app-bias-distribution',
   standalone: true,
+  imports: [NgTemplateOutlet],
   templateUrl: './bias-distribution.component.html',
   styleUrl: './bias-distribution.component.css'
 })
-export class BiasDistributionComponent {
+export class BiasDistributionComponent implements OnInit, OnDestroy, AfterViewChecked {
   private readonly hiddenLogos = new Set<string>();
+  private returnFocus: HTMLElement | null = null;
+  private focused = false;
+  private locked = false;
+  private previousOverflow = '';
+  private readonly onKeydown = (event: KeyboardEvent): void => {
+    if (!this.expanded) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.close();
+      return;
+    }
+    if (event.key !== 'Tab') {
+      return;
+    }
+    const controls = this.focusable();
+    if (controls.length === 0) {
+      return;
+    }
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    const active = document.activeElement;
+    const inside = !!this.dialog?.nativeElement.contains(active);
+    if (event.shiftKey && (active === first || !inside)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !inside)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   @Input({ required: true }) articles: Article[] = [];
   @Input() distribution: BiasDistribution | null = null;
+  @ViewChild('layer') layer?: ElementRef<HTMLElement>;
+  @ViewChild('dialog') dialog?: ElementRef<HTMLElement>;
+  @ViewChild('closeButton') closeButton?: ElementRef<HTMLButtonElement>;
 
-  get columns(): Column[] {
-    return BIAS_AXIS.map((point) => {
-      const matches = this.articles.filter((article) => article.displayBias === point.id);
-      return {
-        id: point.id,
-        label: point.label,
-        shown: matches.slice(0, VISIBLE),
-        extra: Math.max(0, matches.length - VISIBLE)
-      };
-    });
+  expanded = false;
+
+  ngOnInit(): void {
+    document.addEventListener('keydown', this.onKeydown, true);
+  }
+
+  ngAfterViewChecked(): void {
+    const layer = this.layer?.nativeElement;
+    if (this.expanded && layer && layer.parentElement !== document.body) {
+      document.body.appendChild(layer);
+    }
+    if (this.expanded && !this.focused) {
+      this.focused = true;
+      this.closeButton?.nativeElement.focus();
+    }
+    if (!this.expanded) {
+      this.focused = false;
+    }
+  }
+
+  ngOnDestroy(): void {
+    document.removeEventListener('keydown', this.onKeydown, true);
+    this.layer?.nativeElement.remove();
+    this.unlock();
+  }
+
+  /** Four marks per column. The rest are a +N until the reader opens the list. */
+  get previewColumns(): Column[] {
+    return this.buildColumns(VISIBLE);
+  }
+
+  /** Every outlet, one column per lean. */
+  get fullColumns(): Column[] {
+    return this.buildColumns(null);
+  }
+
+  /** "69% of the sources are Center". Empty when nothing is tracked. */
+  get shareSentence(): string {
+    return this.distribution ? biasShareSentence(this.distribution) : '';
   }
 
   /** Full Left / Center / Right line for the bar. Percents come from the API. */
@@ -121,5 +211,57 @@ export class BiasDistributionComponent {
 
   hideLogo(domain: string): void {
     this.hiddenLogos.add(domain);
+  }
+
+  open(event: Event): void {
+    if (this.expanded) {
+      return;
+    }
+    this.returnFocus = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.expanded = true;
+    if (!this.locked) {
+      this.previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      this.locked = true;
+    }
+  }
+
+  close(): void {
+    if (!this.expanded) {
+      return;
+    }
+    this.expanded = false;
+    this.unlock();
+    const back = this.returnFocus;
+    this.returnFocus = null;
+    setTimeout(() => back?.focus());
+  }
+
+  private buildColumns(limit: number | null): Column[] {
+    return BIAS_AXIS.map((point) => {
+      const matches = this.articles.filter((article) => article.displayBias === point.id);
+      return {
+        id: point.id,
+        label: point.label,
+        shown: limit == null ? matches : matches.slice(0, limit),
+        extra: limit == null ? 0 : Math.max(0, matches.length - limit)
+      };
+    });
+  }
+
+  private unlock(): void {
+    if (!this.locked) {
+      return;
+    }
+    document.body.style.overflow = this.previousOverflow;
+    this.locked = false;
+  }
+
+  private focusable(): HTMLElement[] {
+    const root = this.dialog?.nativeElement;
+    if (!root) {
+      return [];
+    }
+    return Array.from(root.querySelectorAll<HTMLElement>('button, a[href]'));
   }
 }

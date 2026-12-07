@@ -1,0 +1,68 @@
+<div class="onboarding-layer">
+  <div class="onboarding-backdrop"></div>
+  <div
+    #dialog
+    class="onboarding-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="onboarding-title"
+  >
+    <app-brand-mark class="onboarding-mark" [size]="36" />
+    <h2 id="onboarding-title" class="onboarding-title" tabindex="-1" #heading>{{ headingText }}</h2>
+    <p class="onboarding-body">{{ bodyText }}</p>
+    @if (step === 'choose') {
+      <p class="onboarding-kicker">Popular</p>
+      <ul class="onboarding-desks">
+        @for (topic of visibleDesks; track topic.id) {
+          <li>
+            <button
+              type="button"
+              class="desk-toggle"
+              [attr.aria-label]="chooseName(topic.label)"
+              [attr.aria-pressed]="isChosen(topic.id)"
+              [disabled]="busy"
+              (click)="toggle(topic.id)"
+            >
+              <app-topic-mark [id]="topic.id" />
+              <span>{{ topic.label }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="onboarding-count" role="status">{{ countLabel }}</p>
+      <div class="onboarding-actions">
+        <button
+          type="button"
+          class="onboarding-primary"
+          [disabled]="busy || chosenCount < 3"
+          [attr.aria-busy]="busy"
+          (click)="continue()"
+        >
+          Continue
+        </button>
+        <button
+          type="button"
+          class="onboarding-secondary"
+          [disabled]="busy"
+          [attr.aria-busy]="busy"
+          (click)="skip()"
+        >
+          Skip for now
+        </button>
+      </div>
+    } @else {
+      <div class="onboarding-actions">
+        <button
+          type="button"
+          class="onboarding-primary"
+          [disabled]="busy"
+          [attr.aria-busy]="busy"
+          (click)="start()"
+        >
+          Start reading
+        </button>
+      </div>
+    }
+    <p class="onboarding-alert" role="alert">{{ error }}</p>
+  </div>
+</div>

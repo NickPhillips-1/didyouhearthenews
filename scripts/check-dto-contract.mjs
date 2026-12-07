@@ -14,7 +14,9 @@ const pairs = [
   ['backend/src/main/java/com/newsrater/dto/BiasDistributionDto.java', 'BiasDistributionDto', 'BiasDistribution'],
   ['backend/src/main/java/com/newsrater/dto/CreateStoryRequest.java', 'CreateStoryRequest', 'CreateStoryRequest'],
   ['backend/src/main/java/com/newsrater/dto/FeedItemDto.java', 'FeedItemDto', 'FeedItem'],
-  ['backend/src/main/java/com/newsrater/dto/ClusterReviewDto.java', 'ClusterReviewDto', 'ClusterReview']
+  ['backend/src/main/java/com/newsrater/dto/ClusterReviewDto.java', 'ClusterReviewDto', 'ClusterReview'],
+  ['backend/src/main/java/com/newsrater/dto/AccountDto.java', 'AccountDto', 'Account'],
+  ['backend/src/main/java/com/newsrater/dto/WatchClipDto.java', 'WatchClipDto', 'WatchClip']
 ];
 
 function recordFields(file, recordName) {

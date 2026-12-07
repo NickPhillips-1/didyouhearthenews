@@ -20,7 +20,8 @@ class LeanLabelsMigrationTest {
         assertThat(tables(jdbc, "LEAN")).containsExactlyInAnyOrder(
                 "ADJUDICATION", "PROPOSAL", "REVIEW", "SAMPLE", "SAMPLE_ARTICLE");
         assertThat(tables(jdbc, "PUBLIC")).containsExactlyInAnyOrder(
-                "DIM_DATE", "DIM_OUTLET", "DIM_STORY", "FACT_ARTICLE", "flyway_schema_history");
+                "DIM_DATE", "DIM_OUTLET", "DIM_STORY", "FACT_ARTICLE",
+                "READER_ACCOUNT", "READER_INTEREST", "flyway_schema_history");
         assertThat(columns(jdbc, "DIM_OUTLET")).containsExactlyInAnyOrder(
                 "BIAS", "DOMAIN", "FACTUALITY", "NAME", "OUTLET_KEY", "OWNERSHIP", "RSS_URL");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dim_outlet", Integer.class)).isZero();

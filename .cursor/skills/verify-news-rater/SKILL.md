@@ -31,18 +31,20 @@ Prints the UI URL, API URL, data directory, and git revision. Exit 1 means do no
 
 ## Drive
 
-The harness is `scripts/control-news-rater`. It clicks by accessible name.
+The harness is `scripts/control-news-rater`. It clicks by accessible name and fills by exact label.
 
 ```bash
 scripts/control-news-rater goto /
 scripts/control-news-rater click --name "U.S."
+scripts/control-news-rater fill --name "Email" --text "reader@example.test"
 scripts/control-news-rater aria
 scripts/control-news-rater text
 scripts/control-news-rater expect --text "No stories yet"
+scripts/control-news-rater expect-absent --text "Choose at least 3 desks"
 scripts/control-news-rater screenshot artifacts/verify/evidence/<feature>-<step>.png
 ```
 
-`goto` takes a path on the verification UI (`/` or `/stories/1`). `click` matches a button, link, or radio. Prefer those names over coordinates.
+`goto` takes a path on the verification UI (`/` or `/stories/1`). `click` matches a button, link, or radio. `fill` uses the exact accessible name, including a password field. `expect` and `expect-absent` poll for the same timeout. Prefer those names over coordinates.
 
 Create-from-URLs has no form. Do not invent one. The API-only path is in [features/create-story-api.md](features/create-story-api.md).
 

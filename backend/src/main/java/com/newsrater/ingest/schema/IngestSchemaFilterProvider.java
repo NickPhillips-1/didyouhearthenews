@@ -9,7 +9,7 @@ import org.hibernate.tool.schema.spi.SchemaFilter;
 import org.hibernate.tool.schema.spi.SchemaFilterProvider;
 
 /**
- * Flyway owns schemas {@code ingest}, {@code lean}, and {@code cluster}. Hibernate validate, create,
+ * Flyway owns schemas {@code ingest}, {@code lean}, {@code cluster}, and {@code watch}. Hibernate validate, create,
  * drop, migrate, and truncate stay on PUBLIC so those unmapped tables are not part of ddl-auto.
  * H2 folds unquoted schema names to upper case, so the comparison is case-insensitive.
  */
@@ -72,6 +72,7 @@ public class IngestSchemaFilterProvider implements SchemaFilterProvider {
         return schema != null
                 && ("ingest".equalsIgnoreCase(schema)
                 || "lean".equalsIgnoreCase(schema)
-                || "cluster".equalsIgnoreCase(schema));
+                || "cluster".equalsIgnoreCase(schema)
+                || "watch".equalsIgnoreCase(schema));
     }
 }

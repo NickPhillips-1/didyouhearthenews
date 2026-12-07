@@ -50,7 +50,7 @@ export class WelcomeDialogComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   ngAfterViewInit(): void {
-    this.primary?.nativeElement.focus();
+    this.primary?.nativeElement.focus({ preventScroll: true });
   }
 
   ngOnDestroy(): void {

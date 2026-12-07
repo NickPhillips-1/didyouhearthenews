@@ -1,7 +1,9 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AccountApiService } from '../../account-api.service';
 import { BrandMarkComponent } from '../../brand-mark/brand-mark.component';
+
 @Component({
     selector: 'app-account',
     imports: [RouterLink, BrandMarkComponent],
@@ -10,16 +12,24 @@ import { BrandMarkComponent } from '../../brand-mark/brand-mark.component';
 })
 export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
   mode: 'login' | 'signup' = 'login';
-  notice = '';
+  error = '';
+  pending = false;
   @ViewChild('email') emailInput?: ElementRef<HTMLInputElement>;
   private dataSub?: Subscription;
+  private inflight?: Subscription;
 
-  constructor(private route: ActivatedRoute) {}
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private accounts: AccountApiService
+  ) {}
 
   ngOnInit(): void {
     this.dataSub = this.route.data.subscribe((data) => {
       this.mode = data['mode'] === 'signup' ? 'signup' : 'login';
-      this.notice = '';
+      this.error = '';
+      this.pending = false;
+      this.inflight?.unsubscribe();
     });
   }
 
@@ -29,16 +39,11 @@ export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.dataSub?.unsubscribe();
+    this.inflight?.unsubscribe();
   }
 
   get heading(): string {
     return this.mode === 'signup' ? 'Sign up' : 'Log in';
-  }
-
-  get lede(): string {
-    return this.mode === 'signup'
-      ? 'Create an account and keep reading where you left off.'
-      : 'Log in and keep reading where you left off.';
   }
 
   get passwordAutocomplete(): string {
@@ -47,10 +52,44 @@ export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
 
   submit(event: Event): void {
     event.preventDefault();
-    const form = event.target as HTMLFormElement;
-    if (!form.reportValidity()) {
+    if (this.pending) {
       return;
     }
-    this.notice = 'This edition does not keep accounts yet.';
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.reportValidity()) {
+      return;
+    }
+    const data = new FormData(form);
+    const email = String(data.get('email') ?? '');
+    const password = String(data.get('password') ?? '');
+    this.pending = true;
+    this.error = '';
+    const request = this.mode === 'signup'
+      ? this.accounts.signup(email, password)
+      : this.accounts.login(email, password);
+    this.inflight?.unsubscribe();
+    this.inflight = request.subscribe({
+      next: () => {
+        this.pending = false;
+        void this.router.navigate(['/']);
+      },
+      error: (failure: unknown) => {
+        this.pending = false;
+        this.error = messageFrom(failure);
+      }
+    });
   }
+}
+
+function messageFrom(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'error' in error) {
+    const body = (error as { error?: unknown }).error;
+    if (typeof body === 'object' && body !== null && 'message' in body) {
+      const message = (body as { message?: unknown }).message;
+      if (typeof message === 'string' && message.trim()) {
+        return message;
+      }
+    }
+  }
+  return 'Something went wrong. Try again.';
 }

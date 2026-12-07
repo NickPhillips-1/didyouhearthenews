@@ -1,6 +1,7 @@
 :root {
   color-scheme: light;
-  --color-bg-page: #f7f7f5;
+  --color-bg-page: #ffffff;
+  --color-bg-chrome: #f3f3f1;
   --color-bg-surface: #ffffff;
   --color-text: #0a0a0a;
   --color-text-secondary: #3f3f46;
@@ -37,6 +38,7 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-bg-page: #131311;
+  --color-bg-chrome: #131311;
   --color-bg-surface: #1c1c19;
   --color-text: #f3f3ee;
   --color-text-secondary: #c9c8c0;

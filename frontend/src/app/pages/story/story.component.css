@@ -63,6 +63,8 @@
 
 .side-toggle {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   margin-top: 18px;
   padding: 3px;
@@ -110,7 +112,7 @@
 .overview h1 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(32px, 4vw, 44px);
+  font-size: clamp(32px, 4cqi, 44px);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -225,7 +227,8 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   padding: 7px 0;
 }
 
@@ -243,10 +246,11 @@
 }
 
 .coverage-details dd {
+  min-width: 0;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .block h2 {
@@ -345,7 +349,7 @@
   border: 0;
 }
 
-@media (max-width: 900px) {
+@container reading (max-width: 860px) {
   .briefing {
     grid-template-columns: 1fr;
     column-gap: 0;

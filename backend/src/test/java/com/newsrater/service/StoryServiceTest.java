@@ -184,6 +184,27 @@ class StoryServiceTest {
     }
 
     @Test
+    void clusteredStoryCountsEveryArticle() {
+        Story story = new Story("Two desks", Story.Origin.CLUSTERED);
+        story.addArticle(article(
+                "https://www.cnn.com/a", "cnn.com", Bias.LEAN_LEFT, "CNN",
+                "CNN one", Article.FetchStatus.OK));
+        story.addArticle(article(
+                "https://www.cnn.com/b", "cnn.com", Bias.LEAN_LEFT, "CNN",
+                "CNN two", Article.FetchStatus.OK));
+        story.addArticle(article(
+                "https://www.foxnews.com/c", "foxnews.com", Bias.RIGHT, "Fox News",
+                "Fox one", Article.FetchStatus.OK));
+        savedStories.add(story);
+
+        assertThat(service.list()).singleElement().satisfies(summary -> {
+            assertThat(summary.articleCount()).isEqualTo(3);
+            assertThat(summary.distribution().left()).isEqualTo(2);
+            assertThat(summary.distribution().right()).isEqualTo(1);
+        });
+    }
+
+    @Test
     void pastedStoryKeepsCenterPercentOnCreateAndOnList() {
         StoryDto created = service.create(new CreateStoryRequest("Paste", List.of(
                 "https://www.reuters.com/one",
