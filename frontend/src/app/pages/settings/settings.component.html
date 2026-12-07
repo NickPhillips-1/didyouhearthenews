@@ -1,0 +1,95 @@
+@if (ready) {
+  <div class="settings">
+    <nav class="sections" aria-label="Settings">
+      <a
+        routerLink="/account"
+        [class.is-current]="section === 'account'"
+        [attr.aria-current]="section === 'account' ? 'true' : null"
+        >Account</a
+      >
+      <a
+        routerLink="/account"
+        [queryParams]="{ section: 'subscription' }"
+        [class.is-current]="section === 'subscription'"
+        [attr.aria-current]="section === 'subscription' ? 'true' : null"
+        >Subscription</a
+      >
+      <a
+        routerLink="/account"
+        [queryParams]="{ section: 'preferences' }"
+        [class.is-current]="section === 'preferences'"
+        [attr.aria-current]="section === 'preferences' ? 'true' : null"
+        >Preferences</a
+      >
+    </nav>
+
+    <div class="panel">
+      @switch (section) {
+        @case ('subscription') {
+          <section aria-labelledby="settings-title">
+            <h1 id="settings-title">Subscription</h1>
+            <p class="lede">This reading is free.</p>
+            <div class="rows">
+              <div class="row">
+                <span class="row-label">Reading</span>
+                <span class="row-value">Free</span>
+              </div>
+            </div>
+          </section>
+        }
+        @case ('preferences') {
+          <section aria-labelledby="settings-title">
+            <h1 id="settings-title">Preferences</h1>
+            <p class="lede">How the page looks while you read.</p>
+            <div class="rows">
+              <div class="row">
+                <span class="row-label" id="appearance-label">Appearance</span>
+                <div class="choices" role="group" aria-labelledby="appearance-label">
+                  <button
+                    type="button"
+                    class="choice"
+                    [attr.aria-pressed]="appearance === 'system'"
+                    (click)="chooseAppearance('system')"
+                  >
+                    Follow system
+                  </button>
+                  <button
+                    type="button"
+                    class="choice"
+                    [attr.aria-pressed]="appearance === 'light'"
+                    (click)="chooseAppearance('light')"
+                  >
+                    Light
+                  </button>
+                  <button
+                    type="button"
+                    class="choice"
+                    [attr.aria-pressed]="appearance === 'dark'"
+                    (click)="chooseAppearance('dark')"
+                  >
+                    Dark
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        }
+        @default {
+          <section aria-labelledby="settings-title">
+            <h1 id="settings-title">Account</h1>
+            <p class="lede">This is the address for your reading.</p>
+            <div class="rows rows-account">
+              <div class="row">
+                <span class="row-label">Email</span>
+                <span class="row-value">{{ email }}</span>
+              </div>
+              <div class="row row-logout">
+                <button type="button" class="logout" (click)="logOut()">Log out</button>
+              </div>
+            </div>
+          </section>
+        }
+      }
+    </div>
+  </div>
+}

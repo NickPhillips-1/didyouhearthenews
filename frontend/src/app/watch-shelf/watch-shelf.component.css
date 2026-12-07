@@ -1,0 +1,237 @@
+:host {
+  display: block;
+}
+
+.band {
+  margin-top: 72px;
+}
+
+.section-rule {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 22%, transparent);
+  margin: 0 0 22px;
+  padding: 20px 0 0;
+}
+
+.section-rule h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.watch-row {
+  display: flex;
+  gap: 22px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.watch-card {
+  display: flex;
+  flex: 0 0 560px;
+  flex-direction: column;
+  gap: 8px;
+  width: 560px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+
+.watch-card:focus-visible,
+.watch-close:focus-visible,
+.watch-open:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+.watch-still {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--color-bg-chrome);
+}
+
+.watch-still img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.watch-play {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(10, 10, 10, 0.72);
+  color: #fff;
+}
+
+.watch-play svg {
+  width: 16px;
+  height: 16px;
+}
+
+.watch-kicker {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.watch-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.watch-card:hover .watch-title,
+.watch-card:focus-visible .watch-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.watch-layer {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.watch-backdrop {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(10, 10, 10, 0.55);
+  cursor: default;
+}
+
+.watch-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(960px, 100%);
+  padding: 20px 20px 16px;
+  background: var(--color-bg-surface);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+}
+
+.watch-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.watch-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.watch-dialog-series {
+  margin: 0 40px 4px 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.watch-dialog-title {
+  margin: 0 40px 14px 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.watch-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #111;
+}
+
+.watch-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.watch-open {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+@media (max-width: 719px) {
+  .band {
+    margin-top: 56px;
+  }
+
+  .watch-row {
+    gap: 16px;
+  }
+
+  .watch-card {
+    flex-basis: 88%;
+    width: 88%;
+  }
+
+  .watch-title {
+    font-size: 18px;
+  }
+
+  .watch-layer {
+    padding: 16px;
+  }
+
+  .watch-dialog-title {
+    font-size: 18px;
+  }
+}

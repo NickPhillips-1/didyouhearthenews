@@ -46,6 +46,9 @@ public class ClusterEngine {
         LinkedHashSet<String> contentTokens = new LinkedHashSet<>();
         for (int i = 0; i < tokens.size(); i++) {
             String token = tokens.get(i);
+            if (isNumber(token)) {
+                continue;
+            }
             if (!Lexicon.STOP.contains(token)) {
                 contentTokens.add(token);
             }
@@ -147,7 +150,7 @@ public class ClusterEngine {
                 && intersect(incoming.objectTokens(), core.objectTokens()).isEmpty()
                 && !identical;
         boolean lemmaOk = identical
-                || lemmaScore == 1
+                || (lemmaScore == 1 && (incoming.lemma() != null || core.lemma() != null))
                 || (objectScore == 1 && !incoming.objectTokens().isEmpty());
         boolean assign = (identical || (objectAgrees && lemmaOk))
                 && placeOk
@@ -265,6 +268,18 @@ public class ClusterEngine {
             return 0;
         }
         return (double) shared / union;
+    }
+
+    private static boolean isNumber(String token) {
+        if (token == null || token.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < token.length(); i++) {
+            if (!Character.isDigit(token.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static int sharedCount(Set<String> left, Set<String> right) {

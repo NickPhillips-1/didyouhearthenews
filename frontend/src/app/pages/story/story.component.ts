@@ -197,6 +197,7 @@ export class StoryComponent implements OnInit, OnDestroy {
       left: dist.left,
       right: dist.right,
       center: dist.center,
+      untracked: dist.untracked,
       updated: relativeTime(story.createdAt),
       bias: biasShare(dist),
     };
@@ -231,6 +232,7 @@ interface CoverageDetails {
   left: number;
   right: number;
   center: number;
+  untracked: number;
   updated: string;
   bias: string;
 }

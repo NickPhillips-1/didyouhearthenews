@@ -4,8 +4,8 @@ description: >
   Angular 21 frontend for Did you hear the news, an intelligent news platform:
   one event read once, with outlets arranged around that briefing. Story list
   and detail, article track, coverage curve as a reading aid. Use when
-  editing frontend/, Angular components, StoryApiService, bias-bar,
-  outlet logos, or the /api proxy.
+  editing frontend/, Angular components, StoryApiService, AccountApiService,
+  bias-bar, outlet logos, or the /api proxy.
 ---
 
 # Did you hear the news — frontend
@@ -36,25 +36,32 @@ Standalone components only. `HttpClient` and the router are provided in `app.con
 
 | Path | Role |
 | --- | --- |
-| `src/app/story-api.service.ts` | Only HTTP client. Base path `/api/stories`. |
-| `src/app/models.ts` | `Story`, `StorySummary`, `Article`, `BiasDistribution`, `CreateStoryRequest`. |
+| `src/app/story-api.service.ts` | HTTP client for stories, the feed, cluster review, and Watch. Base path `/api/stories`. |
+| `src/app/account-api.service.ts` | HTTP client for the reader session. `me`, `signup`, `login`, `onboarding`, `finish`, `logout`. |
+| `src/app/models.ts` | `Story`, `StorySummary`, `Article`, `BiasDistribution`, `CreateStoryRequest`, `Account`, `WatchClip`. |
 | `src/app/app.routes.ts` | `''` → home, `stories/:id` → story, `rating-system` → how we label coverage, `**` → home. |
-| `src/app/pages/home/` | Create form and story list. |
+| `src/app/shell/` | App chrome. Following or Topics, then Trending from `list()`. |
+| `src/app/pages/home/` | Front page. The Watch shelf sits under the lead on For you. |
+| `src/app/watch-shelf/` | Performance cards and the play dialog. |
 | `src/app/pages/story/` | One story and its articles. |
-| `src/app/pages/rating-system/` | Static page explaining outlet labels, the coverage bar, and Gaps. |
+| `src/app/pages/rating-system/` | Static page explaining outlet labels and the coverage bar. |
 | `src/app/bias-bar/` | Left / Center / Right bar. |
 | `src/app/article-card/outlet-skins.ts` | Logo path for a domain that has a mark on file. |
 | `src/styles.css` | Shared styles. Component CSS stays next to the component. |
 
-Components import what they use (`CommonModule`, `FormsModule`, `RouterLink`, child components). Constructor injection for `StoryApiService` and `Router`.
+Components import what they use (`CommonModule`, `FormsModule`, `RouterLink`, child components). Constructor injection for `StoryApiService`, `AccountApiService`, and `Router`.
 
 ## API boundary
 
-Do not call `HttpClient` from components. Add methods on `StoryApiService`:
+Do not call `HttpClient` from components. Story calls go through `StoryApiService`:
 
 - `list(): Observable<StorySummary[]>`
 - `get(id): Observable<Story>`
 - `create(request): Observable<Story>` — `{ title?: string; urls: string[] }`
+- `feed(): Observable<FeedItem[]>`
+- `watch(): Observable<WatchClip[]>`
+
+Account calls go through `AccountApiService`. `me`, `signup`, `login`, `onboarding`, and `finish` write the `account` signal. `logout` clears it. `me()` runs once at startup; a 204 sets null. Calls use `withCredentials: true`. Signup, login, and onboarding bodies are sent inline and are not interfaces in `models.ts`.
 
 Home pastes URLs into a textarea and sends them as `urls`. Title is optional.
 
@@ -64,16 +71,22 @@ When a response field is added or renamed, update `models.ts` and the backend DT
 - `StorySummary`: `id`, `title`, `createdAt`, `articleCount`, `distribution`, `imageUrl`, `summary`, `difference` (`CoveragePoint`: `side`, `outletName`, `text`, `url`), `sources` (`RatedSource`: `side`, `outletName`), `sides` (`SideHeadline`: `side`, `outletName`, `title`).
 - `Article`: `id`, `url`, `domain`, `title`, `excerpt`, `imageUrl`, `publishedAt`, `outletName`, `bias`, `biasLabel`, `fetchStatus` (`OK` | `FAILED`), `fetchError`.
 - `BiasDistribution`: counts `left`, `center`, `right`, `untracked`, `trackedTotal`, percents `leftPct`, `centerPct`, `rightPct`.
+- `Account`: `email`, `onboarding` (`choose`, `ready`, or `done`), `topicIds`. Matches `AccountDto`.
+- `WatchClip`: `videoId`, `seriesCode`, `seriesName`, `title`, `watchUrl`, `embedUrl`, `imageUrl`, `publishedAt`. Matches `WatchClipDto`. A clip is not a story and has no bias bar.
 
 Percents are of tracked articles. `untracked` is a count, not part of the bar. `fetchStatus: FAILED` still renders the article with `fetchError`.
 
 ## UI
 
-Latest, under the front page, lists at most eight articles from the day. A row shows the briefing photo for that URL when the opened story has one, and otherwise the feed photo. The outlet's coverage bar sits under the headline. The row opens that briefing. A headline without one is created, then opened, the same way a story link stays on this site. Home leads with the article photo, the title on that photo, and the coverage bar on the photo. Nothing sits under that photo. A lead with no photo keeps the headline, a one-sentence summary, the thin bar, and rated counts such as "1 Center · 1 Right". Unrated outlets are a separate count. When that text lead has two sides with different facts, "How coverage differs" quotes each lede and links the article. The photo and the title open the story. A blindspot row follows for a non-lead story whose Left or Right percent is at least 60 and strictly the largest. Creating a story navigates to the new story page on success and surfaces the error string on failure.
+The sidebar lists Following for a signed-in reader and Topics for a guest, then Trending desks ranked from current coverage (`trendingDesks` in `topics.ts`, scores by `storyTopic` plus `articleCount`). Following with no saved desks stays empty and does not fall back to the catalog. Trending hides when nothing ranks and omits every followed `topicIds` desk, including those under More. A plus on Trending follows that desk (`Follow {label} in Trending`) or opens signup. A check on a followed rail desk unfollows it (`Unfollow {label}`). Guest Topics is navigation only. Shell loads `list()` once on init. Follow and unfollow reuse `AccountApiService.onboarding`.
+
+The front page keeps a Similar News Topics section beside Latest, with the first seven desks a reader can choose while onboarding, popular desks first. It scrolls with the page. A name opens that desk. The plus follows it for a signed-in reader and opens signup otherwise. A followed desk shows a check. Latest, under the front page, lists at most five articles from the day. Topic bands and More stories cap how many briefings render below the front board. A row shows the briefing photo for that URL when the opened story has one, and otherwise the feed photo. The outlet's coverage bar sits under the headline. The row opens that briefing. A headline without one is created, then opened, the same way a story link stays on this site. Home leads with the article photo. The photo still carries the title and the pill. The next story may follow a rule. No summary or percent line is added under the photo. A lead with no photo keeps the headline, a one-sentence summary, the thin bar, and rated counts such as "1 Center · 1 Right". Unrated outlets are a separate count. When that text lead has two sides with different facts, "How coverage differs" quotes each lede and links the article. The photo and the title open the story. Before the topic desks, Today and the rows under the lead are filled from the other stories, ranked by article count, then tracked total, then list order. A story is used once. Creating a story navigates to the new story page on success and surfaces the error string on failure.
+
+Watch is a band on For you, after the topic bands and before More stories. It holds performance series and political programs (PBS News Hour, Meet the Press, Face the Nation, FRONTLINE) on one shelf. With no stories, it sits after Latest and Similar News Topics. A desk hides it. An empty clip list hides it. A card plays in a dialog. The iframe is the `embedUrl` from `watch()`, mounted only while the dialog is open. Close and Escape dismiss it. Open on YouTube leaves the site. A clip has no bias bar.
 
 `BiasBarComponent` reads `BiasDistribution` percents. Do not recompute sides in the template from raw article bias unless the task is to change that contract.
 
-The story rail opens with Coverage Details, then Bias distribution: total sources, Leaning Left, Leaning Right, Center, when the briefing was created, and the leading share from `leftPct`, `centerPct`, and `rightPct`. A tie names each side, such as "50% Left and 50% Right". Outlets with a five-point lean stack in equal columns under that bar. Untracked outlets sit in a row beneath the columns and stay off the bar. Choosing either opens that article. More stories like this follows the bias bar. Those are other briefings whose titles share at least two content words with the open story. A row shows that briefing's photo when `imageUrl` is set. The block is omitted when none do. A column rule separates that rail from the briefing. On a narrow screen the rule is a horizontal line above the rail.
+The story rail opens with Coverage Details, then Bias distribution: total sources, Leaning Left, Leaning Right, Center, when the briefing was created, and the leading share from `leftPct`, `centerPct`, and `rightPct`. A tie names each side, such as "50% Left and 50% Right". Outlets with a five-point lean stack in equal columns under that bar. Untracked outlets sit in a row beneath the columns and stay off the bar. Choosing an outlet opens that article. The arrow on Bias distribution opens the full list of outlets. Choosing an outlet there also opens that article. The open list leads with the largest share, such as "69% of the sources are Center". A tie names each leading side. More stories like this follows the bias bar. Those are other briefings whose titles share at least two content words with the open story. A row shows that briefing's photo when `imageUrl` is set. The block is omitted when none do. A column rule separates that rail from the briefing. On a narrow screen the rule is a horizontal line above the rail.
 
 `logoForDomain` returns a public logo path for a domain that has a mark on file. A domain without one shows no logo.
 

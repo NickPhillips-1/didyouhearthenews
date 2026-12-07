@@ -1,16 +1,20 @@
-import { ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AccountApiService } from '../account-api.service';
+import { StoryApiService } from '../story-api.service';
 import { ThemePreference, ThemeService } from '../theme.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
 import { TopicMarkComponent } from '../topic-mark/topic-mark.component';
+import { OnboardingDialogComponent } from '../onboarding-dialog/onboarding-dialog.component';
 import { SearchPanelComponent } from '../search-panel/search-panel.component';
-import { FOR_YOU_TOPIC_ID, findSubtopic, TOPICS, Subtopic, Topic } from '../topics';
+import { Account, StorySummary } from '../models';
+import { FOR_YOU_TOPIC_ID, findSubtopic, toggleFollowedTopicIds, TOPICS, Topic, trendingDesks } from '../topics';
 
 @Component({
     selector: 'app-shell',
-    imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SearchPanelComponent, BrandMarkComponent, TopicMarkComponent],
+    imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SearchPanelComponent, BrandMarkComponent, TopicMarkComponent, OnboardingDialogComponent],
     templateUrl: './shell.component.html',
     styleUrl: './shell.component.css'
 })
@@ -25,9 +29,6 @@ export class ShellComponent implements OnInit, OnDestroy {
   ];
   selectedTopicId = FOR_YOU_TOPIC_ID;
   selectedSubtopicId: string | null = null;
-  openTopicId: string | null = null;
-  panelTop = 0;
-  panelLeft = 0;
   searchOpen = false;
   mobileSection: 'briefing' | 'foryou' = 'briefing';
   private sidebarIsCollapsed = typeof window !== 'undefined' && window.innerWidth <= 860;
@@ -35,10 +36,10 @@ export class ShellComponent implements OnInit, OnDestroy {
   railTipTop = 0;
   railTipLeft = 0;
   private railTipEl: HTMLElement | null = null;
-  private readonly railTipSelector = '.sidebar-brand, .sidebar-link, .sidebar-search, .sidebar-auth, .appearance-button, .sidebar-toggle';
+  private readonly railTipSelector = '.sidebar-brand, .sidebar-link, .sidebar-search, .sidebar-auth, .account-button, .appearance-button, .sidebar-toggle';
   readonly sidebarRail = 72;
   readonly sidebarExpandedMin = 200;
-  sidebarWidth = 260;
+  sidebarWidth = 220;
   sidebarResizing = false;
   moreTopicsOpen = false;
   moreMenuPlaced = false;
@@ -46,6 +47,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   moreMenuLeft = 0;
   moreMenuWidth: number | null = null;
   appearanceOpen = false;
+  stories: StorySummary[] = [];
+  followingId: string | null = null;
   @ViewChild('sidebar') sidebarEl?: ElementRef<HTMLElement>;
   @ViewChild('moreTopicsButton') moreTopicsButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('appearanceButton') appearanceButton?: ElementRef<HTMLButtonElement>;
@@ -55,18 +58,40 @@ export class ShellComponent implements OnInit, OnDestroy {
   private readonly sidebarWidthKey = 'news-rater.sidebar-width';
   private readonly sidebarCollapsedKey = 'news-rater.sidebar-collapsed';
   private querySub?: Subscription;
-  private closeTimer?: number;
-  private ignoreNextFocus = false;
+  private storiesSub?: Subscription;
 
   constructor(
     private router: Router,
     private route: ActivatedRoute,
     private changeDetector: ChangeDetectorRef,
-    private theme: ThemeService
-  ) {}
+    private theme: ThemeService,
+    private accounts: AccountApiService,
+    private storiesApi: StoryApiService
+  ) {
+    effect(() => {
+      if (!this.onboardingOpen) {
+        return;
+      }
+      if (!this.searchOpen && !this.moreTopicsOpen && !this.appearanceOpen) {
+        return;
+      }
+      this.searchOpen = false;
+      this.appearanceOpen = false;
+      this.closeMoreTopics();
+      this.changeDetector.markForCheck();
+    });
+  }
 
   ngOnInit(): void {
     this.restoreSidebarWidth();
+    this.storiesSub = this.storiesApi.list().subscribe({
+      next: (stories) => {
+        this.stories = stories;
+      },
+      error: () => {
+        this.stories = [];
+      }
+    });
     this.querySub = this.route.queryParamMap.subscribe((params) => {
       const id = params.get('topic');
       this.selectedTopicId = TOPICS.some((topic) => topic.id === id) ? id! : FOR_YOU_TOPIC_ID;
@@ -79,7 +104,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.querySub?.unsubscribe();
-    this.cancelClose();
+    this.storiesSub?.unsubscribe();
   }
 
   get sidebarCollapsed(): boolean {
@@ -93,12 +118,29 @@ export class ShellComponent implements OnInit, OnDestroy {
     }
   }
 
+  get reader(): Account | null {
+    return this.accounts.account();
+  }
+
+  get onboardingOpen(): boolean {
+    const account = this.reader;
+    return this.accounts.settled() && !!account && account.onboarding !== 'done';
+  }
+
+  get onboardingStep(): 'choose' | 'ready' {
+    return this.reader?.onboarding === 'ready' ? 'ready' : 'choose';
+  }
+
+  get onboardingTopicIds(): string[] {
+    return this.reader?.topicIds ?? [];
+  }
+
   get forYouTopic(): Topic {
     return this.topics[0];
   }
 
-  get placeTopic(): Topic {
-    return this.topics.find((topic) => topic.id === 'us') ?? this.topics[0];
+  get deskSectionLabel(): string {
+    return this.reader ? 'Following' : 'Topics';
   }
 
   get railTopics(): Topic[] {
@@ -111,6 +153,36 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   get hasMoreTopics(): boolean {
     return this.overflowTopics.length > 0;
+  }
+
+  get trendingTopics(): Topic[] {
+    const followed = new Set(this.reader?.topicIds ?? []);
+    return trendingDesks(this.stories).filter((topic) => !followed.has(topic.id));
+  }
+
+  followTrendingName(topic: Topic): string {
+    return `Follow ${topic.label} in Trending`;
+  }
+
+  unfollowName(topic: Topic): string {
+    return `Unfollow ${topic.label}`;
+  }
+
+  followFromTrending(topic: Topic, event: Event): void {
+    event.stopPropagation();
+    if (!this.reader) {
+      void this.router.navigate(['/signup']);
+      return;
+    }
+    this.saveFollowedDesks(toggleFollowedTopicIds(this.reader.topicIds, topic.id), topic.id);
+  }
+
+  unfollowDesk(topic: Topic, event: Event): void {
+    event.stopPropagation();
+    if (!this.reader) {
+      return;
+    }
+    this.saveFollowedDesks(toggleFollowedTopicIds(this.reader.topicIds, topic.id), topic.id);
   }
 
   get moreTopicCurrent(): boolean {
@@ -180,6 +252,10 @@ export class ShellComponent implements OnInit, OnDestroy {
     return this.routePath() === '/login' && !this.searchOpen && !this.overlayOpen();
   }
 
+  get accountCurrent(): boolean {
+    return this.routePath() === '/account' && !this.searchOpen && !this.overlayOpen();
+  }
+
   get moreCurrent(): boolean {
     return this.overlayOpen();
   }
@@ -202,6 +278,12 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.dismissMobileLayers();
   }
 
+  goToAccount(): void {
+    this.appearanceOpen = false;
+    this.closeMoreTopics();
+    this.dismissMobileLayers();
+  }
+
   toggleMoreTopics(event: Event): void {
     event.stopPropagation();
     if (this.moreTopicsOpen) {
@@ -209,7 +291,6 @@ export class ShellComponent implements OnInit, OnDestroy {
       return;
     }
     this.appearanceOpen = false;
-    this.closeMenu();
     this.clearRailTip();
     this.moreMenuPlaced = false;
     this.moreTopicsOpen = true;
@@ -295,7 +376,9 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   openSearch(): void {
-    this.closeMenu();
+    if (this.onboardingOpen) {
+      return;
+    }
     this.appearanceOpen = false;
     this.closeMoreTopics();
     if (this.overlayOpen()) {
@@ -313,85 +396,6 @@ export class ShellComponent implements OnInit, OnDestroy {
     document.body.style.overflow = '';
     if (window.innerWidth > 860) {
       this.searchButton?.nativeElement.focus();
-    }
-  }
-
-  get openTopic(): Topic | undefined {
-    return this.topics.find((topic) => topic.id === this.openTopicId);
-  }
-
-  openMenu(topic: Topic, event: Event): void {
-    if (this.ignoreNextFocus) {
-      this.ignoreNextFocus = false;
-      return;
-    }
-    if (topic.groups.length === 0) {
-      this.closeMenu();
-      return;
-    }
-    this.cancelClose();
-    const anchor = event.currentTarget as HTMLElement;
-    const rect = anchor.getBoundingClientRect();
-    const estimatedWidth = topic.groups.length * 200;
-    const maxLeft = window.innerWidth - estimatedWidth - 8;
-    this.panelTop = rect.bottom + 8;
-    this.panelLeft = Math.max(this.minPanelLeft(), Math.min(rect.left, maxLeft));
-    this.openTopicId = topic.id;
-    requestAnimationFrame(() => this.clampPanel());
-  }
-
-  scheduleClose(): void {
-    this.cancelClose();
-    this.closeTimer = window.setTimeout(() => this.closeMenu(), 150);
-  }
-
-  cancelClose(): void {
-    if (this.closeTimer !== undefined) {
-      window.clearTimeout(this.closeTimer);
-      this.closeTimer = undefined;
-    }
-  }
-
-  closeMenu(): void {
-    this.cancelClose();
-    this.openTopicId = null;
-  }
-
-  onFocusOut(event: FocusEvent): void {
-    const next = event.relatedTarget as Node | null;
-    const nav = event.currentTarget as HTMLElement;
-    if (next && nav.contains(next)) {
-      return;
-    }
-    this.scheduleClose();
-  }
-
-  onChipKeydown(event: KeyboardEvent, topic: Topic): void {
-    if (event.key !== 'Tab' || event.shiftKey || this.openTopicId !== topic.id) {
-      return;
-    }
-    const first = document.querySelector<HTMLElement>('#topic-panel .topic-panel-link');
-    if (!first) {
-      return;
-    }
-    event.preventDefault();
-    first.focus();
-  }
-
-  onPanelKeydown(event: KeyboardEvent, topic: Topic): void {
-    if (event.key !== 'Tab') {
-      return;
-    }
-    const links = Array.from(document.querySelectorAll<HTMLElement>('#topic-panel .topic-panel-link'));
-    const index = links.indexOf(document.activeElement as HTMLElement);
-    if (event.shiftKey && index === 0) {
-      event.preventDefault();
-      this.chipButton(topic.id)?.focus();
-      return;
-    }
-    if (!event.shiftKey && index === links.length - 1) {
-      event.preventDefault();
-      this.focusChipAfter(topic.id);
     }
   }
 
@@ -500,18 +504,6 @@ export class ShellComponent implements OnInit, OnDestroy {
     });
   }
 
-  selectSubtopic(topic: Topic, subtopic: Subtopic): void {
-    this.closeIfOverlay();
-    this.closeMenu();
-    this.router.navigate(['/'], {
-      queryParams: { topic: topic.id, subtopic: subtopic.id }
-    });
-  }
-
-  isCurrentSubtopic(topic: Topic, subtopic: Subtopic): boolean {
-    return topic.id === this.selectedTopicId && subtopic.id === this.selectedSubtopicId;
-  }
-
   topicQuery(topic: Topic): { topic: string } | null {
     return topic.id === FOR_YOU_TOPIC_ID ? null : { topic: topic.id };
   }
@@ -535,6 +527,9 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    if (this.onboardingOpen) {
+      return;
+    }
     if (this.searchOpen) {
       if (this.searchPanel) {
         this.searchPanel.close();
@@ -554,30 +549,6 @@ export class ShellComponent implements OnInit, OnDestroy {
     }
     if (this.overlayOpen()) {
       this.sidebarCollapsed = true;
-      return;
-    }
-    if (!this.openTopicId) {
-      return;
-    }
-    const chip = this.chipButton(this.openTopicId);
-    const returnFocus = document.activeElement !== chip;
-    this.closeMenu();
-    if (returnFocus && chip) {
-      this.ignoreNextFocus = true;
-      chip.focus();
-    }
-  }
-
-  private clampPanel(): void {
-    const panel = document.getElementById('topic-panel');
-    if (!panel || !this.openTopicId) {
-      return;
-    }
-    const maxLeft = window.innerWidth - panel.offsetWidth - 8;
-    const next = Math.max(this.minPanelLeft(), Math.min(this.panelLeft, maxLeft));
-    if (next !== this.panelLeft) {
-      this.panelLeft = next;
-      this.changeDetector.detectChanges();
     }
   }
 
@@ -656,7 +627,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   private tabBlocked(): boolean {
     const path = this.routePath();
-    return this.searchOpen || this.overlayOpen() || path === '/login' || path === '/signup' || path === '/rating-system';
+    return this.searchOpen || this.overlayOpen() || path === '/login' || path === '/signup' || path === '/rating-system' || path === '/account';
   }
 
   private dismissMobileLayers(): void {
@@ -686,7 +657,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     if (el.classList.contains('sidebar-brand')) {
       return 'Did you hear the news';
     }
-    const label = el.querySelector('.sidebar-label, .sidebar-search-label, .sidebar-auth-label');
+    const label = el.querySelector('.sidebar-label, .sidebar-search-label, .sidebar-auth-label, .account-label');
     const text = label?.textContent?.trim();
     return text ? text : null;
   }
@@ -696,7 +667,33 @@ export class ShellComponent implements OnInit, OnDestroy {
     this.railTipLabel = null;
   }
 
+  private saveFollowedDesks(topicIds: string[], topicId: string): void {
+    if (this.followingId) {
+      return;
+    }
+    this.followingId = topicId;
+    this.accounts.onboarding(topicIds).subscribe({
+      next: () => {
+        this.followingId = null;
+        if (this.moreTopicsOpen && !this.hasMoreTopics) {
+          this.closeMoreTopics();
+        }
+      },
+      error: () => {
+        this.followingId = null;
+      }
+    });
+  }
+
   private deskTopics(): Topic[] {
+    if (this.reader) {
+      const ids = this.reader.topicIds;
+      if (ids.length === 0) {
+        return [];
+      }
+      const wanted = new Set(ids);
+      return this.topics.filter((topic) => wanted.has(topic.id));
+    }
     return this.topics.filter((topic) => topic.id !== FOR_YOU_TOPIC_ID && topic.id !== 'us');
   }
 
@@ -748,15 +745,6 @@ export class ShellComponent implements OnInit, OnDestroy {
     const current = menu.querySelector<HTMLButtonElement>('[aria-current="true"]');
     const first = menu.querySelector<HTMLButtonElement>('.more-topics-option');
     (current ?? first)?.focus();
-  }
-
-  private minPanelLeft(): number {
-    if (window.innerWidth <= 860) {
-      return 8;
-    }
-    const sidebar = document.querySelector('.sidebar');
-    const right = sidebar?.getBoundingClientRect().right ?? 0;
-    return right > 0 ? right + 8 : 8;
   }
 
   private applySidebarPointer(clientX: number): void {
@@ -816,17 +804,4 @@ export class ShellComponent implements OnInit, OnDestroy {
     }
   }
 
-  private chipButton(topicId: string): HTMLElement | null {
-    return document.querySelector(`[data-topic-id="${topicId}"]`);
-  }
-
-  private focusChipAfter(topicId: string): void {
-    const index = this.topics.findIndex((topic) => topic.id === topicId);
-    const next = this.topics[index + 1];
-    if (!next) {
-      this.closeMenu();
-      return;
-    }
-    this.chipButton(next.id)?.focus();
-  }
 }

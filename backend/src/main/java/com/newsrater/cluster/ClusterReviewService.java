@@ -55,6 +55,18 @@ public class ClusterReviewService {
         return true;
     }
 
+    /** Confirms every hold. A waiting article was vetoed, so it stays off the story. */
+    @Transactional
+    public int rejectAll(String actor) {
+        int rejected = 0;
+        for (ClusterReviewDto item : List.copyOf(store.pending())) {
+            if (reject(item.membershipId(), actor)) {
+                rejected++;
+            }
+        }
+        return rejected;
+    }
+
     @Transactional
     public boolean reject(long membershipId, String actor) {
         Optional<ClusterStore.Membership> found = store.membership(membershipId);

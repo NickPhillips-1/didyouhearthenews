@@ -2,11 +2,22 @@
   <h1>Review</h1>
   @if (loading) {
     <p class="muted">Loading…</p>
-  } @else if (error) {
+  } @else if (error && items.length === 0) {
     <p class="error" role="alert">{{ error }}</p>
   } @else if (items.length === 0) {
+    <div class="review-actions">
+      <button type="button" disabled>Review all</button>
+    </div>
     <p class="muted" role="status">No articles are waiting for review.</p>
   } @else {
+    @if (error) {
+      <p class="error" role="alert">{{ error }}</p>
+    }
+    <div class="review-actions">
+      <button type="button" (click)="reviewAll()" [disabled]="reviewing" [attr.aria-busy]="reviewing">
+        Review all
+      </button>
+    </div>
     <form class="review-actions" (submit)="$event.preventDefault()">
       <label>
         Survivor event
@@ -41,13 +52,13 @@
           }
           <p class="scores">{{ score(item) }}</p>
           <div class="review-buttons">
-            <button type="button" (click)="approve(item)">Approve</button>
-            <button type="button" (click)="reject(item)">Reject</button>
+            <button type="button" (click)="approve(item)" [disabled]="reviewing">Approve</button>
+            <button type="button" (click)="reject(item)" [disabled]="reviewing">Reject</button>
             <label>
               Reassign to
               <input type="number" [name]="'reassign-' + item.membershipId" #destination />
             </label>
-            <button type="button" (click)="reassign(item, destination.value)">Reassign</button>
+            <button type="button" (click)="reassign(item, destination.value)" [disabled]="reviewing">Reassign</button>
           </div>
         </li>
       }

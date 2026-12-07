@@ -6,7 +6,7 @@ import { StoryApiService } from '../../story-api.service';
 import { StoryComponent } from './story.component';
 
 describe('StoryComponent', () => {
-  function story(excerpt: string | null): Story {
+  function story(excerpt: string | null, untracked = 0): Story {
     return {
       id: 1,
       title: 'Senate passes the aviation safety bill',
@@ -17,7 +17,7 @@ describe('StoryComponent', () => {
         left: 0,
         center: 1,
         right: 0,
-        untracked: 0,
+        untracked,
         trackedTotal: 1,
         leftPct: 0,
         centerPct: 100,
@@ -43,14 +43,14 @@ describe('StoryComponent', () => {
     };
   }
 
-  function setup(excerpt: string | null): ComponentFixture<StoryComponent> {
+  function setup(excerpt: string | null, untracked = 0): ComponentFixture<StoryComponent> {
     TestBed.configureTestingModule({
       imports: [StoryComponent],
       providers: [
         provideRouter([]),
         {
           provide: StoryApiService,
-          useValue: { get: () => of(story(excerpt)), list: () => of([]) },
+          useValue: { get: () => of(story(excerpt, untracked)), list: () => of([]) },
         },
         {
           provide: ActivatedRoute,
@@ -78,5 +78,14 @@ describe('StoryComponent', () => {
   it('quotes the excerpt when the side has one', () => {
     const fixture = setup('The Senate passed the aviation safety bill after a short debate.');
     expect(fixture.componentInstance.briefing()[0].text).toContain('aviation safety bill');
+  });
+
+  it('shows an untracked count on the coverage card', () => {
+    const fixture = setup(null, 1);
+    const card = fixture.nativeElement.querySelector('.coverage-details') as HTMLElement;
+    const row = [...card.querySelectorAll('div')].find(
+      (item) => item.querySelector('dt')?.textContent?.trim() === 'Untracked',
+    );
+    expect(row?.querySelector('dd')?.textContent?.trim()).toBe('1');
   });
 });

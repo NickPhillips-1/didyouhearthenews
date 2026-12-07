@@ -15,6 +15,8 @@ import org.springframework.test.context.ActiveProfiles;
         "spring.datasource.url=jdbc:h2:mem:bootcheck;DB_CLOSE_DELAY=-1",
         "news-rater.flags.image-backfill=false",
         "news-rater.flags.ingest=false",
+        "news-rater.flags.watch=false",
+        "news-rater.flags.watch-seed=false",
         "server.port=0"
 })
 class NewsRaterContextTest {
@@ -32,6 +34,8 @@ class NewsRaterContextTest {
     void bootsAgainstThePublicStarWithIngestOff() {
         assertThat(flags.isIngest()).isFalse();
         assertThat(flags.isCluster()).isFalse();
+        assertThat(flags.isWatch()).isFalse();
+        assertThat(flags.isWatchSeed()).isFalse();
         assertThat(stories.count()).isZero();
         Integer leanSamples = new JdbcTemplate(dataSource).queryForObject("""
                 SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
@@ -60,5 +64,7 @@ class CanaryIngestFlagTest {
     void ingestStaysOff() {
         assertThat(flags.isIngest()).isFalse();
         assertThat(flags.isCluster()).isFalse();
+        assertThat(flags.isWatch()).isFalse();
+        assertThat(flags.isWatchSeed()).isFalse();
     }
 }

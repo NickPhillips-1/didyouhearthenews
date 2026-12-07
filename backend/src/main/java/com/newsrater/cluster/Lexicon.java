@@ -21,7 +21,17 @@ public class Lexicon {
 
     static final Set<String> STOP = Set.of(
             "a", "an", "the", "of", "on", "to", "and", "in", "for", "by", "as", "while",
-            "its", "with", "from", "at", "into", "over", "after", "across");
+            "its", "with", "from", "at", "into", "over", "after", "across",
+            "is", "how", "be", "this", "too", "way",
+            "new", "ahead", "faces", "reality", "all",
+            "s", "t",
+            "are", "it", "what", "that", "his", "her", "their", "will", "has", "have",
+            "was", "were", "not", "but", "or", "who", "says", "said", "can", "may",
+            "up", "out", "about", "your", "they", "he", "she", "we", "you",
+            "do", "did", "does", "been", "being", "than", "then", "just", "more", "most",
+            "other", "no", "now", "even", "before", "them", "our", "me", "my", "so", "if",
+            "could", "former", "us", "i", "any", "every", "some", "only", "also",
+            "would", "should", "back", "next");
 
     static final Set<String> TITLES = Set.of(
             "president", "senator", "justice", "governor", "representative");

@@ -29,9 +29,9 @@ mvn spring-boot:run
 - H2 file DB: `jdbc:h2:file:./data/newsrater` (relative to `backend/`). `backend/data/` is gitignored. Do not commit `*.mv.db` or lock files.
 - Flyway owns the schema. `spring.jpa.hibernate.ddl-auto=validate`, `open-in-view=false`. `spring.flyway.baseline-on-migrate=true` and `baseline-version=0`. V1 copies a legacy `OUTLETS` / `STORIES` / `ARTICLES` file into the PUBLIC star.
 - H2 console at `/h2-console` (user `sa`, empty password).
-- Java 21, Spring Boot 3.3. Dependencies: web, data-jpa, validation, H2, jsoup, readability4j, Guava.
+- Java 21, Spring Boot 3.3. Dependencies: web, security, data-jpa, validation, H2, jsoup, readability4j, Guava.
 
-CORS allows `http://localhost:4200` on `/api/**` (`WebConfig`). The Angular dev server also proxies `/api` to 8080, so the browser is usually same-origin.
+CORS allows `http://localhost:4200` and `http://127.0.0.1:4200` on `/api/**`, with credentials and allowed headers (`WebConfig`). Security uses that CORS config. The Angular dev server also proxies `/api` to 8080, so the browser is usually same-origin.
 
 ## Layout
 
@@ -39,18 +39,20 @@ Package `com.newsrater`:
 
 | Layer | Role |
 | --- | --- |
-| `controller` | HTTP only. `StoryController` at `/api/stories`. `FeedController` serves `GET /api/feed`. |
+| `controller` | HTTP only. `StoryController` at `/api/stories`. `FeedController` serves `GET /api/feed`. `WatchController` serves `GET /api/watch`. `AccountController` → `AccountService`. |
 | `service` | Orchestration, fetch, matching, bias math, summarization. |
 | `repository` | Spring Data JPA. |
 | `model` | JPA entities and enums. |
 | `dto` | Records returned to the client. |
-| `config` | CORS. |
+| `config` | CORS, and session auth. `AuthConfig` always provides the password encoder, a `UserDetailsService` that is not `AccountService`, and an `AuthenticationManager`. `SecurityConfig` is servlet-only so tests with no web server do not load the filter chain. |
 
 Constructor injection. No field `@Autowired`.
 
 ## API
 
 `FeedController` serves `GET /api/feed`.
+
+`WatchController` serves `GET /api/watch`. `WatchClipDto` is `videoId`, `seriesCode`, `seriesName`, `title`, `watchUrl`, `embedUrl`, `imageUrl`, `publishedAt`. The shelf is two clips per series, performances and political programs together. A clip is not a story and has no outlet lean. `WatchService` reads schema `watch`. The scheduler polls while `news-rater.flags.watch` is on. `news-rater.flags.watch-seed` inserts one checked-in clip for a series that has no row.
 
 `StoryController` at `/api/stories`:
 
@@ -61,6 +63,8 @@ Constructor injection. No field `@Autowired`.
 | `GET` | `/api/stories/{id}` | `StoryDto`, or `404`. |
 
 `IllegalArgumentException` from `StoryService.create` becomes `400`.
+
+`AccountController` at `/api/account` calls `AccountService` only. `GET /me` is 204 when the session is anonymous or the row is gone. Signup and login set a session. `PUT /onboarding` and `POST /finish` require that session. Errors are JSON `{ "message": string }`. `AccountDto` matches `Account` in `models.ts`: `email`, `onboarding`, `topicIds`.
 
 `urls` is a JSON array. Each string may contain newline-separated URLs; `StoryService` splits, trims, and de-dupes.
 

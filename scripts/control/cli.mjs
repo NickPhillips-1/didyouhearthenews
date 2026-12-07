@@ -33,6 +33,9 @@ async function main(cmd, args) {
     case 'click':
       await send({ op: 'click', name: flag(args, '--name') });
       return;
+    case 'fill':
+      await send({ op: 'fill', name: flag(args, '--name'), text: flag(args, '--text') });
+      return;
     case 'screenshot':
       await send({ op: 'screenshot', file: resolveOut(args[0]) });
       return;
@@ -52,8 +55,14 @@ async function main(cmd, args) {
       console.log(`found ${text}`);
       return;
     }
+    case 'expect-absent': {
+      const text = flag(args, '--text');
+      await send({ op: 'expect-absent', text });
+      console.log(`absent ${text}`);
+      return;
+    }
     default:
-      console.error('Usage: control-news-rater up|down|doctor|goto|click --name|screenshot|aria|text|expect --text');
+      console.error('Usage: control-news-rater up|down|doctor|goto|click --name|fill --name --text|screenshot|aria|text|expect --text|expect-absent --text');
       process.exit(2);
   }
 }
@@ -90,18 +99,26 @@ async function up() {
   const uiPort = await freePort(14200);
   const dataDir = path.join(instanceDir, 'data');
   const props = path.join(instanceDir, 'application-verify.properties');
-  const proxy = path.join(instanceDir, 'proxy.conf.json');
+  const proxy = path.join(instanceDir, 'proxy.conf.cjs');
   fs.writeFileSync(props, [
     `server.port=${apiPort}`,
     `spring.datasource.url=jdbc:h2:file:${dataDir}/newsrater;DB_CLOSE_ON_EXIT=FALSE`,
     'spring.h2.console.enabled=false',
     'news-rater.flags.image-backfill=false',
     'news-rater.flags.ingest=false',
+    'news-rater.flags.watch=false',
+    'news-rater.flags.watch-seed=true',
     ''
   ].join('\n'));
-  fs.writeFileSync(proxy, JSON.stringify({
-    '/api': { target: `http://127.0.0.1:${apiPort}`, secure: false, changeOrigin: true }
-  }, null, 2));
+  // Forward Origin so Spring CORS sees the verification UI port, not only 4200.
+  fs.writeFileSync(proxy, `module.exports = {
+  '/api': {
+    target: 'http://127.0.0.1:${apiPort}',
+    secure: false,
+    changeOrigin: true
+  }
+};
+`);
 
   const backendLog = fs.openSync(path.join(instanceDir, 'backend.log'), 'w');
   const frontendLog = fs.openSync(path.join(instanceDir, 'frontend.log'), 'w');
@@ -316,6 +333,10 @@ async function dispatch(page, body) {
     }
     throw new Error(`No button, link, or radio named "${body.name}". Run aria to see names.`);
   }
+  if (body.op === 'fill') {
+    await page.getByLabel(body.name, { exact: true }).fill(body.text);
+    return body.name;
+  }
   if (body.op === 'screenshot') {
     fs.mkdirSync(path.dirname(body.file), { recursive: true });
     await page.screenshot({ path: body.file, fullPage: true });
@@ -328,13 +349,32 @@ async function dispatch(page, body) {
     return page.locator('body').innerText();
   }
   if (body.op === 'expect') {
-    const text = await page.locator('body').innerText();
-    if (!text.includes(body.text)) {
-      throw new Error(`page does not include "${body.text}"`);
-    }
+    await waitForCopy(page, body.text, true);
+    return body.text;
+  }
+  if (body.op === 'expect-absent') {
+    await waitForCopy(page, body.text, false);
     return body.text;
   }
   throw new Error(`unknown op ${body.op}`);
+}
+
+const textTimeoutMs = 30000;
+
+async function waitForCopy(page, text, present) {
+  try {
+    await page.waitForFunction(
+      ({ needle, want }) => {
+        const copy = document.body ? document.body.innerText : '';
+        const has = copy.includes(needle);
+        return want ? has : !has;
+      },
+      { needle: text, want: present },
+      { timeout: textTimeoutMs }
+    );
+  } catch {
+    throw new Error(present ? `page does not include "${text}"` : `page still includes "${text}"`);
+  }
 }
 
 function freePort(start) {

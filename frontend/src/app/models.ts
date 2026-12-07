@@ -91,6 +91,18 @@ export interface FeedItem {
   storyId: number | null;
 }
 
+/** One clip on the Watch shelf. Not a story and not a bias rating. */
+export interface WatchClip {
+  videoId: string;
+  seriesCode: string;
+  seriesName: string;
+  title: string;
+  watchUrl: string;
+  embedUrl: string;
+  imageUrl: string | null;
+  publishedAt: string | null;
+}
+
 /** One headline waiting in the editorial cluster queue. */
 export interface ClusterReview {
   membershipId: number;
@@ -107,4 +119,11 @@ export interface ClusterReview {
   lemmaScore: number;
   placeScore: number;
   sharedEntities: string[];
+}
+
+/** Signed-in reader. topicIds are top-level desks, in topics.ts order. */
+export interface Account {
+  email: string;
+  onboarding: 'choose' | 'ready' | 'done';
+  topicIds: string[];
 }

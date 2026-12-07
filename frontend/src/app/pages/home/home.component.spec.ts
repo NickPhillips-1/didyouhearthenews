@@ -1,19 +1,29 @@
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
-import { BiasDistribution, BiasSide, FeedItem, RatedSource, Story, StorySummary } from '../../models';
+import { AccountApiService } from '../../account-api.service';
+import { Account, BiasDistribution, BiasSide, FeedItem, RatedSource, Story, StorySummary, WatchClip } from '../../models';
 import { StoryApiService } from '../../story-api.service';
+import { storyTopic } from '../../topics';
 import { HomeComponent } from './home.component';
 
 describe('HomeComponent', () => {
   let fixture: ComponentFixture<HomeComponent>;
   let queryParamMap: BehaviorSubject<ParamMap>;
+  let account: WritableSignal<Account | null>;
   let feed: jasmine.Spy;
   let create: jasmine.Spy;
 
-  function setup(listResult: Observable<StorySummary[]>, feedResult: Observable<FeedItem[]>): void {
+  function setup(
+    listResult: Observable<StorySummary[]>,
+    feedResult: Observable<FeedItem[]>,
+    reader: Account | null = null,
+    watchResult: Observable<WatchClip[]> = of([])
+  ): void {
     queryParamMap = new BehaviorSubject(convertToParamMap({}));
+    account = signal(reader);
     feed = jasmine.createSpy('feed').and.returnValue(feedResult);
     create = jasmine.createSpy('create').and.returnValue(of({ id: 44 } as Story));
     TestBed.configureTestingModule({
@@ -25,7 +35,15 @@ describe('HomeComponent', () => {
           useValue: {
             list: () => listResult,
             feed,
-            create
+            create,
+            watch: () => watchResult
+          }
+        },
+        {
+          provide: AccountApiService,
+          useValue: {
+            account,
+            settled: signal(true)
           }
         },
         {
@@ -49,6 +67,7 @@ describe('HomeComponent', () => {
     expect(root.textContent).toContain('No articles in the last day.');
     expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe('No stories yet.');
     expect(root.querySelector('section[aria-label="Latest"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="Watch"]')).toBeNull();
   });
 
   it('renders a feed link and omits time when publishedAt is null', () => {
@@ -176,6 +195,10 @@ describe('HomeComponent', () => {
     expect(hero.textContent).not.toContain('1 source');
     expect(hero.textContent).not.toContain('No tracked sources');
     expect(hero.textContent).not.toContain('unrated');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.board-today')).toBeNull();
+    expect(root.querySelector('.follow-row')).toBeNull();
+    expect(root.querySelector('[aria-label="Lead story: Solo brief"]')).not.toBeNull();
   });
 
   it('uses sourceLine on an untracked lead and hides the strip', () => {
@@ -289,15 +312,17 @@ describe('HomeComponent', () => {
     );
 
     expect(heroOf(fixture).querySelector('app-bias-bar')).not.toBeNull();
-    const more = (fixture.nativeElement as HTMLElement).querySelector(
-      'section[aria-label="More stories"]'
+    const root = fixture.nativeElement as HTMLElement;
+    const follow = Array.from(root.querySelectorAll('.follow-row')).find((row) =>
+      row.textContent?.includes(quiet.title)
     ) as HTMLElement;
-    const card = cardIn(more, quiet.title);
-    expect(card.querySelector('app-bias-bar')).not.toBeNull();
-    expect(card.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 1 article');
+    expect(follow).not.toBeNull();
+    expect(follow.querySelector('app-bias-bar')).not.toBeNull();
+    expect(follow.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 1 article');
+    expect(root.querySelector('section[aria-label="More stories"]')).toBeNull();
   });
 
-  it('renders Gaps and More stories through one card', () => {
+  it('renders the rows under the lead and More stories through one card', () => {
     const lead = story({
       id: 10,
       title: 'Front lead',
@@ -396,30 +421,38 @@ describe('HomeComponent', () => {
     expect(home.sourceLine(many)).toBe('Reuters, AP, CNN · 5 sources');
     expect(home.sourceLine(gap)).toBe('Fox News, New York Post, Daily Wire');
 
-    const gaps = (fixture.nativeElement as HTMLElement).querySelector('#blindspot') as HTMLElement;
-    const more = (fixture.nativeElement as HTMLElement).querySelector(
-      'section[aria-label="More stories"]'
-    ) as HTMLElement;
-    expect(gaps.querySelector('.section-note')?.textContent?.trim()).toBe(
-      'Stories covered mostly by one side.'
-    );
+    const root = fixture.nativeElement as HTMLElement;
+    const more = root.querySelector('section[aria-label="More stories"]') as HTMLElement;
+    const today = root.querySelector('.board-today') as HTMLElement;
+    expect(root.querySelector('#blindspot')).toBeNull();
+    expect(root.querySelector('[aria-label="Gaps"]')).toBeNull();
+    expect(today.textContent).toContain('9 stories');
+    expect(today.textContent).toContain('Many desks');
+    expect(today.querySelector('app-bias-bar')).toBeNull();
+    expect(today.textContent).not.toContain('The New York Times');
 
-    const gapCard = cardIn(gaps, 'Gap story');
+    const gapRow = rowIn(root, 'Gap story');
+    const gapTitle = gapRow.querySelector('.follow-title') as HTMLAnchorElement;
     const moreCard = cardIn(more, 'One untracked');
-    expect(gapCard.tagName).toBe('A');
+    expect(gapTitle.tagName).toBe('A');
     expect(moreCard.tagName).toBe('A');
-    expect(gapCard.querySelectorAll('a').length).toBe(0);
+    expect(gapTitle.querySelectorAll('a').length).toBe(0);
     expect(moreCard.querySelectorAll('a').length).toBe(0);
-    expect(gapCard.getAttribute('href')).toBe('/stories/11');
+    expect(gapTitle.getAttribute('href')).toBe('/stories/11');
     expect(moreCard.getAttribute('href')).toBe('/stories/12');
-    expect(gapCard.querySelector('h2.story-title')).not.toBeNull();
+    expect(gapTitle.textContent?.trim()).toBe('Gap story');
     expect(moreCard.querySelector('h2.story-title')).not.toBeNull();
+    expect(gapRow.querySelector('.card-dek')).toBeNull();
+    expect(gapRow.querySelector('.source-line')).toBeNull();
 
-    const cards = Array.from(gaps.querySelectorAll('a.card')).concat(
-      Array.from(more.querySelectorAll('a.card'))
-    );
-    expect(cards.length).toBe(8);
-    for (const tile of cards) {
+    const surfaces = [
+      gapRow,
+      ...Array.from(root.querySelectorAll('.follow-row')),
+      ...Array.from(today.querySelectorAll('.today-row')),
+      ...Array.from(more.querySelectorAll('a.card'))
+    ];
+    expect(surfaces.length).toBeGreaterThanOrEqual(6);
+    for (const tile of surfaces) {
       expect(tile.textContent).not.toContain('No tracked sources');
       expect(tile.textContent?.toLowerCase()).not.toContain('unrated');
       expect(tile.textContent).not.toContain('1 source');
@@ -432,15 +465,13 @@ describe('HomeComponent', () => {
       'https://example.com/one.jpg'
     );
     expect(cardIn(more, 'One untracked').querySelector('.card-dek')).toBeNull();
-    expect(cardIn(more, 'Two untracked').querySelector('.source-line')?.textContent?.trim()).toBe('2 sources');
-    expect(cardIn(more, 'Two untracked').querySelector('app-bias-bar')).not.toBeNull();
-    expect(cardIn(more, 'Two untracked').querySelector('.article-line')?.textContent?.trim()).toBe(
-      'Untracked · 2 articles'
-    );
+    const pairCard = cardIn(more, 'Two untracked');
+    expect(pairCard.querySelector('app-bias-bar')).not.toBeNull();
+    expect(pairCard.querySelector('.article-line')?.textContent?.trim()).toBe('Untracked · 2 articles');
     expect(cardIn(more, 'One untracked').querySelector('.article-line')?.textContent?.trim()).toBe(
       'Untracked · 1 article'
     );
-    expect(cardIn(more, 'Blank name').querySelector('.source-line')?.textContent?.trim()).toBe('2 sources');
+    expect(cardIn(more, 'Blank name').textContent).toContain('Blank name');
 
     const wireCard = cardIn(more, 'Wire note');
     expect(wireCard.querySelector('.card-dek')?.textContent?.trim()).toBe('A tracked sentence for the tile.');
@@ -454,107 +485,453 @@ describe('HomeComponent', () => {
     expect(wireCard.textContent).toContain('100% Center · 1 article');
     expect(wireCard.querySelector('.source-line')?.textContent?.trim()).toBe('Reuters');
 
-    expect(cardIn(more, 'Repeat wire').querySelector('.source-line')?.textContent?.trim()).toBe(
-      'Reuters, AP · 3 sources'
-    );
-    expect(cardIn(more, 'Mixed desk').querySelector('.source-line')?.textContent?.trim()).toBe('AP · 4 sources');
-    expect(cardIn(more, 'Many desks').querySelector('.source-line')?.textContent?.trim()).toBe(
-      'Reuters, AP, CNN · 5 sources'
-    );
-    expect(cardIn(more, 'Many desks').textContent).not.toContain('The New York Times');
+    expect(rowIn(root, 'Mixed desk').querySelector('.source-line')).toBeNull();
+    expect(rowIn(root, 'Mixed desk').querySelector('app-bias-bar')).not.toBeNull();
+    expect(more.textContent).not.toContain('Many desks');
+    expect(more.textContent).not.toContain('Gap story');
+    expect(more.textContent).toContain('Repeat wire');
+    const ids = placedIds(home);
+    expect(new Set(ids).size).toBe(ids.length);
 
-    const gapBar = gapCard.querySelector('.bar') as HTMLElement;
+    const gapBar = gapRow.querySelector('.bar') as HTMLElement;
     expect(gapBar.getAttribute('role')).toBe('img');
     expect(gapBar.getAttribute('aria-label')).toBe('Left 0%, Center 0%, Right 100%');
-    expect(gapCard.querySelector('.strip-labels')).toBeNull();
-    expect(gapCard.textContent).toContain('100% Right · 3 articles');
-    expect(gapCard.querySelector('.source-line')?.textContent?.trim()).toBe(
-      'Fox News, New York Post, Daily Wire'
-    );
+    expect(gapRow.querySelector('.strip-labels')).toBeNull();
+    expect(gapRow.textContent).toContain('100% Right · 3 articles');
+    expect(gapRow.textContent).not.toContain('Fox News, New York Post, Daily Wire');
   });
 
-  it('shows three gap stories and a break before the next section', () => {
+  it('fills Today and the rows under the lead before the desks that remain', () => {
     const lead = story({
       id: 1,
       title: 'Front lead',
-      articleCount: 3,
-      distribution: bias({
-        left: 1,
-        center: 1,
-        right: 1,
-        trackedTotal: 3,
-        leftPct: 34,
-        centerPct: 33,
-        rightPct: 33
-      })
+      articleCount: 1,
+      distribution: balanced()
     });
-    const gaps = [2, 3, 4, 5].map((id) =>
+    const gaps = [2, 3, 4].map((id) =>
       story({
         id,
         title: `Gap story ${id}`,
-        articleCount: 3,
+        articleCount: 40 - id,
+        summary: id === 2 ? 'The highest count keeps its summary.' : null,
         distribution: bias({ right: 3, trackedTotal: 3, rightPct: 100 }),
         sources: [rated('RIGHT', 'Fox News')]
       })
     );
-    const centerWire = story({
+    const fourthGap = story({
+      id: 5,
+      title: 'Gap story 5',
+      articleCount: 2,
+      distribution: bias({ right: 3, trackedTotal: 3, rightPct: 100 }),
+      sources: [rated('RIGHT', 'Fox News')]
+    });
+    const electionLead = story({
       id: 6,
+      title: 'Election desk 6',
+      articleCount: 20,
+      summary: 'The first desk keeps its summary.',
+      distribution: balanced()
+    });
+    const ukraine = story({
+      id: 7,
+      title: 'Ukraine talks',
+      articleCount: 19,
+      distribution: balanced()
+    });
+    const markets = story({
+      id: 8,
+      title: 'Markets steady',
+      articleCount: 18,
+      distribution: balanced()
+    });
+    const nasa = story({
+      id: 9,
+      title: 'NASA launch',
+      articleCount: 17,
+      distribution: balanced()
+    });
+    const nfl = story({
+      id: 10,
+      title: 'NFL Sunday',
+      articleCount: 16,
+      imageUrl: 'https://example.com/nfl.jpg',
+      distribution: balanced()
+    });
+    const centerWire = story({
+      id: 11,
       title: 'Center wire',
-      articleCount: 1,
+      articleCount: 15,
       distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 }),
       sources: [rated('CENTER', 'Reuters')]
     });
-    const elections = [7, 8, 9].map((id) =>
+    const harbor = story({
+      id: 12,
+      title: 'Harbor lights',
+      articleCount: 14,
+      distribution: bias({ untracked: 1 })
+    });
+    const school = story({
+      id: 13,
+      title: 'School lunch',
+      articleCount: 13,
+      distribution: balanced()
+    });
+    const elections = [14, 15, 16].map((id) =>
       story({
         id,
         title: `Election desk ${id}`,
-        articleCount: 3,
-        distribution: bias({
-          left: 1,
-          center: 1,
-          right: 1,
-          trackedTotal: 3,
-          leftPct: 34,
-          centerPct: 33,
-          rightPct: 33
-        })
+        articleCount: 5,
+        distribution: balanced()
       })
     );
-    const harbor = story({
-      id: 10,
-      title: 'Harbor lights',
-      articleCount: 1,
-      distribution: bias({ untracked: 1 })
-    });
-    setup(of([lead, ...gaps, centerWire, ...elections, harbor]), of([]));
-
-    const root = fixture.nativeElement as HTMLElement;
-    const gapSection = root.querySelector('#blindspot') as HTMLElement;
-    expect(gapSection).not.toBeNull();
-    const gapTitles = Array.from(gapSection.querySelectorAll('a.card .story-title')).map((title) =>
-      title.textContent?.trim()
+    setup(
+      of([
+        lead,
+        ...gaps,
+        fourthGap,
+        electionLead,
+        ukraine,
+        markets,
+        nasa,
+        nfl,
+        centerWire,
+        harbor,
+        school,
+        ...elections
+      ]),
+      of([])
     );
-    expect(gapTitles).toEqual(['Gap story 2', 'Gap story 3', 'Gap story 4']);
-    expect(gapSection.textContent).not.toContain('Gap story 5');
-    expect(gapSection.textContent).not.toContain('Center wire');
+
+    const home = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    expect(home.todayStories.map((item) => item.title)).toEqual([
+      'Gap story 2',
+      'Election desk 6',
+      'Ukraine talks'
+    ]);
+    expect(home.underLeadStories.map((item) => item.title)).toEqual(['Gap story 3', 'Gap story 4']);
+    const ids = placedIds(home);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    const leadLink = root.querySelector('.hero a') as HTMLAnchorElement;
+    expect(leadLink.getAttribute('aria-label')).toBe('Lead story: Front lead');
+    expect(leadLink.getAttribute('href')).toBe('/stories/1');
+    expect(root.querySelector('#blindspot')).toBeNull();
+
+    const today = root.querySelector('.board-today') as HTMLElement;
+    expect(today.textContent).toContain('16 stories');
+    expect(today.textContent).toContain('The highest count keeps its summary.');
+    expect(today.textContent).not.toContain('The first desk keeps its summary.');
+    expect(today.textContent).not.toContain('38 sources');
+    expect(today.querySelector('app-bias-bar')).toBeNull();
+    expect(today.querySelectorAll('.today-row')[1]?.textContent).toContain('20 sources');
+    expect(today.querySelectorAll('.today-row')[2]?.textContent).toContain('19 sources');
+    expect(getComputedStyle(today.querySelector('.today-title') as HTMLElement).fontSize).toBe('16px');
+
+    expect(root.textContent).toContain('NFL Sunday');
+    expect(root.textContent).not.toContain('Top stories');
 
     const politics = root.querySelector('section[aria-label="Politics"]') as HTMLElement;
     const more = root.querySelector('section[aria-label="More stories"]') as HTMLElement;
     const latest = root.querySelector('section[aria-label="Latest"]') as HTMLElement;
-    expect(root.querySelector('.hero')).not.toBeNull();
-    expect(politics).not.toBeNull();
-    expect(more).not.toBeNull();
+    expect(politics.textContent).toContain('Election desk 14');
+    expect(politics.textContent).toContain('Election desk 15');
+    expect(politics.textContent).toContain('Election desk 16');
+    expect(politics.textContent).not.toContain('Election desk 6');
+    expect(more.textContent).toContain('Gap story 5');
     expect(latest).not.toBeNull();
-    expect(more.textContent).toContain('Center wire');
-    expect(more.textContent).toContain('Harbor lights');
-    expect(politics.textContent).toContain('Election desk 7');
 
     const bands = Array.from(root.querySelectorAll('section.band'));
-    expect(bands[0]).toBe(gapSection);
-    expect(bands[1]).toBe(politics);
-    for (const section of [gapSection, politics, more, latest]) {
+    expect(bands.map((band) => band.getAttribute('aria-label'))).toContain('Politics');
+    expect(bands.map((band) => band.getAttribute('aria-label'))).toContain('More stories');
+    expect(bands.map((band) => band.getAttribute('aria-label'))).toContain('Latest');
+    expect(bands.map((band) => band.getAttribute('aria-label'))).toContain('Similar News Topics');
+    expect(bands.filter((band) => band.getAttribute('aria-label') !== 'Similar News Topics').length).toBeLessThanOrEqual(
+      6
+    );
+    for (const section of [politics, more, latest]) {
       expectSectionBreak(section);
     }
+  });
+
+  it('keeps the title and pill on the photo and starts the next story after a rule', () => {
+    const lead = story({
+      id: 1,
+      title: 'Photo lead',
+      imageUrl: 'https://example.com/lead.jpg',
+      summary: 'This summary stays off the photo.',
+      articleCount: 3,
+      distribution: balanced()
+    });
+    const next = story({
+      id: 2,
+      title: 'Election follows',
+      imageUrl: 'https://example.com/next.jpg',
+      summary: 'A later dek.',
+      articleCount: 2,
+      distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 })
+    });
+    setup(of([lead, next]), of([]));
+
+    const root = fixture.nativeElement as HTMLElement;
+    const hero = heroOf(fixture);
+    const title = hero.querySelector('.story-title--on-photo') as HTMLElement;
+    expect(title.textContent?.trim()).toBe('Photo lead');
+    expect(parseFloat(getComputedStyle(title).fontSize)).toBeLessThanOrEqual(34);
+    expect(hero.querySelector('.bar.pill')).not.toBeNull();
+    expect(hero.querySelector('.dek')).toBeNull();
+    expect(hero.querySelector('.counts')).toBeNull();
+    expect(hero.querySelector('.strip-labels')).toBeNull();
+    expect(hero.textContent).not.toContain('This summary stays off the photo.');
+    expect(hero.querySelector('a.hero-frame')?.getAttribute('href')).toBe('/stories/1');
+    expect(root.querySelector('.board-today')).toBeNull();
+
+    const follow = root.querySelector('.board-follow') as HTMLElement;
+    const row = rowIn(root, 'Election follows');
+    expect(getComputedStyle(follow).borderTopStyle).toBe('solid');
+    expect(parseFloat(getComputedStyle(follow).borderTopWidth)).toBeGreaterThan(0);
+    expect(row.textContent).not.toContain('A later dek.');
+    expect(row.querySelector('.follow-photo img')?.getAttribute('src')).toBe('https://example.com/next.jpg');
+    expect(row.querySelector('.bar.compact')).not.toBeNull();
+    const kicker = row.querySelector('.kicker') as HTMLAnchorElement;
+    expect(kicker.textContent?.trim()).toBe('Politics');
+    expect(kicker.getAttribute('href')).toContain('topic=politics');
+    expect(root.textContent).not.toContain('Top stories');
+  });
+
+  it('ranks stories by article count, then tracked total, then list order', () => {
+    const lead = story({ id: 1, title: 'Lead' });
+    const firstTie = story({
+      id: 2,
+      title: 'First tie',
+      articleCount: 3,
+      distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 })
+    });
+    const moreArticles = story({
+      id: 3,
+      title: 'More articles',
+      articleCount: 5,
+      distribution: bias({ untracked: 5 })
+    });
+    const secondTie = story({
+      id: 4,
+      title: 'Second tie',
+      articleCount: 3,
+      distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 })
+    });
+    const moreTracked = story({
+      id: 5,
+      title: 'More tracked',
+      articleCount: 3,
+      distribution: bias({ center: 2, trackedTotal: 2, centerPct: 100 })
+    });
+    setup(of([lead, firstTie, moreArticles, secondTie, moreTracked]), of([]));
+
+    const home = fixture.componentInstance;
+    expect(home.todayStories).toEqual([]);
+    expect(home.underLeadStories.map((item) => item.title)).toEqual(['More articles', 'More tracked']);
+  });
+
+  it('keeps four one-sided stories in rank when Today stays empty', () => {
+    const lead = story({ id: 1, title: 'Lead' });
+    const gaps = [2, 3, 4, 5].map((id) =>
+      story({
+        id,
+        title: `Gap ${id}`,
+        articleCount: id,
+        distribution: bias({ right: 3, trackedTotal: 3, rightPct: 100 })
+      })
+    );
+    setup(of([lead, ...gaps]), of([]));
+
+    const home = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    expect(home.todayStories).toEqual([]);
+    expect(home.underLeadStories.map((item) => item.title)).toEqual(['Gap 5', 'Gap 4']);
+    expect(root.textContent).toContain('Gap 3');
+    expect(root.textContent).toContain('Gap 2');
+    expect(root.querySelector('.board-gaps')).toBeNull();
+    expect(placedIds(home).slice().sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('skips Today when fewer than five stories remain outside the lead', () => {
+    const lead = story({ id: 1, title: 'Front lead' });
+    const rows = [2, 3, 4, 5].map((id) =>
+      story({
+        id,
+        title: `Desk ${id}`,
+        articleCount: 10 - id,
+        distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 })
+      })
+    );
+    setup(of([lead, ...rows]), of([]));
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.board-today')).toBeNull();
+    expect(fixture.componentInstance.underLeadStories.map((item) => item.title)).toEqual(['Desk 2', 'Desk 3']);
+  });
+
+  it('uses two columns only when the content box is wide enough', () => {
+    const lead = story({ id: 1, title: 'Front lead', articleCount: 1, distribution: balanced() });
+    setup(of([lead, ...deskStories()]), of([]));
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = '1100px';
+    fixture.detectChanges();
+
+    expect(host.querySelector('.board-gaps')).toBeNull();
+    const wideToday = boxOf(host, '.board-today');
+    const wideCenter = boxOf(host, '.board-center');
+    expect(wideToday.left).toBeLessThan(wideCenter.left);
+    expect(wideCenter.width).toBeGreaterThan(wideToday.width);
+    expect(wideToday.width).toBeGreaterThan(190);
+    expect(wideToday.width).toBeLessThan(220);
+    expect(Math.abs(wideToday.top - wideCenter.top)).toBeLessThan(2);
+
+    host.style.width = '860px';
+    fixture.detectChanges();
+    const midCenter = boxOf(host, '.board-center');
+    const midToday = boxOf(host, '.board-today');
+    expect(midCenter.top).toBeLessThan(midToday.top);
+    expect(midToday.width).toBeGreaterThan(400);
+    expect(Math.abs(midToday.left - midCenter.left)).toBeLessThan(2);
+
+    host.style.width = '640px';
+    fixture.detectChanges();
+    const narrowToday = boxOf(host, '.board-today');
+    const narrowCenter = boxOf(host, '.board-center');
+    expect(narrowCenter.top).toBeLessThan(narrowToday.top);
+    expect(narrowToday.width).toBeGreaterThan(400);
+    expect(Math.abs(narrowToday.left - narrowCenter.left)).toBeLessThan(2);
+  });
+
+  it('leads For you with saved desks and keeps the old order otherwise', () => {
+    const stories = forYouBoard();
+    setup(of(stories), of([]));
+
+    const guest = boardOf(fixture);
+    expect(guest.lead).toBe('Election night');
+    expect(guest.today).toEqual(['Senate scandal', 'Campaign finance', 'Bank earnings']);
+
+    account.set(readerWith(['climate', 'technology', 'world']));
+    fixture.detectChanges();
+
+    const home = fixture.componentInstance;
+    expect(storyTopic('Climate research grant')?.id).toBe('science');
+    expect(home.lead?.title).toBe('Climate research grant');
+    expect(home.todayStories.map((item) => item.title)).toEqual([
+      'AI model release',
+      'Ukraine talks continue',
+      'Senate scandal'
+    ]);
+    const ids = placedIds(home);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    account.set(null);
+    fixture.detectChanges();
+    expect(boardOf(fixture)).toEqual(guest);
+
+    queryParamMap.next(convertToParamMap({ q: 'i' }));
+    fixture.detectChanges();
+    const guestSearch = boardOf(fixture);
+    account.set(readerWith(['climate', 'technology', 'world']));
+    fixture.detectChanges();
+    expect(boardOf(fixture)).toEqual(guestSearch);
+
+    account.set(null);
+    queryParamMap.next(convertToParamMap({ topic: 'business' }));
+    fixture.detectChanges();
+    const guestDesk = boardOf(fixture);
+    account.set(readerWith(['climate', 'technology', 'world']));
+    fixture.detectChanges();
+    expect(boardOf(fixture)).toEqual(guestDesk);
+
+    account.set(readerWith([]));
+    queryParamMap.next(convertToParamMap({}));
+    fixture.detectChanges();
+    expect(boardOf(fixture)).toEqual(guest);
+  });
+
+  it('promotes a followed desk to the lead and ranks the rest', () => {
+    setup(of(gapLeadStories()), of([]));
+    expect(boardOf(fixture).today).toEqual(['Climate disaster', 'Senate scandal', 'Campaign finance']);
+
+    account.set(readerWith(['climate']));
+    fixture.detectChanges();
+
+    const home = fixture.componentInstance;
+    expect(home.lead?.title).toBe('Climate disaster');
+    expect(home.todayStories.map((item) => item.title)).toEqual([
+      'Senate scandal',
+      'Campaign finance',
+      'Bank earnings'
+    ]);
+    const ids = placedIds(home);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('keeps a single rail under the lead at mid width', () => {
+    const lead = story({ id: 1, title: 'Front lead', distribution: balanced() });
+    setup(of([lead, ...deskStories()]), of([]));
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = '860px';
+    fixture.detectChanges();
+
+    expect(host.querySelector('.board-gaps')).toBeNull();
+    const center = boxOf(host, '.board-center');
+    const today = boxOf(host, '.board-today');
+    expect(center.top).toBeLessThan(today.top);
+    expect(today.width).toBeGreaterThan(400);
+    expect(Math.abs(today.left - center.left)).toBeLessThan(2);
+  });
+
+  it('shows Watch beside an empty front page and plays the clip', () => {
+    setup(of<StorySummary[]>([]), of<FeedItem[]>([]), null, of([performance()]));
+
+    const root = fixture.nativeElement as HTMLElement;
+    const watch = root.querySelector('[aria-label="Watch"]') as HTMLElement;
+    expect(watch.textContent).toContain('Watch');
+    expect(watch.textContent).toContain('Tiny Desk');
+    expect(watch.textContent).toContain('Interpol: Tiny Desk Concert');
+    expect(watch.querySelector('app-bias-bar')).toBeNull();
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('No stories yet');
+    const latest = root.querySelector('[aria-label="Latest"]') as HTMLElement;
+    expect(latest.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const play = watch.querySelector('button') as HTMLButtonElement;
+    play.click();
+    fixture.detectChanges();
+    const dialog = root.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.querySelector('iframe')?.getAttribute('src')).toContain(
+      'https://www.youtube-nocookie.com/embed/5E-yIjq2U-8'
+    );
+    expect(dialog.textContent).toContain('Open on YouTube');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+
+    play.click();
+    fixture.detectChanges();
+    (root.querySelector('[aria-label="Close video"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('places Watch under the lead and hides it on a desk', () => {
+    setup(of([story({ id: 1, title: 'Election night' })]), of([]), null, of([performance()]));
+
+    const root = fixture.nativeElement as HTMLElement;
+    const hero = root.querySelector('.hero') as HTMLElement;
+    const watch = root.querySelector('[aria-label="Watch"]') as HTMLElement;
+    expect(hero.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(watch.querySelector('app-bias-bar')).toBeNull();
+
+    queryParamMap.next(convertToParamMap({ topic: 'us' }));
+    fixture.detectChanges();
+    expect(root.querySelector('[aria-label="Watch"]')).toBeNull();
   });
 });
 
@@ -600,6 +977,66 @@ function cardIn(section: ParentNode, title: string): HTMLElement {
   return found as HTMLElement;
 }
 
+function rowIn(root: ParentNode, title: string): HTMLElement {
+  const found = Array.from(root.querySelectorAll('.follow-row')).find(
+    (row) => row.querySelector('.follow-title')?.textContent?.trim() === title
+  );
+  expect(found).withContext(title).not.toBeNull();
+  return found as HTMLElement;
+}
+
+function placedIds(home: HomeComponent): number[] {
+  const fromSegments = home.storySegments.flatMap((segment) =>
+    segment.kind === 'spread'
+      ? [segment.lead.id, ...segment.side.map((item) => item.id)]
+      : segment.stories.map((item) => item.id)
+  );
+  return [
+    ...(home.lead ? [home.lead.id] : []),
+    ...home.todayStories.map((item) => item.id),
+    ...home.underLeadStories.map((item) => item.id),
+    ...home.topicBlocks.flatMap((block) => block.storyIds),
+    ...fromSegments,
+    ...home.railStories.map((item) => item.id)
+  ];
+}
+
+function boxOf(root: ParentNode, selector: string): DOMRect {
+  const found = root.querySelector(selector) as HTMLElement | null;
+  expect(found).withContext(selector).not.toBeNull();
+  return found!.getBoundingClientRect();
+}
+
+function deskStories(): StorySummary[] {
+  const rows: Array<[string, number]> = [
+    ['Election bill', 20],
+    ['Ukraine talks', 19],
+    ['Markets steady', 18],
+    ['NASA launch', 17],
+    ['NFL Sunday', 16]
+  ];
+  return rows.map(([title, articleCount], index) =>
+    story({
+      id: 10 + index,
+      title,
+      articleCount,
+      distribution: balanced()
+    })
+  );
+}
+
+function balanced(): BiasDistribution {
+  return bias({
+    left: 1,
+    center: 1,
+    right: 1,
+    trackedTotal: 3,
+    leftPct: 34,
+    centerPct: 33,
+    rightPct: 33
+  });
+}
+
 function bias(partial: Partial<BiasDistribution> = {}): BiasDistribution {
   return {
     left: 0,
@@ -616,6 +1053,82 @@ function bias(partial: Partial<BiasDistribution> = {}): BiasDistribution {
 
 function rated(side: BiasSide, outletName: string): RatedSource {
   return { side, outletName };
+}
+
+function readerWith(topicIds: string[]): Account {
+  return { email: 'reader@example.test', onboarding: 'done', topicIds };
+}
+
+function boardOf(fixture: ComponentFixture<HomeComponent>): { lead?: string; today: string[] } {
+  const home = fixture.componentInstance;
+  return {
+    lead: home.lead?.title,
+    today: home.todayStories.map((item) => item.title)
+  };
+}
+
+function forYouBoard(): StorySummary[] {
+  const plain = (id: number, title: string, articleCount: number): StorySummary =>
+    story({ id, title, articleCount, distribution: balanced() });
+  const gap = (id: number, title: string, articleCount: number): StorySummary =>
+    story({
+      id,
+      title,
+      articleCount,
+      distribution: bias({ right: 3, trackedTotal: 3, rightPct: 100 })
+    });
+  return [
+    plain(1, 'Election night', 8),
+    plain(2, 'Climate research grant', 2),
+    gap(3, 'Senate scandal', 40),
+    gap(4, 'Campaign finance', 39),
+    gap(5, 'Voting rights bill', 38),
+    gap(6, 'Republican primary', 10),
+    plain(7, 'AI model release', 30),
+    plain(8, 'Ukraine talks continue', 20),
+    plain(9, 'NASA launch window', 19),
+    plain(10, 'Markets steady today', 18),
+    plain(11, 'NFL Sunday slate', 17),
+    plain(12, 'School lunch menu', 16),
+    plain(13, 'Bank earnings', 35)
+  ];
+}
+
+function gapLeadStories(): StorySummary[] {
+  const plain = (id: number, title: string, articleCount: number): StorySummary =>
+    story({ id, title, articleCount, distribution: balanced() });
+  const gap = (id: number, title: string, articleCount: number): StorySummary =>
+    story({
+      id,
+      title,
+      articleCount,
+      distribution: bias({ right: 3, trackedTotal: 3, rightPct: 100 })
+    });
+  return [
+    plain(1, 'Election night', 4),
+    gap(2, 'Climate disaster', 50),
+    gap(3, 'Senate scandal', 40),
+    gap(4, 'Campaign finance', 39),
+    gap(5, 'Voting rights bill', 38),
+    plain(6, 'Bank earnings', 10),
+    plain(7, 'School lunch menu', 9),
+    plain(8, 'NFL Sunday slate', 8),
+    plain(9, 'Markets steady today', 7),
+    plain(10, 'NASA launch window', 6)
+  ];
+}
+
+function performance(): WatchClip {
+  return {
+    videoId: '5E-yIjq2U-8',
+    seriesCode: 'tiny-desk',
+    seriesName: 'Tiny Desk',
+    title: 'Interpol: Tiny Desk Concert',
+    watchUrl: 'https://www.youtube.com/watch?v=5E-yIjq2U-8',
+    embedUrl: 'https://www.youtube-nocookie.com/embed/5E-yIjq2U-8',
+    imageUrl: 'https://i2.ytimg.com/vi/5E-yIjq2U-8/hqdefault.jpg',
+    publishedAt: '2026-12-03T10:00:33Z'
+  };
 }
 
 function story(partial: Partial<StorySummary> & Pick<StorySummary, 'id' | 'title'>): StorySummary {

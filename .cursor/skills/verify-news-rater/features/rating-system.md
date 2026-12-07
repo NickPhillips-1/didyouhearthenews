@@ -1,10 +1,10 @@
 # Rating system
 
-A reading page explains how outlet labels, the coverage bar, and Gaps work. A fresh database is enough. The page does not load stories.
+A reading page explains how outlet labels and the coverage bar work. A fresh database is enough. The page does not load stories.
 
 ## Sub-features
 
-- `rating-system`: `/rating-system` shows "How we label coverage", and the copy names Untracked, the starter catalog, and a Gap at 60 percent.
+- `rating-system`: `/rating-system` shows "How we label coverage", and the copy names Untracked and the starter catalog.
 - `rating-system-link`: the footer link "How we label coverage" opens that page from the front page.
 
 ## How to get to it (user POV)
@@ -16,7 +16,7 @@ A reading page explains how outlet labels, the coverage bar, and Gaps work. A fr
 
 Preconditions: `up` and `doctor ok`. Fresh data has no stories.
 
-- Action: open the methodology page. Command: `scripts/control-news-rater goto /rating-system`. Expect: `expect --text "How we label coverage"`, `expect --text "Untracked means the domain has no side"`, `expect --text "starter catalog"`, and `expect --text "at least 60 percent"`.
+- Action: open the methodology page. Command: `scripts/control-news-rater goto /rating-system`. Expect: `expect --text "How we label coverage"`, `expect --text "Untracked means the domain has no side"`, and `expect --text "starter catalog"`.
 - Action: capture the page. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/rating-system.png`. Expect: the file exists after `down`, and the brand "Did you hear the news" is in the shot.
 - Action: open the front page and follow the footer link. Command: `scripts/control-news-rater goto /` then `click --name "How we label coverage"`. Expect: `expect --text "How we label coverage"` and `expect --text "starter catalog"`.
 

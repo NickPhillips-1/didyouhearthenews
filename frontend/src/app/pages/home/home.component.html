@@ -17,6 +17,9 @@
   } @else if (visibleStories.length === 0) {
     <p class="muted">No stories match {{ emptyMatchLabel }}.</p>
   } @else if (lead) {
+    <div class="front-stage">
+    <div class="front-board">
+    <div class="board-center">
     <article class="hero" [class.hero--text]="!showImage(lead)">
       @if (showImage(lead)) {
         <a class="hero-frame" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
@@ -69,19 +72,58 @@
       }
     </article>
 
-    @if (blindspotStories.length > 0) {
-      <section id="blindspot" class="band" aria-label="Gaps">
-        <div class="section-rule">
-          <h2>Gaps</h2>
-          <span class="section-note">Stories covered mostly by one side.</span>
-        </div>
-        <div class="card-grid">
-          @for (story of blindspotStories; track story.id) {
-            <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story }"></ng-container>
-          }
-        </div>
-      </section>
+    @if (underLeadStories.length > 0) {
+      <div class="board-follow">
+        @for (story of underLeadStories; track story.id) {
+          <div class="follow-row">
+            <div class="follow-copy">
+              @if (deskFor(story); as desk) {
+                <a class="kicker" [routerLink]="['/']" [queryParams]="{ topic: desk.id }">{{ desk.label }}</a>
+              }
+              <a class="follow-title" [routerLink]="['/stories', story.id]">{{ story.title }}</a>
+              <app-bias-bar [distribution]="story.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
+            </div>
+            @if (showImage(story)) {
+              <a
+                class="follow-photo"
+                [routerLink]="['/stories', story.id]"
+                tabindex="-1"
+                aria-hidden="true"
+              >
+                <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
+              </a>
+            }
+          </div>
+        }
+      </div>
     }
+    </div>
+
+    @if (todayStories.length > 0) {
+      <aside class="board-today" aria-label="Today">
+        <h2 class="board-heading">Today</h2>
+        <p class="today-count">{{ pageStoryLabel }}</p>
+        <ol class="today-list">
+          @for (story of todayStories; track story.id; let first = $first) {
+            <li>
+              <a class="today-row" [routerLink]="['/stories', story.id]">
+                <span class="today-title">{{ story.title }}</span>
+                @if (first && story.summary) {
+                  <span class="today-summary">{{ story.summary }}</span>
+                }
+                @if (!first) {
+                  @if (sourceLine(story); as line) {
+                    <span class="source-line">{{ line }}</span>
+                  }
+                }
+              </a>
+            </li>
+          }
+        </ol>
+      </aside>
+    }
+    </div>
+    </div>
 
     @for (block of topicBlocks; track block.id) {
       <section class="band topic-block" [attr.aria-label]="block.label">
@@ -94,6 +136,8 @@
         }
       </section>
     }
+
+    <ng-container *ngTemplateOutlet="watchBand" />
 
     @if (storySegments.length > 0) {
       <section class="band" aria-label="More stories">
@@ -153,6 +197,7 @@
     </section>
   }
 
+  <div class="latest-pair">
   <section class="band" aria-label="Latest">
     <div class="section-rule">
       <h2>Latest</h2>
@@ -203,6 +248,63 @@
       </ul>
     }
   </section>
+  <section class="band similar-topics" aria-label="Similar News Topics">
+    <div class="section-rule">
+      <h2>Similar News Topics</h2>
+    </div>
+    @if (followError) {
+      <p class="similar-error" role="alert">{{ followError }}</p>
+    }
+    <ul class="similar-list">
+      @for (topic of similarTopics; track topic.id) {
+        <li class="similar-row">
+          <a class="similar-link" [routerLink]="['/']" [queryParams]="{ topic: topic.id }">
+            <span class="similar-mark">
+              <app-topic-mark [id]="topic.id" [size]="22" />
+            </span>
+            <span class="similar-label">{{ topic.label }}</span>
+          </a>
+          <button
+            type="button"
+            class="similar-add"
+            [class.is-followed]="isFollowed(topic.id)"
+            [attr.aria-label]="followLabel(topic)"
+            [attr.aria-pressed]="isFollowed(topic.id)"
+            [disabled]="followingId !== null"
+            [attr.aria-busy]="followingId === topic.id"
+            (click)="follow(topic)"
+          >
+            @if (isFollowed(topic.id)) {
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M6 12.5 10.2 16.5 18 8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 5.25v13.5M5.25 12h13.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                />
+              </svg>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+  </div>
+  @if (stories.length === 0) {
+    <ng-container *ngTemplateOutlet="watchBand" />
+  }
 </section>
 
 <ng-template #feedSegment let-segment>
@@ -256,4 +358,10 @@
       <p class="source-line">{{ line }}</p>
     }
   </a>
+</ng-template>
+
+<ng-template #watchBand>
+  @if (showWatch) {
+    <app-watch-shelf [clips]="clips" />
+  }
 </ng-template>

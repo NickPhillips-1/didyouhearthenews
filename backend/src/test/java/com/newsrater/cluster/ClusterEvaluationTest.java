@@ -31,6 +31,8 @@ import org.springframework.jdbc.support.KeyHolder;
         "news-rater.flags.image-backfill=false",
         "news-rater.flags.ingest=false",
         "news-rater.flags.cluster=false",
+        "news-rater.flags.watch=false",
+        "news-rater.flags.watch-seed=false",
         "server.port=0"
 })
 class ClusterEvaluationTest {
@@ -210,6 +212,100 @@ class ClusterEvaluationTest {
         assertThat(text("SELECT title FROM PUBLIC.fact_article WHERE url = 'https://www.reuters.com/cluster/long'"))
                 .isEqualTo(headline);
         assertThat(key).isPositive();
+    }
+
+    @Test
+    void reviewAllRejectsPendingHoldsAndLeavesTheStory() {
+        grant("cluster-reuters", "Reuters", "https://www.reuters.com/cluster/aviation");
+        grant("cluster-politico", "Politico", "https://www.politico.com/cluster/social");
+        insertArticle("cluster-reuters", "https://www.reuters.com/cluster/aviation-all",
+                "Senate passes the aviation safety bill", Instant.parse("2026-03-01T12:00:00Z"));
+        insertArticle("cluster-politico", "https://www.politico.com/cluster/social-all",
+                "Senate passes a social-media bill", Instant.parse("2026-03-01T17:00:00Z"));
+        pipeline.run();
+        assertThat(reviews.queue()).hasSize(1);
+        assertThat(reviews.rejectAll("local")).isEqualTo(1);
+        assertThat(reviews.queue()).isEmpty();
+        assertThat(text("""
+                SELECT m.state FROM cluster.fact_membership m
+                JOIN ingest.fact_article f ON f.article_key = m.article_key
+                WHERE f.headline = 'Senate passes a social-media bill'
+                """)).isEqualTo("REJECTED");
+        assertThat(countWhere("PUBLIC.dim_story", "title = 'Senate passes the aviation safety bill'")).isEqualTo(1);
+        assertThat(countWhere("PUBLIC.fact_article", "title = 'Senate passes a social-media bill'")).isZero();
+    }
+
+    @Test
+    void ghanaFashionAndNvidiaDoNotShareOnePublicStory() {
+        String fashion = "How Ghanaian designer Kwame Adusei is shaping luxury fashion";
+        String nvidia = "Ex. FBI Dir.: Nvidia is 'way too big to be this ignorant to national security'";
+        grant("cluster-vogue", "Vogue", "https://www.vogue.com/cluster/ghana-fashion");
+        grant("cluster-foxnews", "Fox News", "https://www.foxnews.com/cluster/nvidia-security");
+        insertArticle(
+                "cluster-vogue",
+                "https://www.vogue.com/cluster/ghana-fashion",
+                fashion,
+                Instant.parse("2026-03-02T10:00:00Z"));
+        insertArticle(
+                "cluster-foxnews",
+                "https://www.foxnews.com/cluster/nvidia-security",
+                nvidia,
+                Instant.parse("2026-03-02T16:00:00Z"));
+        pipeline.run();
+        reviews.queue().stream()
+                .filter(item -> nvidia.equals(item.headline()))
+                .findFirst()
+                .ifPresent(item -> assertThat(reviews.approve(item.membershipId(), "local")).isTrue());
+        Integer shared = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM PUBLIC.dim_story s
+                WHERE EXISTS (
+                    SELECT 1 FROM PUBLIC.fact_article a
+                    WHERE a.story_key = s.story_key AND a.title = ?
+                ) AND EXISTS (
+                    SELECT 1 FROM PUBLIC.fact_article a
+                    WHERE a.story_key = s.story_key AND a.title = ?
+                )
+                """, Integer.class, fashion, nvidia);
+        assertThat(shared).isZero();
+    }
+
+    @Test
+    void vanceRealityDoesNotAbsorbUnrelatedHeadlines() {
+        String vance = "JD Vance faces an uncomfortable new reality ahead of 2028";
+        List<String> unrelated = List.of(
+                "China tested a new space weapon, Pentagon says",
+                "Spanish voters reflect on their choices ahead of elections",
+                "EXCLUSIVE: Christian convert faces possible execution in Egypt as US lawmakers demand his freedom",
+                "Hegseth Faces a Battle Over His Budget Request as Political Reality Shifts",
+                "Democrats’ 2028 Presidential Primary Has a Wild-Card State",
+                "Rep. Ro Khanna says Vance personally called Nvidia’s board to push for Huang’s reinstatement");
+        grant("cluster-cnn", "CNN", "https://www.cnn.com/cluster/vance-reality");
+        Instant start = Instant.parse("2026-03-02T10:00:00Z");
+        insertArticle("cluster-cnn", "https://www.cnn.com/cluster/vance-reality", vance, start);
+        for (int i = 0; i < unrelated.size(); i++) {
+            insertArticle(
+                    "cluster-cnn",
+                    "https://www.cnn.com/cluster/vance-unrelated-" + i,
+                    unrelated.get(i),
+                    start.plusSeconds(3600L * (i + 1)));
+        }
+        pipeline.run();
+        reviews.queue().stream()
+                .filter(item -> unrelated.contains(item.headline()))
+                .forEach(item -> assertThat(reviews.approve(item.membershipId(), "local")).isTrue());
+        for (String other : unrelated) {
+            Integer shared = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM PUBLIC.dim_story s
+                    WHERE EXISTS (
+                        SELECT 1 FROM PUBLIC.fact_article a
+                        WHERE a.story_key = s.story_key AND a.title = ?
+                    ) AND EXISTS (
+                        SELECT 1 FROM PUBLIC.fact_article a
+                        WHERE a.story_key = s.story_key AND a.title = ?
+                    )
+                    """, Integer.class, vance, other);
+            assertThat(shared).as(other).isZero();
+        }
     }
 
     @Test

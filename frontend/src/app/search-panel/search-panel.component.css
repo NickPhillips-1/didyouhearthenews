@@ -30,7 +30,7 @@
   display: flex;
   flex-direction: column;
   width: min(640px, 100%);
-  max-height: min(560px, calc(100vh - 128px));
+  max-height: min(560px, calc(100dvh - 128px));
   overflow: hidden;
   background: var(--color-bg-surface);
   border-radius: 16px;
@@ -211,6 +211,10 @@
   .search-layer {
     padding: 72px 16px 16px;
     bottom: var(--tab-bar-space, 0px);
+  }
+
+  .search-panel {
+    max-height: min(560px, calc(100dvh - var(--tab-bar-space, 0px) - 88px));
   }
 }
 

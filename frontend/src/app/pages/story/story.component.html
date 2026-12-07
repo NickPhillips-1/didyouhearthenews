@@ -69,6 +69,12 @@
                 <dt>Center</dt>
                 <dd>{{ details.center }}</dd>
               </div>
+              @if (details.untracked > 0) {
+                <div>
+                  <dt>Untracked</dt>
+                  <dd>{{ details.untracked }}</dd>
+                </div>
+              }
               <div>
                 <dt>Last Updated</dt>
                 <dd>{{ details.updated }}</dd>

@@ -19,6 +19,9 @@ export interface Topic {
 /** Query value is omitted for this id so the default URL stays clean. */
 export const FOR_YOU_TOPIC_ID = 'all';
 
+/** Popular desks in the onboarding choose step. */
+export const POPULAR_DESK_IDS = ['technology', 'world', 'science', 'climate', 'business', 'health'];
+
 export const TOPICS: Topic[] = [
   { id: FOR_YOU_TOPIC_ID, label: 'For you', keywords: [], groups: [] },
   topic('us', 'U.S.', [
@@ -201,6 +204,16 @@ export const TOPICS: Topic[] = [
   ])
 ];
 
+/** Every desk a reader can choose. Popular desks lead, then the rest of the catalog. */
+export function onboardingDesks(): Topic[] {
+  const desks = TOPICS.filter((topic) => topic.id !== FOR_YOU_TOPIC_ID);
+  const popular = new Set<string>(POPULAR_DESK_IDS);
+  const leading = POPULAR_DESK_IDS
+    .map((id) => desks.find((topic) => topic.id === id))
+    .filter((topic): topic is Topic => topic != null);
+  return leading.concat(desks.filter((topic) => !popular.has(topic.id)));
+}
+
 /** Unknown topic ids show every story. An unknown subtopic falls back to its chip. */
 export function storyMatchesTopic(title: string, topicId: string, subtopicId?: string | null): boolean {
   const topic = TOPICS.find((item) => item.id === topicId);
@@ -215,6 +228,42 @@ export function storyMatchesTopic(title: string, topicId: string, subtopicId?: s
 /** Best-matching desk for a mixed front page. Longer keywords win. */
 export function storyTopic(title: string): Topic | undefined {
   return bestKeywordMatch(title, TOPICS.filter((item) => item.keywords.length > 0));
+}
+
+/** Desks ranked by coverage on the current list. For you and U.S. stay off this list. */
+export function trendingDesks(stories: { title: string; articleCount: number }[]): Topic[] {
+  const skipped = new Set([FOR_YOU_TOPIC_ID, 'us']);
+  const scores = new Map<string, number>();
+  for (const story of stories) {
+    const topic = storyTopic(story.title);
+    if (!topic || skipped.has(topic.id)) {
+      continue;
+    }
+    scores.set(topic.id, (scores.get(topic.id) ?? 0) + story.articleCount);
+  }
+  return TOPICS
+    .filter((topic) => !skipped.has(topic.id) && (scores.get(topic.id) ?? 0) > 0)
+    .sort((left, right) => {
+      const byScore = (scores.get(right.id) ?? 0) - (scores.get(left.id) ?? 0);
+      if (byScore !== 0) {
+        return byScore;
+      }
+      return TOPICS.indexOf(left) - TOPICS.indexOf(right);
+    })
+    .slice(0, 5);
+}
+
+/** Catalog-ordered ids after following or unfollowing one desk. */
+export function toggleFollowedTopicIds(topicIds: string[], topicId: string): string[] {
+  const chosen = new Set(topicIds);
+  if (chosen.has(topicId)) {
+    chosen.delete(topicId);
+  } else {
+    chosen.add(topicId);
+  }
+  return TOPICS
+    .filter((item) => item.id !== FOR_YOU_TOPIC_ID && chosen.has(item.id))
+    .map((item) => item.id);
 }
 
 /** Best-matching subtopic once the reader is already inside a desk. */
