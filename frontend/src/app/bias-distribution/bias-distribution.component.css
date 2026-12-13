@@ -233,6 +233,10 @@ h3,
 }
 
 .layer {
+  /* Portaled to document.body in TS, so story-page tokens are not inherited. */
+  --story-ink: var(--color-text);
+  --story-hairline: var(--color-hairline);
+  --story-focus: var(--color-focus-ring);
   position: fixed;
   z-index: 100;
   inset: 0;

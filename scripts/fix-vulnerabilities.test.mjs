@@ -17,6 +17,23 @@ import {
 
 const fixture = fs.readFileSync(new URL('./fixtures/vulnerability-paste.txt', import.meta.url), 'utf8')
 
+test('parse a cross-spawn Dependabot paste', () => {
+  const alerts = parseAlerts([
+    'cross-spawn: Command injection on Windows when spawning batch files #95',
+    'Critical',
+    'Development',
+    'Transitive',
+    'Opened 1 minute ago',
+    '· Detected in cross-spawn (npm)',
+    '· frontend/package-lock.json'
+  ].join('\n'))
+  assert.equal(alerts.length, 1)
+  assert.equal(alerts[0].number, 95)
+  assert.equal(alerts[0].name, 'cross-spawn')
+  assert.equal(alerts[0].relationship, 'transitive')
+  assert.equal(alerts[0].manifest, 'frontend/package-lock.json')
+})
+
 test('parse a hyphen bullet the same way as the GitHub middle dot', () => {
   const alerts = parseAlerts([
     'tar path traversal #12',

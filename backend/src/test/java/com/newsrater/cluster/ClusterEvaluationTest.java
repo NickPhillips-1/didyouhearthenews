@@ -33,6 +33,8 @@ import org.springframework.jdbc.support.KeyHolder;
         "news-rater.flags.cluster=false",
         "news-rater.flags.watch=false",
         "news-rater.flags.watch-seed=false",
+        "news-rater.flags.office=false",
+        "news-rater.flags.office-seed=false",
         "server.port=0"
 })
 class ClusterEvaluationTest {

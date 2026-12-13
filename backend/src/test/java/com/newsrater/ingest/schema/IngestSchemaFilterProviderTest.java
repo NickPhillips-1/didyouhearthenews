@@ -29,6 +29,9 @@ class IngestSchemaFilterProviderTest {
         Table watch = new Table();
         watch.setName("clip");
         watch.setSchema("watch");
+        Table office = new Table();
+        office.setName("holder");
+        office.setSchema("OFFICE");
         Table outlet = new Table();
         outlet.setName("dim_outlet");
 
@@ -51,6 +54,7 @@ class IngestSchemaFilterProviderTest {
             assertThat(filter.includeTable(ingest)).isFalse();
             assertThat(filter.includeTable(cluster)).isFalse();
             assertThat(filter.includeTable(watch)).isFalse();
+            assertThat(filter.includeTable(office)).isFalse();
             assertThat(filter.includeTable(outlet)).isTrue();
             assertThat(filter.includeSequence(leanSequence)).isFalse();
             assertThat(filter.includeSequence(publicSequence)).isTrue();

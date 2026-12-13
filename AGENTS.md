@@ -20,9 +20,9 @@ A change is done when the check that defines it passes.
 
 | Work | Path | Call |
 | --- | --- | --- |
-| HTTP from the UI | `frontend/src/app/story-api.service.ts` and `frontend/src/app/account-api.service.ts` | `list`, `get`, `create`, `feed`, `watch`; `me`, `signup`, `login`, `onboarding`, `finish`, `logout` |
+| HTTP from the UI | `frontend/src/app/story-api.service.ts` and `frontend/src/app/account-api.service.ts` | `list`, `get`, `create`, `feed`, `watch`, `office`; `me`, `signup`, `login`, `onboarding`, `finish`, `logout` |
 | Screens | `frontend/src/app/pages/` and the components next to them | `StoryApiService` or `AccountApiService` |
-| HTTP in | `backend/.../controller/` | `StoryController` → `StoryService`, `FeedController` → `IngestFeedService`, `WatchController` → `WatchService`, and `AccountController` → `AccountService` |
+| HTTP in | `backend/.../controller/` | `StoryController` → `StoryService`, `FeedController` → `IngestFeedService`, `WatchController` → `WatchService`, `OfficeController` → `OfficeService`, and `AccountController` → `AccountService` |
 | Create, fetch, bias, summary | `backend/.../service/` | repositories and each other |
 | Rows | `backend/.../model/`, `repository/` | not from controllers |
 | Wire shapes | Java records in `dto/` and `frontend/src/app/models.ts` | change both in the same commit |
@@ -69,7 +69,7 @@ PR body: `.github/pull_request_template.md`.
 
 - Babysit CI and review threads with `.cursor/skills/babysit-pr` (pstack babysit). Do not merge from babysit.
 - Ship with `.cursor/skills/ship-pr` (pstack shipping). An independent verifier runs `verify-news-rater` against parent and head and posts `PASS`, `PASS+NOTES`, or `FAIL`. Reuse a verdict only when `git patch-id` still matches. Land bottom-up with `gh pr merge --squash`.
-- Close a pasted GitHub dependency-alert list with `.cursor/skills/fix-vulnerabilities`.
+- Close a pasted GitHub dependency-alert list with `scripts/fix-vulnerabilities.sh` (see `.cursor/skills/fix-vulnerabilities`).
 - Workers follow pstack `poteto-mode` `worker.md`. Model choices stay in the user rule `pstack-models.mdc`. Do not copy those skills into this repo.
 - `/blast-radius` when a change is safe only because something else is true. `/interrogate` for a second look at a diff or design. `/benchmark-checklist` before quoting a performance number.
 - `/loop` rechecks CI or review. Autopilot-stack may prepare a PR a person lands. Do not arm Autopilot-full until `verify-news-rater` has been run on the change.

@@ -36,15 +36,16 @@ Standalone components only. `HttpClient` and the router are provided in `app.con
 
 | Path | Role |
 | --- | --- |
-| `src/app/story-api.service.ts` | HTTP client for stories, the feed, cluster review, and Watch. Base path `/api/stories`. |
+| `src/app/story-api.service.ts` | HTTP client for stories, the feed, cluster review, Watch, and the office roster. Base path `/api/stories`. |
 | `src/app/account-api.service.ts` | HTTP client for the reader session. `me`, `signup`, `login`, `onboarding`, `finish`, `logout`. |
-| `src/app/models.ts` | `Story`, `StorySummary`, `Article`, `BiasDistribution`, `CreateStoryRequest`, `Account`, `WatchClip`. |
-| `src/app/app.routes.ts` | `''` → home, `stories/:id` → story, `rating-system` → how we label coverage, `**` → home. |
+| `src/app/models.ts` | `Story`, `StorySummary`, `Article`, `BiasDistribution`, `CreateStoryRequest`, `Account`, `WatchClip`, `OfficeRoster`. |
+| `src/app/app.routes.ts` | `''` → home, `stories/:id` → story, `rating-system` → how we label coverage, `office` → who serves, `office/:branch` → one branch, `**` → home. |
 | `src/app/shell/` | App chrome. Following or Topics, then Trending from `list()`. |
 | `src/app/pages/home/` | Front page. The Watch shelf sits under the lead on For you. |
 | `src/app/watch-shelf/` | Performance cards and the play dialog. |
 | `src/app/pages/story/` | One story and its articles. |
 | `src/app/pages/rating-system/` | Static page explaining outlet labels and the coverage bar. |
+| `src/app/pages/office/` | Who serves. Three equal branches from `StoryApiService.office()`. |
 | `src/app/bias-bar/` | Left / Center / Right bar. |
 | `src/app/article-card/outlet-skins.ts` | Logo path for a domain that has a mark on file. |
 | `src/styles.css` | Shared styles. Component CSS stays next to the component. |
@@ -60,6 +61,7 @@ Do not call `HttpClient` from components. Story calls go through `StoryApiServic
 - `create(request): Observable<Story>` — `{ title?: string; urls: string[] }`
 - `feed(): Observable<FeedItem[]>`
 - `watch(): Observable<WatchClip[]>`
+- `office(): Observable<OfficeRoster>`
 
 Account calls go through `AccountApiService`. `me`, `signup`, `login`, `onboarding`, and `finish` write the `account` signal. `logout` clears it. `me()` runs once at startup; a 204 sets null. Calls use `withCredentials: true`. Signup, login, and onboarding bodies are sent inline and are not interfaces in `models.ts`.
 

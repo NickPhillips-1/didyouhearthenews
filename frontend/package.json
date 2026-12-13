@@ -63,6 +63,10 @@
     },
     "ignore-walk": {
       "minimatch": "11.0.9"
-    }
+    },
+    "cross-spawn": "7.1.2",
+    "websocket-driver": "0.8.3",
+    "tar": "8.1.5",
+    "terser": "5.51.4"
   }
 }

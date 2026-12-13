@@ -1,0 +1,54 @@
+@if (drawable) {
+  <figure class="chart">
+    <div class="chart-arc">
+      <svg [attr.viewBox]="'0 0 ' + width + ' ' + height" aria-hidden="true">
+        @for (dot of dots(); track $index) {
+          <g class="seat-spot" (mouseenter)="show($event, dot)" (mouseleave)="hide()">
+            <circle class="seat-hit" [attr.cx]="dot.x" [attr.cy]="dot.y" [attr.r]="hitRadius" />
+            <circle
+              [attr.cx]="dot.x"
+              [attr.cy]="dot.y"
+              [attr.r]="dotRadius"
+              [attr.class]="'seat ' + dot.tone"
+            />
+          </g>
+        }
+      </svg>
+      @if (tip) {
+        <div class="tip" role="tooltip" [style.left.px]="tip.x" [style.top.px]="tip.y">
+          @if (tip.imageUrl) {
+            <img class="tip-photo" [src]="tip.imageUrl" alt="" (error)="hideImage()" />
+          } @else if (tip.initials) {
+            <span class="tip-photo missing" aria-hidden="true">{{ tip.initials }}</span>
+          }
+          <div class="tip-copy">
+            <p class="tip-name">{{ tip.name }}</p>
+            @if (tip.meta) {
+              <p class="tip-meta">{{ tip.meta }}</p>
+            }
+          </div>
+        </div>
+      }
+      <div class="chart-center">
+        <p class="chart-total">{{ chamber.votingSeats }}</p>
+        <p class="chart-caption">{{ caption() }}</p>
+      </div>
+    </div>
+    <figcaption>
+      <ul class="legend">
+        @for (party of chamber.parties; track party.party) {
+          <li>
+            <span class="swatch {{ tone(party.party) }}" aria-hidden="true"></span>
+            {{ label(party.party, party.count) }}
+          </li>
+        }
+      </ul>
+      <p class="majority">{{ majorityLine() }}</p>
+      @if (vacantLine(); as vacant) {
+        <p class="vacant">{{ vacant }}</p>
+      }
+    </figcaption>
+  </figure>
+} @else {
+  <p class="partial">{{ partialLine() }}</p>
+}

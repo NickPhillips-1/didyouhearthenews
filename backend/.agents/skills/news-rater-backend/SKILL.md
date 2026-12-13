@@ -39,7 +39,7 @@ Package `com.newsrater`:
 
 | Layer | Role |
 | --- | --- |
-| `controller` | HTTP only. `StoryController` at `/api/stories`. `FeedController` serves `GET /api/feed`. `WatchController` serves `GET /api/watch`. `AccountController` → `AccountService`. |
+| `controller` | HTTP only. `StoryController` at `/api/stories`. `FeedController` serves `GET /api/feed`. `WatchController` serves `GET /api/watch`. `OfficeController` serves `GET /api/office`. `AccountController` → `AccountService`. |
 | `service` | Orchestration, fetch, matching, bias math, summarization. |
 | `repository` | Spring Data JPA. |
 | `model` | JPA entities and enums. |
@@ -53,6 +53,8 @@ Constructor injection. No field `@Autowired`.
 `FeedController` serves `GET /api/feed`.
 
 `WatchController` serves `GET /api/watch`. `WatchClipDto` is `videoId`, `seriesCode`, `seriesName`, `title`, `watchUrl`, `embedUrl`, `imageUrl`, `publishedAt`. The shelf is two clips per series, performances and political programs together. A clip is not a story and has no outlet lean. `WatchService` reads schema `watch`. The scheduler polls while `news-rater.flags.watch` is on. `news-rater.flags.watch-seed` inserts one checked-in clip for a series that has no row.
+
+`OfficeController` serves `GET /api/office`. `OfficeRosterDto` is `syncedAt`, `holders`, `chambers`. A holder is `id`, `body`, `office`, `name`, `party`, `state`, `district`, `since`, `imageUrl`. `party` is the official roster label, or null. It is not an outlet lean and it is not a caucus. A chamber is `body`, `votingSeats`, `seatedVoting`, `vacant`, `nonVoting`, `complete`, `majorityParty`, `majorityThreshold`, `parties`, `nonVotingParties`. `majorityParty` is null unless that chamber is complete and one party reaches the threshold. `vacant` is zero unless the chamber is complete. `OfficeService` reads schema `office`. The scheduler polls while `news-rater.flags.office` is on. A failed fetch or a short page leaves the last good rows. `news-rater.flags.office-seed` inserts the checked-in roster when the table is empty. House and Senate refresh needs `news-rater.congress.api-key`. Empty skips Congress.
 
 `StoryController` at `/api/stories`:
 

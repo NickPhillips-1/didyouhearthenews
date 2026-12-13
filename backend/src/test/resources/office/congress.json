@@ -1,0 +1,40 @@
+{
+  "members": [
+    {
+      "bioguideId": "S000148",
+      "name": "Schumer, Charles E.",
+      "partyName": "Democratic",
+      "state": "New York",
+      "terms": { "item": { "chamber": "Senate", "startYear": 1999 } },
+      "updateDate": "2026-01-03T00:00:00Z"
+    },
+    {
+      "bioguideId": "J000299",
+      "depiction": { "imageUrl": "https://www.congress.gov/img/member/j000299.jpg" },
+      "district": 4,
+      "name": "Johnson, Mike",
+      "partyName": "Republican",
+      "state": "Louisiana",
+      "terms": {
+        "item": [
+          { "chamber": "House of Representatives", "startYear": 2017 }
+        ]
+      }
+    },
+    {
+      "bioguideId": "K000000",
+      "district": 0,
+      "name": "Kennedy, Robert F., Jr.",
+      "partyName": "Independent",
+      "state": "Puerto Rico",
+      "terms": { "item": { "chamber": "House of Representatives", "startYear": 2025 } }
+    },
+    {
+      "bioguideId": "not-an-id",
+      "name": "Skipped, Person",
+      "state": "Ohio",
+      "district": 1
+    }
+  ],
+  "pagination": { "next": null }
+}

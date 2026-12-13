@@ -121,6 +121,45 @@ export interface ClusterReview {
   sharedEntities: string[];
 }
 
+/** Seated federal roster. Party is the official label, not an outlet lean. */
+export interface OfficeRoster {
+  syncedAt: string | null;
+  holders: OfficeHolder[];
+  chambers: OfficeChamber[];
+}
+
+/** Senate or House counts. Majority is null unless the snapshot is complete and one party clears the threshold. */
+export interface OfficeChamber {
+  body: string;
+  votingSeats: number;
+  seatedVoting: number;
+  vacant: number;
+  nonVoting: number;
+  complete: boolean;
+  majorityParty: string | null;
+  majorityThreshold: number;
+  parties: OfficePartyCount[];
+  nonVotingParties: OfficePartyCount[];
+}
+
+/** One roster party. Not a caucus and not an outlet lean. */
+export interface OfficePartyCount {
+  party: string;
+  count: number;
+}
+
+export interface OfficeHolder {
+  id: string;
+  body: string;
+  office: string;
+  name: string;
+  party: string | null;
+  state: string | null;
+  district: string | null;
+  since: string | null;
+  imageUrl: string | null;
+}
+
 /** Signed-in reader. topicIds are top-level desks, in topics.ts order. */
 export interface Account {
   email: string;

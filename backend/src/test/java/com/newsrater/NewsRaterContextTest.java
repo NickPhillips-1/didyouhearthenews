@@ -17,6 +17,8 @@ import org.springframework.test.context.ActiveProfiles;
         "news-rater.flags.ingest=false",
         "news-rater.flags.watch=false",
         "news-rater.flags.watch-seed=false",
+        "news-rater.flags.office=false",
+        "news-rater.flags.office-seed=false",
         "server.port=0"
 })
 class NewsRaterContextTest {
@@ -36,6 +38,8 @@ class NewsRaterContextTest {
         assertThat(flags.isCluster()).isFalse();
         assertThat(flags.isWatch()).isFalse();
         assertThat(flags.isWatchSeed()).isFalse();
+        assertThat(flags.isOffice()).isFalse();
+        assertThat(flags.isOfficeSeed()).isFalse();
         assertThat(stories.count()).isZero();
         Integer leanSamples = new JdbcTemplate(dataSource).queryForObject("""
                 SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
@@ -66,5 +70,7 @@ class CanaryIngestFlagTest {
         assertThat(flags.isCluster()).isFalse();
         assertThat(flags.isWatch()).isFalse();
         assertThat(flags.isWatchSeed()).isFalse();
+        assertThat(flags.isOffice()).isFalse();
+        assertThat(flags.isOfficeSeed()).isFalse();
     }
 }
