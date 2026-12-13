@@ -20,7 +20,7 @@ public class FeatureFlags {
     /** Poll approved sources. The main file turns this on. Canary keeps it off. The field default stays off. */
     private boolean ingest = false;
 
-    /** Cluster ingest headlines. Off in the field, the main file, and canary until an operator turns it on. */
+    /** Cluster ingest headlines. The field default stays off. The main file turns it on. Canary keeps it off. */
     private boolean cluster = false;
 
     /** Poll the Watch series feeds. Off until application.properties turns it on. Canary keeps it off. */

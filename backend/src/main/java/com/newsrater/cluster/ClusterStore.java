@@ -1,5 +1,6 @@
 package com.newsrater.cluster;
 
+import com.newsrater.service.ArticleFetchService;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -71,6 +72,37 @@ public class ClusterStore {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM PUBLIC.fact_article WHERE url = ?", Integer.class, url);
         return count != null && count > 0;
+    }
+
+    /**
+     * Copies a granted feed photo onto a clustered article that has none.
+     * A logo, pixel, or share default stays off the card. Pages are not fetched.
+     */
+    public int copyClusteredPhotos() {
+        List<MissingPhoto> missing = new ArrayList<>();
+        jdbc.query("""
+                SELECT a.article_key, f.image_url
+                FROM PUBLIC.fact_article a
+                JOIN PUBLIC.dim_story s ON s.story_key = a.story_key AND s.origin = 'CLUSTERED'
+                JOIN ingest.dim_article d ON d.canonical_url = a.url
+                JOIN ingest.fact_article f ON f.article_key = d.article_key
+                WHERE a.image_url IS NULL
+                  AND f.image_url IS NOT NULL
+                """, rs -> {
+            String photo = ArticleFetchService.storyPhoto(rs.getString("image_url"));
+            if (photo != null) {
+                missing.add(new MissingPhoto(rs.getLong("article_key"), photo));
+            }
+        });
+        int copied = 0;
+        for (MissingPhoto photo : missing) {
+            copied += jdbc.update("""
+                    UPDATE PUBLIC.fact_article
+                    SET image_url = ?
+                    WHERE article_key = ? AND image_url IS NULL
+                    """, photo.imageUrl(), photo.articleKey());
+        }
+        return copied;
     }
 
     public Optional<String> cachedEmbedding(String contentHash) {
@@ -335,7 +367,7 @@ public class ClusterStore {
             return null;
         }
         List<PublishArticle> articles = jdbc.query("""
-                SELECT m.article_key, m.duplicate_of, a.canonical_url, fa.headline,
+                SELECT m.article_key, m.duplicate_of, a.canonical_url, fa.headline, fa.image_url,
                        f.people, f.organizations, f.places, f.object_tokens, f.action_lemma,
                        f.normalized_headline, f.content_hash, f.publisher_code, f.published_at,
                        p.name AS publisher_name
@@ -362,7 +394,8 @@ public class ClusterStore {
                 lines(rs.getString("people")),
                 lines(rs.getString("organizations")),
                 lines(rs.getString("places")),
-                instant(rs, "published_at")),
+                instant(rs, "published_at"),
+                rs.getString("image_url")),
                 Embedder.VERSION, eventKey);
         String overview = jdbc.query("""
                 SELECT overview FROM cluster.fact_briefing
@@ -608,6 +641,9 @@ public class ClusterStore {
     public record Incoming(long articleKey, String url, String publisherCode, String headline, Instant publishedAt) {
     }
 
+    private record MissingPhoto(long articleKey, String imageUrl) {
+    }
+
     public record Revoked(long articleKey, long eventKey) {
     }
 
@@ -632,7 +668,8 @@ public class ClusterStore {
             Set<String> people,
             Set<String> organizations,
             Set<String> places,
-            Instant publishedAt) {
+            Instant publishedAt,
+            String imageUrl) {
     }
 
     public record PublishSnapshot(EventHeader header, List<PublishArticle> articles, String overview) {

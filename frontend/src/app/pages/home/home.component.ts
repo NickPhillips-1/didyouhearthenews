@@ -75,7 +75,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly todayLimit = 3;
   private readonly todayMinimum = 5;
   private readonly underLeadLimit = 2;
-  private readonly latestLimit = 5;
+  private readonly latestLimit = 8;
   /** Desk bands and More stories stop here so the front page stays a finite scroll. */
   private readonly topicBlockLimit = 3;
   private readonly topicBlockStoryLimit = 6;

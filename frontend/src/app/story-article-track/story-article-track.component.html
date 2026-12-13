@@ -21,27 +21,6 @@
     }
   </div>
 
-  @if (selected; as article) {
-    <article class="lead" aria-current="true">
-      <p class="meta">
-        @if (logo(article); as src) {
-          <img class="mark" [src]="src" alt="" (error)="hideLogo(article.domain)" />
-        }
-        <span class="outlet-name">{{ article.outletName }}</span>
-        @if (when(article); as time) {
-          <time [attr.datetime]="article.publishedAt">{{ time }}</time>
-        }
-        @if (article.biasLabel) {
-          <span class="lean" [attr.data-bias]="article.bias">
-            <span class="pip" aria-hidden="true"></span>
-            {{ article.biasLabel }}
-          </span>
-        }
-      </p>
-      <a class="lead-headline" [href]="article.url" target="_blank" rel="noopener">{{ headline(article) }}</a>
-    </article>
-  }
-
   @if (visibleArticles.length === 0) {
     <p class="empty">No sources in this group.</p>
   } @else {

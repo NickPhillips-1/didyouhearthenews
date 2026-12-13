@@ -146,16 +146,8 @@ public class IngestFeedService {
 
     /** An opened briefing photo wins. A feed photo fills the row when that picture is missing. */
     private static String firstPhoto(String briefingImage, String feedImage) {
-        String briefing = storyPhoto(briefingImage);
-        return briefing != null ? briefing : storyPhoto(feedImage);
-    }
-
-    /** Share defaults and tracking pixels are not a story photo. */
-    private static String storyPhoto(String imageUrl) {
-        if (imageUrl == null || imageUrl.isBlank() || ArticleFetchService.isGenericImage(imageUrl)) {
-            return null;
-        }
-        return imageUrl;
+        String briefing = ArticleFetchService.storyPhoto(briefingImage);
+        return briefing != null ? briefing : ArticleFetchService.storyPhoto(feedImage);
     }
 
     private static Instant readInstant(OffsetDateTime value) {

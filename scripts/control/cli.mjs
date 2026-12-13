@@ -113,6 +113,7 @@ async function up() {
     'spring.h2.console.enabled=false',
     'news-rater.flags.image-backfill=false',
     'news-rater.flags.ingest=false',
+    'news-rater.flags.cluster=false',
     'news-rater.flags.watch=false',
     'news-rater.flags.watch-seed=true',
     'news-rater.flags.office=false',

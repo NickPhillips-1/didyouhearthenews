@@ -1,0 +1,545 @@
+<aside
+  #sidebar
+  class="sidebar"
+  [class.is-collapsed]="collapsedNow"
+  [class.is-resizing]="resizing"
+  [style.--sidebar-width.px]="sidebarWidth"
+  aria-label="Sections"
+  [attr.inert]="sidebarHidden ? '' : null"
+  [attr.aria-hidden]="sidebarHidden ? 'true' : null"
+>
+  <div #scroll class="sidebar-scroll">
+    <div class="sidebar-toolbar">
+      <a
+        routerLink="/"
+        class="sidebar-brand"
+        aria-label="Did you hear the news"
+        data-label="Did you hear the news"
+        (click)="closeIfOverlay()"
+      >
+        <app-brand-mark [size]="28" />
+        <span class="sidebar-name">
+          <span class="brand-mark">Did you hear</span>
+          <span class="brand-accent">the news</span>
+        </span>
+      </a>
+      @if (!reader()) {
+        <a
+          class="sidebar-auth sidebar-auth--login"
+          routerLink="/login"
+          routerLinkActive="is-current"
+          ariaCurrentWhenActive="page"
+          data-label="Log in"
+          (click)="closeIfOverlay()"
+        >
+          <span class="sidebar-auth-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M10 7V5.75A1.75 1.75 0 0 1 11.75 4h6.5A1.75 1.75 0 0 1 20 5.75v12.5A1.75 1.75 0 0 1 18.25 20h-6.5A1.75 1.75 0 0 1 10 18.25V17"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M4 12h10M11 8.75 14.25 12 11 15.25"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+          <span class="sidebar-auth-label">Log in</span>
+        </a>
+      }
+    </div>
+
+    <button
+      #searchButton
+      type="button"
+      class="sidebar-search"
+      aria-label="Search stories"
+      data-label="Search"
+      [attr.aria-expanded]="searchOpenNow"
+      (click)="openSearch()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.75" />
+        <path
+          d="M15.5 15.5 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+        />
+      </svg>
+      <span class="sidebar-search-label">Search</span>
+    </button>
+
+    @if (!reader()) {
+      <a
+        class="sidebar-auth sidebar-auth--signup"
+        routerLink="/signup"
+        routerLinkActive="is-current"
+        ariaCurrentWhenActive="page"
+        data-label="Sign up"
+        (click)="closeIfOverlay()"
+      >
+        <span class="sidebar-auth-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="10" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.75" />
+            <path
+              d="M4.25 19c.7-2.7 2.7-4.15 5.75-4.15 1.15 0 2.2.25 3.1.7"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+            <path
+              d="M17.5 11.5v6M14.5 14.5h6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
+        <span class="sidebar-auth-label">Sign up</span>
+      </a>
+    }
+
+    <nav class="sidebar-nav" aria-label="Primary">
+      <button
+        type="button"
+        class="sidebar-link"
+        [class.is-current]="forYou.id === selectedTopicNow"
+        [attr.aria-pressed]="forYou.id === selectedTopicNow"
+        [attr.data-label]="forYou.label"
+        (click)="selectTopic(forYou)"
+      >
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="3.25" fill="none" stroke="currentColor" stroke-width="1.75" />
+            <path
+              d="M5.5 19.25c.8-3.1 3.1-4.75 6.5-4.75s5.7 1.65 6.5 4.75"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
+        <span class="sidebar-label">{{ forYou.label }}</span>
+      </button>
+      <a
+        routerLink="/office"
+        routerLinkActive="is-current"
+        ariaCurrentWhenActive="page"
+        class="sidebar-link"
+        data-label="Who serves"
+      >
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 20h16" />
+            <path d="M6 20V10.5M10 20V10.5M14 20V10.5M18 20V10.5" />
+            <path d="M3.5 10.5 12 4.5l8.5 6" />
+          </svg>
+        </span>
+        <span class="sidebar-label">Who serves</span>
+      </a>
+    </nav>
+
+    <section class="sidebar-section" [attr.aria-label]="deskSectionLabel()">
+      <h2 class="sidebar-heading">{{ deskSectionLabel() }}</h2>
+      @for (topic of railTopics(); track topic.id) {
+        <div class="sidebar-desk">
+          <button
+            type="button"
+            class="sidebar-link"
+            [class.is-current]="topic.id === selectedTopicNow"
+            [attr.aria-pressed]="topic.id === selectedTopicNow"
+            [attr.data-label]="topic.label"
+            (click)="selectTopic(topic)"
+          >
+            <app-topic-mark [id]="topic.id" />
+            <span class="sidebar-label">{{ topic.label }}</span>
+          </button>
+          @if (reader()) {
+            <button
+              type="button"
+              class="sidebar-follow is-followed"
+              [attr.aria-label]="'Unfollow ' + topic.label"
+              aria-pressed="true"
+              [disabled]="followingId() !== null"
+              [attr.aria-busy]="followingId() === topic.id"
+              (click)="unfollowDesk(topic, $event)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M6 12.5 10.2 16.5 18 8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          }
+        </div>
+      }
+      @if (hasMoreTopics()) {
+        <button
+          #moreTopicsButton
+          type="button"
+          class="sidebar-link sidebar-more"
+          [class.is-current]="moreTopicCurrent()"
+          [attr.aria-expanded]="moreTopicsOpen"
+          aria-haspopup="menu"
+          aria-controls="more-topics-menu"
+          data-label="More"
+          (click)="toggleMoreTopics($event)"
+          (focusout)="onMoreTopicsFocusOut($event)"
+        >
+          <span class="sidebar-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+              <circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <span class="sidebar-label">More</span>
+          <span class="sidebar-chevron" aria-hidden="true"></span>
+        </button>
+      }
+    </section>
+    @if (trendingTopics().length) {
+      <section class="sidebar-section" aria-label="Trending">
+        <h2 class="sidebar-heading">Trending</h2>
+        @for (topic of trendingTopics(); track topic.id) {
+          <div class="sidebar-desk">
+            <button
+              type="button"
+              class="sidebar-link"
+              [class.is-current]="topic.id === selectedTopicNow"
+              [attr.aria-pressed]="topic.id === selectedTopicNow"
+              [attr.data-label]="topic.label"
+              (click)="selectTopic(topic)"
+            >
+              <app-topic-mark [id]="topic.id" />
+              <span class="sidebar-label">{{ topic.label }}</span>
+            </button>
+            <button
+              type="button"
+              class="sidebar-follow"
+              [attr.aria-label]="'Follow ' + topic.label + ' in Trending'"
+              [disabled]="followingId() !== null"
+              [attr.aria-busy]="followingId() === topic.id"
+              (click)="followFromTrending(topic, $event)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 5.25v13.5M5.25 12h13.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        }
+      </section>
+    }
+  </div>
+
+  <div class="sidebar-foot">
+    @if (reader()) {
+      <a
+        routerLink="/account"
+        routerLinkActive="is-current"
+        ariaCurrentWhenActive="page"
+        class="account-button"
+        data-label="Account"
+        (click)="goToAccount()"
+      >
+        <span class="account-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.75" />
+            <circle cx="12" cy="10.1" r="2.35" fill="none" stroke="currentColor" stroke-width="1.75" />
+            <path
+              d="M7.7 16.8c.6-1.8 2.15-2.75 4.3-2.75s3.7.95 4.3 2.75"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
+        <span class="account-label">Account</span>
+      </a>
+    }
+    <div class="sidebar-foot-actions">
+      <button
+        type="button"
+        class="sidebar-toggle"
+        [attr.aria-label]="collapsedNow ? 'Expand sidebar' : 'Collapse sidebar'"
+        [attr.data-label]="collapsedNow ? 'Expand sidebar' : 'Collapse sidebar'"
+        [attr.aria-expanded]="!collapsedNow"
+        (click)="toggleSidebar()"
+      >
+        @if (collapsedNow) {
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect
+              x="3.25"
+              y="4.25"
+              width="17.5"
+              height="15.5"
+              rx="2.25"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+            />
+            <path d="M9.25 4.25v15.5" fill="none" stroke="currentColor" stroke-width="1.75" />
+            <path
+              d="M12.6 9.2 16.2 12l-3.6 2.8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect
+              x="3.25"
+              y="4.25"
+              width="17.5"
+              height="15.5"
+              rx="2.25"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+            />
+            <path d="M9.25 4.25v15.5" fill="none" stroke="currentColor" stroke-width="1.75" />
+            <path
+              d="M16.2 9.2 12.6 12l3.6 2.8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        }
+      </button>
+      <div class="appearance" (click)="$event.stopPropagation()" (focusout)="onAppearanceFocusOut($event)">
+        <button
+          #appearanceButton
+          type="button"
+          class="appearance-button"
+          aria-label="Appearance"
+          data-label="Appearance"
+          aria-haspopup="true"
+          aria-controls="appearance-menu"
+          [attr.aria-expanded]="appearanceOpen"
+          (click)="toggleAppearance()"
+        >
+          @switch (appearance()) {
+            @case ('dark') {
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M15.2 3.8a7.1 7.1 0 1 0 5.1 12.1A6.15 6.15 0 0 1 15.2 3.8z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            }
+            @case ('light') {
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.75" fill="none" stroke="currentColor" stroke-width="1.75" />
+                <path
+                  d="M12 3.25v2.1M12 18.65V20.75M3.25 12h2.1M18.65 12h2.1M5.8 5.8l1.5 1.5M16.7 16.7l1.5 1.5M18.2 5.8l-1.5 1.5M7.3 16.7l-1.5 1.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                />
+              </svg>
+            }
+            @default {
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="7.25" fill="none" stroke="currentColor" stroke-width="1.75" />
+                <path d="M12 4.75a7.25 7.25 0 0 0 0 14.5z" fill="currentColor" />
+              </svg>
+            }
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+  <div
+    class="sidebar-resize"
+    role="separator"
+    aria-orientation="vertical"
+    aria-label="Resize sidebar"
+    tabindex="0"
+    [attr.aria-valuenow]="sidebarInset"
+    [attr.aria-valuemin]="sidebarRail"
+    [attr.aria-valuemax]="sidebarMax"
+    (pointerdown)="startSidebarResize($event)"
+    (keydown)="onSidebarResizeKey($event)"
+  ></div>
+</aside>
+
+@if (appearanceOpen) {
+  <div
+    id="appearance-menu"
+    class="appearance-menu"
+    role="group"
+    aria-label="Appearance"
+    (click)="$event.stopPropagation()"
+    (keydown)="onAppearanceKeydown($event)"
+    (focusout)="onAppearanceFocusOut($event)"
+  >
+    <button
+      type="button"
+      id="appearance-system"
+      class="appearance-option"
+      [attr.aria-pressed]="appearance() === 'system'"
+      (pointerdown)="armAppearance($event, 'system')"
+      (click)="chooseAppearance('system')"
+    >
+      <span class="appearance-mark" aria-hidden="true">
+        @if (appearance() === 'system') {
+          <span class="appearance-dot"></span>
+        }
+      </span>
+      <span class="appearance-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="7.25" fill="none" stroke="currentColor" stroke-width="1.75" />
+          <path d="M12 4.75a7.25 7.25 0 0 0 0 14.5z" fill="currentColor" />
+        </svg>
+      </span>
+      <span>Follow System</span>
+    </button>
+    <button
+      type="button"
+      id="appearance-light"
+      class="appearance-option"
+      [attr.aria-pressed]="appearance() === 'light'"
+      (pointerdown)="armAppearance($event, 'light')"
+      (click)="chooseAppearance('light')"
+    >
+      <span class="appearance-mark" aria-hidden="true">
+        @if (appearance() === 'light') {
+          <span class="appearance-dot"></span>
+        }
+      </span>
+      <span class="appearance-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3.75" fill="none" stroke="currentColor" stroke-width="1.75" />
+          <path
+            d="M12 3.25v2.1M12 18.65V20.75M3.25 12h2.1M18.65 12h2.1M5.8 5.8l1.5 1.5M16.7 16.7l1.5 1.5M18.2 5.8l-1.5 1.5M7.3 16.7l-1.5 1.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+          />
+        </svg>
+      </span>
+      <span>Light Mode</span>
+    </button>
+    <button
+      type="button"
+      id="appearance-dark"
+      class="appearance-option"
+      [attr.aria-pressed]="appearance() === 'dark'"
+      (pointerdown)="armAppearance($event, 'dark')"
+      (click)="chooseAppearance('dark')"
+    >
+      <span class="appearance-mark" aria-hidden="true">
+        @if (appearance() === 'dark') {
+          <span class="appearance-dot"></span>
+        }
+      </span>
+      <span class="appearance-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M15.2 3.8a7.1 7.1 0 1 0 5.1 12.1A6.15 6.15 0 0 1 15.2 3.8z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+      <span>Dark Mode</span>
+    </button>
+  </div>
+}
+
+@if (moreTopicsOpen) {
+  <div
+    id="more-topics-menu"
+    class="more-topics-menu"
+    role="menu"
+    [attr.aria-label]="deskSectionLabel()"
+    (click)="$event.stopPropagation()"
+    (keydown)="onMoreTopicsKeydown($event)"
+    (focusout)="onMoreTopicsFocusOut($event)"
+  >
+    @for (topic of overflowTopics(); track topic.id) {
+      <div class="more-topics-row">
+        <button
+          type="button"
+          class="more-topics-option"
+          role="menuitem"
+          [attr.aria-current]="topic.id === selectedTopicNow ? 'true' : null"
+          (click)="selectOverflowTopic(topic)"
+        >
+          <app-topic-mark [id]="topic.id" />
+          <span>{{ topic.label }}</span>
+        </button>
+        @if (reader()) {
+          <button
+            type="button"
+            class="sidebar-follow is-followed"
+            [attr.aria-label]="'Unfollow ' + topic.label"
+            aria-pressed="true"
+            [disabled]="followingId() !== null"
+            [attr.aria-busy]="followingId() === topic.id"
+            (click)="unfollowDesk(topic, $event)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M6 12.5 10.2 16.5 18 8"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        }
+      </div>
+    }
+  </div>
+}
+
+<button
+  type="button"
+  class="sidebar-backdrop"
+  [class.is-visible]="!collapsedNow"
+  [attr.aria-hidden]="collapsedNow ? 'true' : null"
+  aria-label="Close menu"
+  tabindex="-1"
+  (click)="closeOverlay()"
+></button>

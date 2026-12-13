@@ -116,6 +116,26 @@ describe('HomeComponent', () => {
     expect(datedRow.querySelector('a')?.getAttribute('target')).toBeNull();
   });
 
+  it('lists at most eight Latest headlines', () => {
+    const items: FeedItem[] = Array.from({ length: 10 }, (_, i) => ({
+      publisherName: 'NPR',
+      headline: `Headline ${i}`,
+      publishedAt: null,
+      url: `https://example.com/${i}`,
+      imageUrl: null,
+      distribution: bias({ untracked: 1 }),
+      storyId: null
+    }));
+    setup(of<StorySummary[]>([]), of(items));
+
+    const latest = (fixture.nativeElement as HTMLElement).querySelector(
+      'section[aria-label="Latest"]'
+    ) as HTMLElement;
+    expect(latest.querySelectorAll('li').length).toBe(8);
+    expect(latest.textContent).toContain('Headline 7');
+    expect(latest.textContent).not.toContain('Headline 8');
+  });
+
   it('opens a new story from a Latest headline that has none', () => {
     const fresh: FeedItem = {
       publisherName: 'CNN',

@@ -109,7 +109,7 @@ These labels arrange coverage on the platform. They are not a bias product and n
 
 `side()` folds the five leans into `LEFT` / `CENTER` / `RIGHT`. `UNTRACKED` has a null side and is left out of the bar.
 
-`OutletCatalog` seeds a starter US catalog on startup **only when the outlet table is empty**. Ratings are a demo catalog, not a measured source. Factuality and ownership stay null. Adding an outlet means adding a row in `OutletCatalog.seed` (or a later migration); existing databases are not re-seeded.
+`OutletCatalog` inserts a starter US catalog domain on startup when that domain is missing. An existing row is left as it is. Ratings are a demo catalog, not a measured source. Factuality and ownership stay null. Adding an outlet means adding a row in `OutletCatalog.catalog`.
 
 `OutletMatcher` looks up the registrable domain (`DomainUtil`, Guava `InternetDomainName`). Subdomains map to the same outlet as the registrable domain.
 

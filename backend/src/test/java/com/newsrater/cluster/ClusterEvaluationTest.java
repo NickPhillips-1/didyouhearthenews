@@ -70,6 +70,35 @@ class ClusterEvaluationTest {
     }
 
     @Test
+    void clusteredStoryKeepsTheFeedPhotoAndFillsOneThatArrivesLater() {
+        Instant published = Instant.parse("2026-12-12T15:00:00Z");
+        grant("photo-desk", "Photo Desk", "https://photo.example/bridge");
+        long bridge = insertArticle(
+                "photo-desk", "https://photo.example/bridge", "Harbor bridge reopens after the storm", published);
+        long seal = insertArticle(
+                "photo-desk", "https://photo.example/seal", "City council adopts a new official seal", published);
+        long library = insertArticle(
+                "photo-desk", "https://photo.example/library", "Library fund moves into a new building", published);
+        jdbc.update("UPDATE ingest.fact_article SET image_url = ? WHERE article_key = ?",
+                "https://cdn.example/bridge.jpg", bridge);
+        jdbc.update("UPDATE ingest.fact_article SET image_url = ? WHERE article_key = ?",
+                "https://cdn.example/logo.png", seal);
+
+        pipeline.run();
+
+        assertThat(publicImage("https://photo.example/bridge")).isEqualTo("https://cdn.example/bridge.jpg");
+        assertThat(publicImage("https://photo.example/seal")).isNull();
+        assertThat(publicImage("https://photo.example/library")).isNull();
+
+        jdbc.update("UPDATE ingest.fact_article SET image_url = ? WHERE article_key = ?",
+                "https://cdn.example/library.jpg", library);
+        pipeline.run();
+
+        assertThat(publicImage("https://photo.example/library")).isEqualTo("https://cdn.example/library.jpg");
+        assertThat(publicImage("https://photo.example/seal")).isNull();
+    }
+
+    @Test
     void labeledFixtureAssignsTheSameObjectAndRefusesADifferentOne() throws Exception {
         List<Item> items = items();
         Map<String, Long> keys = new HashMap<>();
@@ -471,6 +500,12 @@ class ClusterEvaluationTest {
                 """,
                 articleKey, publisher, headline, ts(published), DateKeys.toKey(published), ts(now), ts(now));
         return articleKey;
+    }
+
+    private String publicImage(String url) {
+        return jdbc.query("""
+                SELECT image_url FROM PUBLIC.fact_article WHERE url = ?
+                """, rs -> rs.next() ? rs.getString("image_url") : null, url);
     }
 
     private int urls(String url) {

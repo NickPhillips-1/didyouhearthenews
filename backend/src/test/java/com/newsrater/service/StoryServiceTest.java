@@ -74,6 +74,28 @@ class StoryServiceTest {
     }
 
     @Test
+    void clusteredHeadlineStoresTheFeedPhotoAndSkipsALogo() {
+        service.syncClustered(null, "Harbor bridge", "Overview", List.of(
+                new ClusteredHeadline(
+                        "https://nytimes.com/bridge",
+                        "Harbor bridge reopens",
+                        null,
+                        "https://static.example/bridge.jpg"),
+                new ClusteredHeadline(
+                        "https://foxnews.com/seal",
+                        "City council adopts a seal",
+                        null,
+                        "https://cdn.example/logo.png")));
+
+        assertThat(savedStories).singleElement().satisfies(story ->
+                assertThat(story.getArticles())
+                        .extracting(Article::getUrl, Article::getImageUrl)
+                        .containsExactly(
+                                tuple("https://nytimes.com/bridge", "https://static.example/bridge.jpg"),
+                                tuple("https://foxnews.com/seal", null)));
+    }
+
+    @Test
     void newestBriefingKeepsThePhotoItAlreadyHas() {
         Story story = new Story("Already pictured", Story.Origin.CLUSTERED);
         Article article = new Article("https://example.com/pictured", "example.com");
@@ -243,7 +265,7 @@ class StoryServiceTest {
 
     private StoryRepository stories() {
         return proxy(StoryRepository.class, (method, args) -> {
-            if ("save".equals(method.getName())) {
+            if ("save".equals(method.getName()) || "saveAndFlush".equals(method.getName())) {
                 Story story = (Story) args[0];
                 story.getArticles().forEach(article -> knownUrls.add(article.getUrl()));
                 savedStories.add(story);

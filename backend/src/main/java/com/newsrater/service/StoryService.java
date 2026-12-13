@@ -136,6 +136,7 @@ public class StoryService {
             article.setFetchStatus(Article.FetchStatus.OK);
             article.setTitle(headline.title());
             article.setExcerpt(headline.title());
+            article.setImageUrl(ArticleFetchService.storyPhoto(headline.imageUrl()));
             article.setPublishedAt(headline.publishedAt());
             story.addArticle(article);
         }
@@ -175,8 +176,9 @@ public class StoryService {
     }
 
     /**
-     * The landing lead is the newest briefing. A clustered row is stored
-     * without a photo, so the first list that shows it fetches one image URL.
+     * The landing lead is the newest briefing. A clustered row keeps the feed
+     * photo when that URL has one. When it does not, the first list fetches
+     * one image URL.
      */
     private void ensureNewestLeadImage(List<Story> ordered) {
         if (ordered.isEmpty()) {

@@ -20,7 +20,7 @@ class FeatureFlagsTest {
         String canary = Files.readString(Path.of("src/main/resources/application-canary.properties"));
         assertThat(main).contains("news-rater.flags.ingest=true");
         assertThat(canary).contains("news-rater.flags.ingest=false");
-        assertThat(main).contains("news-rater.flags.cluster=false");
+        assertThat(main).contains("news-rater.flags.cluster=true");
         assertThat(canary).contains("news-rater.flags.cluster=false");
         assertThat(main).contains("news-rater.flags.watch=true");
         assertThat(main).contains("news-rater.flags.watch-seed=true");

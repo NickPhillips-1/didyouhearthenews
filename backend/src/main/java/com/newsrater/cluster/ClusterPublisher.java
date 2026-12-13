@@ -66,7 +66,8 @@ public class ClusterPublisher {
         String title = title(header, counted);
         List<ClusteredHeadline> headlines = new ArrayList<>();
         for (ClusterStore.PublishArticle article : counted) {
-            headlines.add(new ClusteredHeadline(article.url(), article.headline(), article.publishedAt()));
+            headlines.add(new ClusteredHeadline(
+                    article.url(), article.headline(), article.publishedAt(), article.imageUrl()));
         }
         Long storyKey = stories.syncClustered(header.storyKey(), title, overview, headlines);
         store.setStoryKey(eventKey, storyKey);

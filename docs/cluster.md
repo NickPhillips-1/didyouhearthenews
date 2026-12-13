@@ -6,7 +6,7 @@ Headline clustering groups permitted ingest rows into private events and, when t
 
 `ingest.dim_publisher` and `dim_publisher_domain` are the outlet. `PUBLIC.dim_outlet` is the demo lean used only to arrange coverage. Lean proposals stay in schema `lean` and still do not write `dim_outlet`.
 
-`ingest.fact_article` is the corpus. Ten sources that were already enabled in the operator database are approved. The rest of the catalog stays unapproved and grants `headline` only. A public feed is not a grant. Off-domain items may have a null `canonical_url`. Headlines are `VARCHAR(4000)`.
+`ingest.fact_article` is the corpus. A national desk with a stored document is approved. Associated Press, Reuters, the Wall Street Journal, USA Today, and National Review stay unapproved. Grants are `headline` and `image_url` only. A public feed is not a grant. Off-domain items may have a null `canonical_url`. Headlines are `VARCHAR(4000)`.
 
 `PUBLIC.dim_story.origin` allows `CLUSTERED`. The job writes that origin through `StoryService.openClustered` and `syncClustered`, and only for a current source with `approved` and `enabled` set. Unapproved rows are clustered and held. They are not copied onto `dim_story`.
 
@@ -32,8 +32,8 @@ These thresholds are valid for this set. They are not a claim about the open web
 
 One local hash per new headline. The vector is cached on the content hash. There is no network spend and no model call. Candidate lookup uses the posting list, not a scan of history, and scores at most 25 events: a 48-hour window, plus out to 7 days when the object or the action lemma already matches.
 
-`news-rater.flags.cluster` defaults off on the flag class, in `application.properties`, and in the canary profile. Turn it on to cluster the corpus. Nothing is published until a source is approved.
+`news-rater.flags.cluster` stays off on the flag class and in the canary profile. The main file turns it on. Nothing is published until a source is approved.
 
 ## Limits
 
-Headline grants only, so names, places, and actions come from the checked-in lists, not a general entity model. `hashing-v1` is a cached local vector, not a transformer. Sources that are still unapproved are clustered and held. Manual paste is not reclustered. Review at `/review` is local and unauthenticated; the actor is the `X-Reviewer-Id` header, defaulting to `local`. Cross-outlet wire copies stay in the cluster audit and are named in the overview. The clustered bar counts every article, the same list the paste bar counts. `ArticleImageBackfill` skips `CLUSTERED` rows. A stronger embedder can replace `Embedder` under a new version when there is permitted text worth the cost.
+Headline grants only, so names, places, and actions come from the checked-in lists, not a general entity model. `hashing-v1` is a cached local vector, not a transformer. Sources that are still unapproved are clustered and held. Manual paste is not reclustered. Review at `/review` is local and unauthenticated; the actor is the `X-Reviewer-Id` header, defaulting to `local`. Cross-outlet wire copies stay in the cluster audit and are named in the overview. The clustered bar counts every article, the same list the paste bar counts. `ArticleImageBackfill` skips `CLUSTERED` rows, so those pages are not fetched. The granted feed image is copied onto the article when the cluster publishes, and again when a photo arrives on a briefing that was stored without one. A logo, pixel, or share default stays off the card. A stronger embedder can replace `Embedder` under a new version when there is permitted text worth the cost.

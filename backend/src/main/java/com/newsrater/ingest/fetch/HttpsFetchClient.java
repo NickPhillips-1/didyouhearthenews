@@ -97,14 +97,46 @@ public class HttpsFetchClient {
         }
     }
 
-    /** Refuse a document type declaration. Jsoup does not expand external entities. */
+    /**
+     * Refuse a document type declaration before the root element.
+     * Jsoup does not expand external entities. A doctype quoted inside an item is not that declaration.
+     */
     public static Document xml(byte[] body) {
         String text = new String(body, StandardCharsets.UTF_8);
-        String lower = text.toLowerCase(Locale.ROOT);
-        if (lower.contains("<!doctype") || lower.contains("<!entity")) {
+        String leading = leadingMarkup(text).toLowerCase(Locale.ROOT);
+        if (leading.startsWith("<!doctype") || leading.startsWith("<!entity")) {
             throw new IngestFetchException("dtd-refused");
         }
         return Jsoup.parse(text, "", Parser.xmlParser());
+    }
+
+    /** Markup after the XML declaration and comments. A parser-honored doctype is this prefix. */
+    static String leadingMarkup(String text) {
+        int i = 0;
+        int n = text.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(text.charAt(i))) {
+                i++;
+            }
+            if (i + 1 < n && text.charAt(i) == '<' && text.charAt(i + 1) == '?') {
+                int end = text.indexOf("?>", i);
+                if (end < 0) {
+                    return text.substring(i);
+                }
+                i = end + 2;
+                continue;
+            }
+            if (i + 3 < n && text.regionMatches(true, i, "<!--", 0, 4)) {
+                int end = text.indexOf("-->", i);
+                if (end < 0) {
+                    return text.substring(i);
+                }
+                i = end + 3;
+                continue;
+            }
+            break;
+        }
+        return i >= n ? "" : text.substring(i);
     }
 
     static boolean blockedHost(String host) {
