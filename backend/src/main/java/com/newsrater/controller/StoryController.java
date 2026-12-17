@@ -2,6 +2,7 @@ package com.newsrater.controller;
 
 import com.newsrater.dto.CreateStoryRequest;
 import com.newsrater.dto.StoryDto;
+import com.newsrater.dto.StorySearchHitDto;
 import com.newsrater.dto.StorySummaryDto;
 import com.newsrater.service.StoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -71,6 +72,11 @@ public class StoryController {
     @GetMapping
     public List<StorySummaryDto> list() {
         return storyService.list();
+    }
+
+    @GetMapping("/index")
+    public List<StorySearchHitDto> index() {
+        return storyService.searchIndex();
     }
 
     @GetMapping("/{id}")

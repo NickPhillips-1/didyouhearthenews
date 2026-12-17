@@ -78,7 +78,8 @@ describe('HomeComponent', () => {
       url: 'https://example.com/housing',
       imageUrl: 'https://example.com/housing.jpg',
       distribution: bias({ untracked: 1 }),
-      storyId: 12
+      storyId: 12,
+      awaitingReview: false
     };
     const dated: FeedItem = {
       publisherName: 'WESA',
@@ -87,7 +88,8 @@ describe('HomeComponent', () => {
       url: 'https://example.com/river',
       imageUrl: null,
       distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     setup(of<StorySummary[]>([]), of([undated, dated]));
 
@@ -124,7 +126,8 @@ describe('HomeComponent', () => {
       url: `https://example.com/${i}`,
       imageUrl: null,
       distribution: bias({ untracked: 1 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     }));
     setup(of<StorySummary[]>([]), of(items));
 
@@ -144,7 +147,8 @@ describe('HomeComponent', () => {
       url: 'https://cnn.com/files',
       imageUrl: null,
       distribution: bias({ left: 1, trackedTotal: 1, leftPct: 100 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     setup(of<StorySummary[]>([]), of([fresh]));
     const navigate = spyOn(TestBed.inject(Router), 'navigate');
@@ -160,6 +164,27 @@ describe('HomeComponent', () => {
     });
     expect(navigate).toHaveBeenCalledOnceWith(['/stories', 44]);
     expect(link.getAttribute('href')).not.toBe(fresh.url);
+  });
+
+  it('leaves a Latest headline on review off the briefing', () => {
+    const held: FeedItem = {
+      publisherName: 'CNN',
+      headline: 'House passes the files bill',
+      publishedAt: null,
+      url: 'https://cnn.com/files',
+      imageUrl: null,
+      distribution: bias({ left: 1, trackedTotal: 1, leftPct: 100 }),
+      storyId: null,
+      awaitingReview: true
+    };
+    setup(of<StorySummary[]>([]), of([held]));
+
+    const latest = (fixture.nativeElement as HTMLElement).querySelector(
+      'section[aria-label="Latest"]'
+    ) as HTMLElement;
+    expect(latest.textContent).toContain(held.headline);
+    expect(latest.querySelector('a')).toBeNull();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('keeps the stories alert when the feed also fails', () => {
@@ -181,7 +206,8 @@ describe('HomeComponent', () => {
       url: 'https://example.com/housing',
       imageUrl: null,
       distribution: bias({ untracked: 1 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     setup(of<StorySummary[]>([]), of([item]));
 
@@ -290,7 +316,8 @@ describe('HomeComponent', () => {
       url: 'https://www.nasa.gov/crs-25',
       imageUrl: null,
       distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     const untracked: FeedItem = {
       publisherName: 'NPR',
@@ -299,7 +326,8 @@ describe('HomeComponent', () => {
       url: 'https://www.npr.org/mike-love',
       imageUrl: null,
       distribution: bias({ untracked: 1 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     const unknown: FeedItem = {
       publisherName: 'NPR',
@@ -308,7 +336,8 @@ describe('HomeComponent', () => {
       url: 'https://www.npr.org/spain-voters',
       imageUrl: null,
       distribution: bias({ right: 1, trackedTotal: 1, rightPct: 100 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     setup(of([scored, quiet]), of([matched, untracked, unknown]));
 

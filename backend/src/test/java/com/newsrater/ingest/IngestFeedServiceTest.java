@@ -98,6 +98,85 @@ class IngestFeedServiceTest {
         insertOpenedStory("Browns fans after the game", "https://example.com/recent");
 
         assertThat(feeds.list()).extracting(FeedItemDto::storyId).containsExactly((Long) null);
+        assertThat(feeds.list()).extracting(FeedItemDto::awaitingReview).containsExactly(false);
+    }
+
+    @Test
+    void linksThePublishedEventWhenTheHeadlineIsAnApprovedMember() {
+        Instant now = Instant.now();
+        insertPublisher("example", "Example");
+        insertSource("example", "example-wire", true, true, true);
+        insertArticle(
+                "example",
+                "https://example.com/senate",
+                "Senate passes the aviation bill",
+                now.minus(Duration.ofMinutes(1)));
+        insertArticle(
+                "example",
+                "https://example.com/house",
+                "House sends the aviation bill",
+                now.minus(Duration.ofMinutes(2)));
+        long eventStory = insertOpenedStory(
+                "Senate passes the aviation bill", "https://example.com/senate", "CLUSTERED");
+        long decoy = insertOpenedStory(
+                "House sends the aviation bill", "https://example.com/house", "MANUAL");
+        long eventKey = insertEvent(
+                articleKey("https://example.com/senate"),
+                "Senate passes the aviation bill",
+                eventStory);
+        insertMembership(articleKey("https://example.com/senate"), eventKey, "APPROVED");
+        insertMembership(articleKey("https://example.com/house"), eventKey, "APPROVED");
+
+        assertThat(feeds.list())
+                .extracting(FeedItemDto::headline, FeedItemDto::storyId, FeedItemDto::awaitingReview)
+                .containsExactly(
+                        tuple("Senate passes the aviation bill", eventStory, false),
+                        tuple("House sends the aviation bill", eventStory, false));
+        assertThat(decoy).isNotEqualTo(eventStory);
+    }
+
+    @Test
+    void leavesAReviewHeadlineOffTheBriefing() {
+        Instant now = Instant.now();
+        insertPublisher("example", "Example");
+        insertSource("example", "example-wire", true, true, true);
+        insertArticle(
+                "example",
+                "https://example.com/senate",
+                "Senate passes the aviation bill",
+                now.minus(Duration.ofMinutes(1)));
+        long manual = insertOpenedStory(
+                "Senate passes the aviation bill", "https://example.com/senate", "MANUAL");
+        long eventStory = insertOpenedStory(
+                "The aviation bill", "https://example.com/other", "CLUSTERED");
+        long eventKey = insertEvent(
+                articleKey("https://example.com/senate"),
+                "Senate passes the aviation bill",
+                eventStory);
+        insertMembership(articleKey("https://example.com/senate"), eventKey, "PENDING");
+
+        assertThat(feeds.list())
+                .extracting(FeedItemDto::headline, FeedItemDto::storyId, FeedItemDto::awaitingReview)
+                .containsExactly(tuple("Senate passes the aviation bill", null, true));
+        assertThat(manual).isNotEqualTo(eventStory);
+    }
+
+    @Test
+    void doesNotLinkAnApprovedMemberUntilTheEventIsPublished() {
+        Instant now = Instant.now();
+        insertPublisher("example", "Example");
+        insertSource("example", "example-wire", true, true, true);
+        insertArticle(
+                "example",
+                "https://example.com/house",
+                "House sends the aviation bill",
+                now.minus(Duration.ofMinutes(1)));
+        long eventKey = insertEvent(articleKey("https://example.com/house"), "Senate passes the aviation bill", null);
+        insertMembership(articleKey("https://example.com/house"), eventKey, "APPROVED");
+
+        assertThat(feeds.list())
+                .extracting(FeedItemDto::storyId, FeedItemDto::awaitingReview)
+                .containsExactly(tuple(null, false));
     }
 
     @Test
@@ -306,12 +385,16 @@ class IngestFeedServiceTest {
     }
 
     private long insertOpenedStory(String title, String url) {
+        return insertOpenedStory(title, url, "MANUAL");
+    }
+
+    private long insertOpenedStory(String title, String url, String origin) {
         Instant now = Instant.now();
         int dateKey = Integer.parseInt(now.toString().substring(0, 10).replace("-", ""));
         box.jdbc.update("""
                 INSERT INTO dim_story (title, origin, created_at, created_date_key)
-                VALUES (?, 'MANUAL', ?, ?)
-                """, title, SqlTime.ts(now), dateKey);
+                VALUES (?, ?, ?, ?)
+                """, title, origin, SqlTime.ts(now), dateKey);
         Long storyKey = box.jdbc.queryForObject(
                 "SELECT MAX(story_key) FROM dim_story WHERE title = ?",
                 Long.class,
@@ -321,6 +404,41 @@ class IngestFeedServiceTest {
                 VALUES (?, ?, 'OK', 'example.com')
                 """, url, storyKey);
         return storyKey == null ? 0L : storyKey;
+    }
+
+    private long articleKey(String url) {
+        Long key = box.jdbc.queryForObject(
+                "SELECT article_key FROM ingest.dim_article WHERE canonical_url = ?",
+                Long.class,
+                url);
+        return key == null ? 0L : key;
+    }
+
+    private long insertEvent(long coreArticleKey, String headline, Long storyKey) {
+        box.jdbc.update("""
+                INSERT INTO cluster.dim_event (
+                    story_key, core_article_key, core_headline, member_version, opened_at)
+                VALUES (?, ?, ?, 1, ?)
+                """,
+                storyKey,
+                coreArticleKey,
+                headline,
+                SqlTime.ts(Instant.now()));
+        Long eventKey = box.jdbc.queryForObject(
+                "SELECT event_key FROM cluster.dim_event WHERE core_article_key = ?",
+                Long.class,
+                coreArticleKey);
+        return eventKey == null ? 0L : eventKey;
+    }
+
+    private void insertMembership(long articleKey, long eventKey, String state) {
+        box.jdbc.update("""
+                INSERT INTO cluster.fact_membership (article_key, event_key, state)
+                VALUES (?, ?, ?)
+                """,
+                articleKey,
+                eventKey,
+                state);
     }
 
     private void insertBriefingPhoto(String url, String imageUrl) {

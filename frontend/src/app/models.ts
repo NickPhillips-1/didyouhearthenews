@@ -73,6 +73,19 @@ export interface StorySummary {
   sides: SideHeadline[];
 }
 
+/** One briefing in the search panel. No coverage curve. */
+export interface StorySearchHit {
+  id: number;
+  title: string;
+  createdAt: string;
+  articleCount: number;
+  imageUrl: string | null;
+  /** Cluster overview, or the fetched lede for a manual briefing. */
+  summary: string | null;
+  /** Rated outlet names, in article order. Untracked domains are omitted. */
+  outletNames: string[];
+}
+
 export interface CreateStoryRequest {
   title?: string;
   urls: string[];
@@ -87,8 +100,13 @@ export interface FeedItem {
   imageUrl: string | null;
   /** This outlet's lean. One untracked article when the domain is off the catalog. */
   distribution: BiasDistribution;
-  /** Briefing whose title is this headline. Null until that story exists. */
+  /**
+   * Published clustered briefing when this headline is an approved member.
+   * Otherwise the briefing whose title is this headline. Null when neither exists.
+   */
   storyId: number | null;
+  /** True when the headline is still on the review queue and must not open a briefing. */
+  awaitingReview: boolean;
 }
 
 /** One clip on the Watch shelf. Not a story and not a bias rating. */

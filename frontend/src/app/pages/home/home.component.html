@@ -215,37 +215,46 @@
       <ul class="latest-list">
         @for (item of latestItems; track item.url) {
           <li class="latest-item">
-            <a
-              class="latest-link"
-              [routerLink]="item.storyId != null ? ['/stories', item.storyId] : null"
-              (click)="openLatest(item, $event)"
-            >
-              <div class="latest-copy">
-                <span class="latest-meta muted">
-                  <span>{{ item.publisherName }}</span>
-                  @if (item.publishedAt) {
-                    <time [attr.datetime]="item.publishedAt">{{ item.publishedAt | date: 'short' }}</time>
-                  }
-                </span>
-                <span class="latest-headline">{{ item.headline }}</span>
-                <app-bias-bar
-                  [distribution]="item.distribution"
-                  [compact]="true"
-                  [articleLine]="true"
-                ></app-bias-bar>
+            @if (item.awaitingReview) {
+              <div class="latest-link latest-held">
+                <ng-container *ngTemplateOutlet="latestBody; context: { $implicit: item }"></ng-container>
               </div>
-              @if (showFeedImage(item)) {
-                <img
-                  class="latest-photo"
-                  [src]="item.imageUrl"
-                  alt=""
-                  (error)="hideFeedImage(item.url)"
-                />
-              }
-            </a>
+            } @else {
+              <a
+                class="latest-link"
+                [routerLink]="item.storyId != null ? ['/stories', item.storyId] : null"
+                (click)="openLatest(item, $event)"
+              >
+                <ng-container *ngTemplateOutlet="latestBody; context: { $implicit: item }"></ng-container>
+              </a>
+            }
           </li>
         }
       </ul>
+      <ng-template #latestBody let-item>
+        <div class="latest-copy">
+          <span class="latest-meta muted">
+            <span>{{ item.publisherName }}</span>
+            @if (item.publishedAt) {
+              <time [attr.datetime]="item.publishedAt">{{ item.publishedAt | date: 'short' }}</time>
+            }
+          </span>
+          <span class="latest-headline">{{ item.headline }}</span>
+          <app-bias-bar
+            [distribution]="item.distribution"
+            [compact]="true"
+            [articleLine]="true"
+          ></app-bias-bar>
+        </div>
+        @if (showFeedImage(item)) {
+          <img
+            class="latest-photo"
+            [src]="item.imageUrl"
+            alt=""
+            (error)="hideFeedImage(item.url)"
+          />
+        }
+      </ng-template>
     }
   </section>
   <section class="band similar-topics" aria-label="Similar News Topics">

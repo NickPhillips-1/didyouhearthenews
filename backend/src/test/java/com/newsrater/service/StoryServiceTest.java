@@ -8,6 +8,7 @@ import com.newsrater.dto.ArticleDto;
 import com.newsrater.dto.CreateStoryRequest;
 import com.newsrater.dto.SideHeadlineDto;
 import com.newsrater.dto.StoryDto;
+import com.newsrater.dto.StorySearchHitDto;
 import com.newsrater.model.Article;
 import com.newsrater.model.Bias;
 import com.newsrater.model.Outlet;
@@ -29,6 +30,7 @@ class StoryServiceTest {
     private final java.util.Map<String, Bias> proposed = new java.util.HashMap<>();
     private final Set<String> knownUrls = new HashSet<>();
     private final java.util.List<Story> savedStories = new java.util.ArrayList<>();
+    private final java.util.List<String> fetchedUrls = new java.util.ArrayList<>();
     private StoryService service;
 
     @BeforeEach
@@ -37,9 +39,11 @@ class StoryServiceTest {
         proposed.clear();
         knownUrls.clear();
         savedStories.clear();
+        fetchedUrls.clear();
         ArticleFetchService fetchService = new ArticleFetchService() {
             @Override
             public FetchResult fetch(String url) {
+                fetchedUrls.add(url);
                 return fetches.getOrDefault(url, ok("Headline"));
             }
         };
@@ -71,6 +75,31 @@ class StoryServiceTest {
         assertThat(service.list()).extracting(summary -> summary.imageUrl())
                 .containsExactly("https://cdn.example/amish.jpg");
         assertThat(article.getImageUrl()).isEqualTo("https://cdn.example/amish.jpg");
+    }
+
+    @Test
+    void searchIndexSkipsPageFetchAndKeepsRatedOutlets() {
+        Story empty = new Story("Empty cluster", Story.Origin.CLUSTERED);
+        savedStories.add(empty);
+
+        Story story = new Story("Amish country", Story.Origin.CLUSTERED);
+        story.setSummary("A stored overview");
+        Article article = new Article("https://spotlightpa.org/amish", "spotlightpa.org");
+        article.setFetchStatus(Article.FetchStatus.OK);
+        article.setTitle("Amish country");
+        article.setOutlet(new Outlet("spotlightpa.org", "Spotlight PA", Bias.CENTER));
+        story.addArticle(article);
+        savedStories.add(story);
+        fetchedUrls.clear();
+
+        List<StorySearchHitDto> hits = service.searchIndex();
+
+        assertThat(fetchedUrls).isEmpty();
+        assertThat(hits).extracting(StorySearchHitDto::title).containsExactly("Amish country");
+        assertThat(hits.get(0).imageUrl()).isNull();
+        assertThat(hits.get(0).summary()).isEqualTo("A stored overview");
+        assertThat(hits.get(0).outletNames()).containsExactly("Spotlight PA");
+        assertThat(hits.get(0).articleCount()).isEqualTo(1);
     }
 
     @Test
@@ -271,7 +300,8 @@ class StoryServiceTest {
                 savedStories.add(story);
                 return story;
             }
-            if ("findAllByOrderByCreatedAtDesc".equals(method.getName())) {
+            if ("findAllByOrderByCreatedAtDesc".equals(method.getName())
+                    || "findAllForSearchIndex".equals(method.getName())) {
                 return List.copyOf(savedStories);
             }
             return defaultValue(method.getReturnType());

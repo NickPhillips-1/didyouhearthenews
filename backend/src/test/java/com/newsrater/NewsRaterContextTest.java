@@ -15,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
         "spring.datasource.url=jdbc:h2:mem:bootcheck;DB_CLOSE_DELAY=-1",
         "news-rater.flags.image-backfill=false",
         "news-rater.flags.ingest=false",
+        "news-rater.flags.cluster=false",
         "news-rater.flags.watch=false",
         "news-rater.flags.watch-seed=false",
         "news-rater.flags.office=false",

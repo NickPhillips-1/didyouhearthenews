@@ -8,8 +8,11 @@ import java.time.Instant;
  * when the opened story has none. Null when neither is a real picture.
  * {@code distribution} is that one outlet: a full side when the catalog or
  * a proposal has a lean, otherwise one untracked article.
- * {@code storyId} is the briefing whose title is this headline and whose
- * articles include this URL. Null when that briefing does not exist yet.
+ * {@code storyId} is the published clustered briefing when this headline is an
+ * approved member of that event. Otherwise it is the briefing whose title is
+ * this headline and whose articles include this URL. Null when neither exists.
+ * {@code awaitingReview} is true when the headline is still on the review
+ * queue. That row has no {@code storyId} and does not open a briefing.
  */
 public record FeedItemDto(
         String publisherName,
@@ -18,6 +21,7 @@ public record FeedItemDto(
         String url,
         String imageUrl,
         BiasDistributionDto distribution,
-        Long storyId
+        Long storyId,
+        boolean awaitingReview
 ) {
 }

@@ -209,6 +209,12 @@ export class BiasDistributionComponent implements OnInit, OnDestroy, AfterViewCh
     return logoForDomain(article.domain);
   }
 
+  /** One letter when the outlet has no mark. "The …" uses the name after it. */
+  initial(article: Article): string {
+    const name = (article.outletName || article.title || article.domain || '').trim().replace(/^the\s+/i, '');
+    return name.charAt(0).toLocaleUpperCase();
+  }
+
   hideLogo(domain: string): void {
     this.hiddenLogos.add(domain);
   }

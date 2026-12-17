@@ -11,7 +11,7 @@ import {
 
 import { Router, RouterLink } from '@angular/router';
 import { StoryApiService } from '../story-api.service';
-import { StorySummary } from '../models';
+import { StorySearchHit } from '../models';
 import { FOR_YOU_TOPIC_ID, Subtopic, TOPICS, Topic } from '../topics';
 
 interface TopicHit {
@@ -35,7 +35,7 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
 
   query = '';
   closing = false;
-  stories: StorySummary[] = [];
+  stories: StorySearchHit[] = [];
   loading = true;
   error: string | null = null;
   activeIndex = 0;
@@ -51,7 +51,7 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.api.list().subscribe({
+    this.api.searchIndex().subscribe({
       next: (stories) => {
         this.stories = [...stories].sort(
           (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
@@ -110,7 +110,7 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     return hits.slice(0, 4);
   }
 
-  get storyHits(): StorySummary[] {
+  get storyHits(): StorySearchHit[] {
     const q = this.query.trim().toLowerCase();
     const matched = q
       ? this.stories.filter((story) => this.storyMatches(story, q))
@@ -154,7 +154,7 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  showImage(story: StorySummary): boolean {
+  showImage(story: StorySearchHit): boolean {
     return !!story.imageUrl && !this.hiddenImages.has(story.id);
   }
 
@@ -162,7 +162,7 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     this.hiddenImages.add(id);
   }
 
-  meta(story: StorySummary): string {
+  meta(story: StorySearchHit): string {
     const count = story.articleCount;
     const sources = count === 1 ? '1 source' : `${count} sources`;
     const when = relativeTime(story.createdAt);
@@ -181,7 +181,7 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     this.close();
   }
 
-  openStory(story: StorySummary): void {
+  openStory(story: StorySearchHit): void {
     this.router.navigate(['/stories', story.id]);
     this.close();
   }
@@ -277,16 +277,14 @@ export class SearchPanelComponent implements OnInit, AfterViewInit, OnDestroy {
     );
   }
 
-  private storyMatches(story: StorySummary, query: string): boolean {
+  private storyMatches(story: StorySearchHit, query: string): boolean {
     if (story.title.toLowerCase().includes(query)) {
       return true;
     }
     if ((story.summary ?? '').toLowerCase().includes(query)) {
       return true;
     }
-    return (story.sources ?? []).some((source) =>
-      source.outletName.toLowerCase().includes(query),
-    );
+    return (story.outletNames ?? []).some((name) => name.toLowerCase().includes(query));
   }
 }
 

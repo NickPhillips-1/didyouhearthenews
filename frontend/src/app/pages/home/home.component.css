@@ -692,6 +692,14 @@
   text-underline-offset: 2px;
 }
 
+.latest-held {
+  cursor: default;
+}
+
+.latest-held:hover .latest-headline {
+  text-decoration: none;
+}
+
 .latest-photo {
   width: 112px;
   aspect-ratio: 3 / 2;

@@ -24,6 +24,13 @@ describe('StoryApiService', () => {
     req.flush([]);
   });
 
+  it('GET /api/stories/index for search', () => {
+    service.searchIndex().subscribe((hits) => expect(hits).toEqual([]));
+    const req = http.expectOne('/api/stories/index');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
   it('GET /api/stories/:id for one story', () => {
     service.get(4).subscribe((story) => expect(story.id).toBe(4));
     const req = http.expectOne('/api/stories/4');
@@ -57,7 +64,8 @@ describe('StoryApiService', () => {
         centerPct: 0,
         rightPct: 0
       },
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     service.feed().subscribe((items) => expect(items).toEqual([item]));
     const req = http.expectOne('/api/feed');

@@ -50,7 +50,7 @@ Constructor injection. No field `@Autowired`.
 
 ## API
 
-`FeedController` serves `GET /api/feed`.
+`FeedController` serves `GET /api/feed`. `storyId` is the published clustered briefing when this headline is an approved member of that event. `awaitingReview` is true, and `storyId` is null, while the headline is still on the review queue. Otherwise `storyId` is the briefing whose title is the headline and whose articles include the URL.
 
 `WatchController` serves `GET /api/watch`. `WatchClipDto` is `videoId`, `seriesCode`, `seriesName`, `title`, `watchUrl`, `embedUrl`, `imageUrl`, `publishedAt`. The shelf is two clips per series, performances and political programs together. A clip is not a story and has no outlet lean. `WatchService` reads schema `watch`. The scheduler polls while `news-rater.flags.watch` is on. `news-rater.flags.watch-seed` inserts one checked-in clip for a series that has no row.
 
@@ -62,6 +62,7 @@ Constructor injection. No field `@Autowired`.
 | --- | --- | --- |
 | `POST` | `/api/stories` | `201` + `StoryDto`. Body: `CreateStoryRequest` (`title` optional, `urls` required). |
 | `GET` | `/api/stories` | `StorySummaryDto` list, newest first. |
+| `GET` | `/api/stories/index` | `StorySearchHitDto` list, newest first. Stored photo and rated outlet names. No page fetch and no coverage curve. |
 | `GET` | `/api/stories/{id}` | `StoryDto`, or `404`. |
 
 `IllegalArgumentException` from `StoryService.create` becomes `400`.
@@ -75,6 +76,8 @@ Constructor injection. No field `@Autowired`.
 `StoryDto`: `id`, `title`, `summary`, `origin` (`MANUAL` or `CLUSTERED`), `createdAt`, `distribution`, `articles`.
 
 `StorySummaryDto`: `id`, `title`, `createdAt`, `articleCount`, `distribution`, `imageUrl` (lead image from the first OK article that has one), `summary` (one sentence from fetched reporting, or null), `difference`, `sources`, `sides`.
+
+`StorySearchHitDto`: `id`, `title`, `createdAt`, `articleCount`, `imageUrl` (the same stored-photo rule, never a live fetch), `summary` (cluster overview, or the fetched lede for a manual briefing), `outletNames` (rated outlet names, untracked domains omitted). Empty `CLUSTERED` stories are left out.
 
 `CoveragePointDto`: `side`, `outletName`, `text`, `url`. `difference` has two points when two sides lead with different facts, and is empty when the ledes overlap or only one side was fetched.
 

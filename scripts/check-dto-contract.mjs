@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pairs = [
   ['backend/src/main/java/com/newsrater/dto/StoryDto.java', 'StoryDto', 'Story'],
   ['backend/src/main/java/com/newsrater/dto/StorySummaryDto.java', 'StorySummaryDto', 'StorySummary'],
+  ['backend/src/main/java/com/newsrater/dto/StorySearchHitDto.java', 'StorySearchHitDto', 'StorySearchHit'],
   ['backend/src/main/java/com/newsrater/dto/SideHeadlineDto.java', 'SideHeadlineDto', 'SideHeadline'],
   ['backend/src/main/java/com/newsrater/dto/CoveragePointDto.java', 'CoveragePointDto', 'CoveragePoint'],
   ['backend/src/main/java/com/newsrater/dto/RatedSourceDto.java', 'RatedSourceDto', 'RatedSource'],

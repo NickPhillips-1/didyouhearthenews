@@ -24,7 +24,7 @@ Preconditions: `up` and `doctor ok`. A fresh verify database has no stories and 
 - Action: read the accessible tree. Command: `scripts/control-news-rater aria`. Expect: a region named Latest, and a status whose name includes "No stories yet".
 - Action: capture the empty front page. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/daily-feed-empty.png`. Expect: the file exists after `down`.
 
-`daily-feed-items` is unmet on a fresh verify database. Do not seed through a hidden endpoint. Populated ingest rows are a precondition. When met, the Latest region lists a headline that opens an in-app story, with publisher and, when present, time, and that outlet's coverage bar under the headline. A real briefing photo, or the feed photo when the briefing has none, sits beside the headline. A share default does not.
+`daily-feed-items` is unmet on a fresh verify database. Do not seed through a hidden endpoint. Populated ingest rows are a precondition. When met, the Latest region lists a headline that opens an in-app story, with publisher and, when present, time, and that outlet's coverage bar under the headline. A headline that is an approved member of a published clustered story opens that briefing. A headline waiting on review stays in the list and is not a link. A real briefing photo, or the feed photo when the briefing has none, sits beside the headline. A share default does not.
 
 ## Gotchas
 

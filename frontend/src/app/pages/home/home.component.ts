@@ -301,11 +301,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * A briefing with this headline opens like any other story. A headline
-   * without one is stored through the same create path, then opened.
+   * A published event opens that briefing. A headline still on review stays
+   * in the list. Any other headline is stored through the same create path,
+   * then opened.
    */
   openLatest(item: FeedItem, event: Event): void {
-    if (item.storyId != null) {
+    if (item.storyId != null || item.awaitingReview) {
       return;
     }
     event.preventDefault();
