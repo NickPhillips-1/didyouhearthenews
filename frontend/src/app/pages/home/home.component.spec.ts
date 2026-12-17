@@ -4,7 +4,7 @@ import { DatePipe } from '@angular/common';
 import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { AccountApiService } from '../../account-api.service';
-import { Account, BiasDistribution, BiasSide, FeedItem, RatedSource, Story, StorySummary, WatchClip } from '../../models';
+import { Account, BiasDistribution, BiasSide, FeedItem, RatedSource, Story, StorySummary } from '../../models';
 import { StoryApiService } from '../../story-api.service';
 import { storyTopic } from '../../topics';
 import { HomeComponent } from './home.component';
@@ -19,8 +19,7 @@ describe('HomeComponent', () => {
   function setup(
     listResult: Observable<StorySummary[]>,
     feedResult: Observable<FeedItem[]>,
-    reader: Account | null = null,
-    watchResult: Observable<WatchClip[]> = of([])
+    reader: Account | null = null
   ): void {
     queryParamMap = new BehaviorSubject(convertToParamMap({}));
     account = signal(reader);
@@ -35,8 +34,7 @@ describe('HomeComponent', () => {
           useValue: {
             list: () => listResult,
             feed,
-            create,
-            watch: () => watchResult
+            create
           }
         },
         {
@@ -67,7 +65,6 @@ describe('HomeComponent', () => {
     expect(root.textContent).toContain('No articles in the last day.');
     expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe('No stories yet.');
     expect(root.querySelector('section[aria-label="Latest"]')).not.toBeNull();
-    expect(root.querySelector('[aria-label="Watch"]')).toBeNull();
   });
 
   it('renders a feed link and omits time when publishedAt is null', () => {
@@ -78,7 +75,8 @@ describe('HomeComponent', () => {
       url: 'https://example.com/housing',
       imageUrl: 'https://example.com/housing.jpg',
       distribution: bias({ untracked: 1 }),
-      storyId: 12
+      storyId: 12,
+      awaitingReview: false
     };
     const dated: FeedItem = {
       publisherName: 'WESA',
@@ -87,7 +85,8 @@ describe('HomeComponent', () => {
       url: 'https://example.com/river',
       imageUrl: null,
       distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     setup(of<StorySummary[]>([]), of([undated, dated]));
 
@@ -116,6 +115,27 @@ describe('HomeComponent', () => {
     expect(datedRow.querySelector('a')?.getAttribute('target')).toBeNull();
   });
 
+  it('lists at most eight Latest headlines', () => {
+    const items: FeedItem[] = Array.from({ length: 10 }, (_, i) => ({
+      publisherName: 'NPR',
+      headline: `Headline ${i}`,
+      publishedAt: null,
+      url: `https://example.com/${i}`,
+      imageUrl: null,
+      distribution: bias({ untracked: 1 }),
+      storyId: null,
+      awaitingReview: false
+    }));
+    setup(of<StorySummary[]>([]), of(items));
+
+    const latest = (fixture.nativeElement as HTMLElement).querySelector(
+      'section[aria-label="Latest"]'
+    ) as HTMLElement;
+    expect(latest.querySelectorAll('li').length).toBe(8);
+    expect(latest.textContent).toContain('Headline 7');
+    expect(latest.textContent).not.toContain('Headline 8');
+  });
+
   it('opens a new story from a Latest headline that has none', () => {
     const fresh: FeedItem = {
       publisherName: 'CNN',
@@ -124,7 +144,8 @@ describe('HomeComponent', () => {
       url: 'https://cnn.com/files',
       imageUrl: null,
       distribution: bias({ left: 1, trackedTotal: 1, leftPct: 100 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     setup(of<StorySummary[]>([]), of([fresh]));
     const navigate = spyOn(TestBed.inject(Router), 'navigate');
@@ -140,6 +161,27 @@ describe('HomeComponent', () => {
     });
     expect(navigate).toHaveBeenCalledOnceWith(['/stories', 44]);
     expect(link.getAttribute('href')).not.toBe(fresh.url);
+  });
+
+  it('leaves a Latest headline on review off the briefing', () => {
+    const held: FeedItem = {
+      publisherName: 'CNN',
+      headline: 'House passes the files bill',
+      publishedAt: null,
+      url: 'https://cnn.com/files',
+      imageUrl: null,
+      distribution: bias({ left: 1, trackedTotal: 1, leftPct: 100 }),
+      storyId: null,
+      awaitingReview: true
+    };
+    setup(of<StorySummary[]>([]), of([held]));
+
+    const latest = (fixture.nativeElement as HTMLElement).querySelector(
+      'section[aria-label="Latest"]'
+    ) as HTMLElement;
+    expect(latest.textContent).toContain(held.headline);
+    expect(latest.querySelector('a')).toBeNull();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('keeps the stories alert when the feed also fails', () => {
@@ -161,7 +203,8 @@ describe('HomeComponent', () => {
       url: 'https://example.com/housing',
       imageUrl: null,
       distribution: bias({ untracked: 1 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     setup(of<StorySummary[]>([]), of([item]));
 
@@ -270,7 +313,8 @@ describe('HomeComponent', () => {
       url: 'https://www.nasa.gov/crs-25',
       imageUrl: null,
       distribution: bias({ center: 1, trackedTotal: 1, centerPct: 100 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     const untracked: FeedItem = {
       publisherName: 'NPR',
@@ -279,7 +323,8 @@ describe('HomeComponent', () => {
       url: 'https://www.npr.org/mike-love',
       imageUrl: null,
       distribution: bias({ untracked: 1 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     const unknown: FeedItem = {
       publisherName: 'NPR',
@@ -288,7 +333,8 @@ describe('HomeComponent', () => {
       url: 'https://www.npr.org/spain-voters',
       imageUrl: null,
       distribution: bias({ right: 1, trackedTotal: 1, rightPct: 100 }),
-      storyId: null
+      storyId: null,
+      awaitingReview: false
     };
     setup(of([scored, quiet]), of([matched, untracked, unknown]));
 
@@ -887,52 +933,6 @@ describe('HomeComponent', () => {
     expect(today.width).toBeGreaterThan(400);
     expect(Math.abs(today.left - center.left)).toBeLessThan(2);
   });
-
-  it('shows Watch beside an empty front page and plays the clip', () => {
-    setup(of<StorySummary[]>([]), of<FeedItem[]>([]), null, of([performance()]));
-
-    const root = fixture.nativeElement as HTMLElement;
-    const watch = root.querySelector('[aria-label="Watch"]') as HTMLElement;
-    expect(watch.textContent).toContain('Watch');
-    expect(watch.textContent).toContain('Tiny Desk');
-    expect(watch.textContent).toContain('Interpol: Tiny Desk Concert');
-    expect(watch.querySelector('app-bias-bar')).toBeNull();
-    expect(root.querySelector('[role="status"]')?.textContent).toContain('No stories yet');
-    const latest = root.querySelector('[aria-label="Latest"]') as HTMLElement;
-    expect(latest.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    const play = watch.querySelector('button') as HTMLButtonElement;
-    play.click();
-    fixture.detectChanges();
-    const dialog = root.querySelector('[role="dialog"]') as HTMLElement;
-    expect(dialog.querySelector('iframe')?.getAttribute('src')).toContain(
-      'https://www.youtube-nocookie.com/embed/5E-yIjq2U-8'
-    );
-    expect(dialog.textContent).toContain('Open on YouTube');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.detectChanges();
-    expect(root.querySelector('[role="dialog"]')).toBeNull();
-
-    play.click();
-    fixture.detectChanges();
-    (root.querySelector('[aria-label="Close video"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(root.querySelector('[role="dialog"]')).toBeNull();
-  });
-
-  it('places Watch under the lead and hides it on a desk', () => {
-    setup(of([story({ id: 1, title: 'Election night' })]), of([]), null, of([performance()]));
-
-    const root = fixture.nativeElement as HTMLElement;
-    const hero = root.querySelector('.hero') as HTMLElement;
-    const watch = root.querySelector('[aria-label="Watch"]') as HTMLElement;
-    expect(hero.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(watch.querySelector('app-bias-bar')).toBeNull();
-
-    queryParamMap.next(convertToParamMap({ topic: 'us' }));
-    fixture.detectChanges();
-    expect(root.querySelector('[aria-label="Watch"]')).toBeNull();
-  });
 });
 
 function expectSectionBreak(section: HTMLElement): void {
@@ -1116,19 +1116,6 @@ function gapLeadStories(): StorySummary[] {
     plain(9, 'Markets steady today', 7),
     plain(10, 'NASA launch window', 6)
   ];
-}
-
-function performance(): WatchClip {
-  return {
-    videoId: '5E-yIjq2U-8',
-    seriesCode: 'tiny-desk',
-    seriesName: 'Tiny Desk',
-    title: 'Interpol: Tiny Desk Concert',
-    watchUrl: 'https://www.youtube.com/watch?v=5E-yIjq2U-8',
-    embedUrl: 'https://www.youtube-nocookie.com/embed/5E-yIjq2U-8',
-    imageUrl: 'https://i2.ytimg.com/vi/5E-yIjq2U-8/hqdefault.jpg',
-    publishedAt: '2026-12-03T10:00:33Z'
-  };
 }
 
 function story(partial: Partial<StorySummary> & Pick<StorySummary, 'id' | 'title'>): StorySummary {

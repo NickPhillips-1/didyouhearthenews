@@ -39,6 +39,13 @@ async function main(cmd, args) {
     case 'screenshot':
       await send({ op: 'screenshot', file: resolveOut(args[0]) });
       return;
+    case 'viewport':
+      await send({
+        op: 'viewport',
+        width: Number(flag(args, '--width')),
+        height: Number(flag(args, '--height')),
+      });
+      return;
     case 'aria': {
       const result = await send({ op: 'aria' });
       process.stdout.write(String(result) + '\n');
@@ -62,7 +69,7 @@ async function main(cmd, args) {
       return;
     }
     default:
-      console.error('Usage: control-news-rater up|down|doctor|goto|click --name|fill --name --text|screenshot|aria|text|expect --text|expect-absent --text');
+      console.error('Usage: control-news-rater up|down|doctor|goto|click --name|fill --name --text|viewport --width --height|screenshot|aria|text|expect --text|expect-absent --text');
       process.exit(2);
   }
 }
@@ -106,8 +113,9 @@ async function up() {
     'spring.h2.console.enabled=false',
     'news-rater.flags.image-backfill=false',
     'news-rater.flags.ingest=false',
-    'news-rater.flags.watch=false',
-    'news-rater.flags.watch-seed=true',
+    'news-rater.flags.cluster=false',
+    'news-rater.flags.office=false',
+    'news-rater.flags.office-seed=true',
     ''
   ].join('\n'));
   // Forward Origin so Spring CORS sees the verification UI port, not only 4200.
@@ -336,6 +344,15 @@ async function dispatch(page, body) {
   if (body.op === 'fill') {
     await page.getByLabel(body.name, { exact: true }).fill(body.text);
     return body.name;
+  }
+  if (body.op === 'viewport') {
+    const width = Number(body.width);
+    const height = Number(body.height);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 200 || height < 200) {
+      throw new Error('viewport needs --width and --height');
+    }
+    await page.setViewportSize({ width, height });
+    return `${width}x${height}`;
   }
   if (body.op === 'screenshot') {
     fs.mkdirSync(path.dirname(body.file), { recursive: true });

@@ -2,6 +2,7 @@ package com.newsrater.ingest.fetch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.newsrater.ingest.HeadlineText;
 import com.newsrater.ingest.PreparedItem;
 import com.newsrater.ingest.RejectCodes;
 import java.nio.charset.StandardCharsets;
@@ -129,6 +130,54 @@ class FeedParserTest {
                         "https://cdn.example/media.jpg",
                         "https://cdn.example/story.jpg",
                         null);
+    }
+
+    @Test
+    void plainTurnsANumericApostropheIntoAnApostrophe() {
+        assertThat(HeadlineText.plain("The business of being America&#039;s ally"))
+                .isEqualTo("The business of being America's ally");
+        assertThat(HeadlineText.plain("The business of being America&amp;#039;s ally"))
+                .isEqualTo("The business of being America's ally");
+        assertThat(HeadlineText.plain("America's ally")).isEqualTo("America's ally");
+        assertThat(HeadlineText.plain("AT&T wins")).isEqualTo("AT&T wins");
+        assertThat(HeadlineText.plain(null)).isNull();
+    }
+
+    @Test
+    void newsSitemapDecodesADoubleEscapedApostrophe() {
+        byte[] body = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+                        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+                  <url>
+                    <loc>https://www.washingtonexaminer.com/politics/ally</loc>
+                    <news:news>
+                      <news:publication_date>2026-12-10T15:00:00Z</news:publication_date>
+                      <news:title>The business of being America&amp;#039;s ally</news:title>
+                    </news:news>
+                  </url>
+                </urlset>
+                """.getBytes(StandardCharsets.UTF_8);
+        List<PreparedItem> items = new NewsSitemapParser().items(
+                body, "https://www.washingtonexaminer.com/news-sitemap.xml", List.of());
+        assertThat(items).extracting(PreparedItem::headline)
+                .containsExactly("The business of being America's ally");
+    }
+
+    @Test
+    void rssDecodesAnApostropheLeftInCharacterData() {
+        byte[] body = """
+                <rss><channel>
+                  <item>
+                    <guid>ally</guid>
+                    <link>https://www.washingtonexaminer.com/politics/ally</link>
+                    <title><![CDATA[The business of being America&#039;s ally]]></title>
+                  </item>
+                </channel></rss>
+                """.getBytes(StandardCharsets.UTF_8);
+        List<PreparedItem> items = new RssFeedParser().items(body, "https://www.washingtonexaminer.com/feed");
+        assertThat(items).extracting(PreparedItem::headline)
+                .containsExactly("The business of being America's ally");
     }
 
     @Test

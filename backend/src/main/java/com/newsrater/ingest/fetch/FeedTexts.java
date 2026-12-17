@@ -1,5 +1,6 @@
 package com.newsrater.ingest.fetch;
 
+import com.newsrater.ingest.HeadlineText;
 import com.newsrater.ingest.PreparedItem;
 import com.newsrater.ingest.RejectCodes;
 import com.newsrater.service.ArticleFetchService;
@@ -23,6 +24,11 @@ final class FeedTexts {
         }
         String value = child.text();
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** Headline text, with an escaped apostrophe stored as a character, capped at 4000. */
+    static String headline(String value) {
+        return cap(HeadlineText.plain(value), 4000);
     }
 
     static String cap(String value, int max) {
@@ -89,7 +95,7 @@ final class FeedTexts {
         return new PreparedItem(
                 key,
                 reject == null ? absolute : null,
-                cap(headline, 4000),
+                headline(headline),
                 cap(excerpt, 4000),
                 cap(imageUrl, 2000),
                 cap(byline, 500),

@@ -1,0 +1,232 @@
+:host {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 8px;
+  --party-democratic-dot: #5b8def;
+  --party-republican-dot: #e09a9a;
+  --party-independent-dot: #9a9a94;
+  --party-other-dot: #c4b08a;
+  --party-vacant-stroke: color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+
+.partial,
+.majority,
+.vacant {
+  margin: 0;
+}
+
+.partial,
+.majority {
+  font-family: var(--font-serif);
+  font-size: clamp(17px, 4.4vw, 22px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.vacant {
+  margin-top: 6px;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.chart {
+  max-width: 100%;
+  min-width: 0;
+  margin: 8px 0 0;
+}
+
+.chart-arc {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  overflow: hidden;
+}
+
+.seat-hit {
+  fill: transparent;
+}
+
+.seat-spot:hover .seat {
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+}
+
+.seat.democratic {
+  fill: var(--party-democratic-dot);
+}
+
+.seat.republican {
+  fill: var(--party-republican-dot);
+}
+
+.seat.independent {
+  fill: var(--party-independent-dot);
+}
+
+.seat.other {
+  fill: var(--party-other-dot);
+}
+
+.seat.vacant {
+  fill: transparent;
+  stroke: var(--party-vacant-stroke);
+  stroke-width: 1.25;
+}
+
+.tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, calc(-100% - 10px));
+  pointer-events: none;
+  max-width: min(320px, calc(100% - 16px));
+  box-sizing: border-box;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-menu);
+  text-align: left;
+}
+
+.tip-photo {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  background: color-mix(in srgb, var(--color-text) 8%, var(--color-bg-page));
+}
+
+.tip-photo.missing {
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+.tip-copy {
+  min-width: 0;
+}
+
+.tip-name,
+.tip-meta {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.tip-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.tip-meta {
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.chart-center {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.chart-total {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(28px, 6vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.chart-caption {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+figcaption {
+  margin-top: 4px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+}
+
+.swatch {
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.swatch.democratic {
+  background: var(--party-democratic-dot);
+}
+
+.swatch.republican {
+  background: var(--party-republican-dot);
+}
+
+.swatch.independent {
+  background: var(--party-independent-dot);
+}
+
+.swatch.other {
+  background: var(--party-other-dot);
+}
+
+.majority {
+  margin-top: 12px;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .legend {
+    gap: 4px 8px;
+    font-size: 12px;
+  }
+
+  .swatch {
+    margin-right: 6px;
+  }
+}

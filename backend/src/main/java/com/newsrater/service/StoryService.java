@@ -2,8 +2,10 @@ package com.newsrater.service;
 
 import com.newsrater.dto.ArticleDto;
 import com.newsrater.dto.CreateStoryRequest;
+import com.newsrater.dto.RatedSourceDto;
 import com.newsrater.dto.SideHeadlineDto;
 import com.newsrater.dto.StoryDto;
+import com.newsrater.dto.StorySearchHitDto;
 import com.newsrater.dto.StorySummaryDto;
 import com.newsrater.model.Article;
 import com.newsrater.model.Bias;
@@ -136,6 +138,7 @@ public class StoryService {
             article.setFetchStatus(Article.FetchStatus.OK);
             article.setTitle(headline.title());
             article.setExcerpt(headline.title());
+            article.setImageUrl(ArticleFetchService.storyPhoto(headline.imageUrl()));
             article.setPublishedAt(headline.publishedAt());
             story.addArticle(article);
         }
@@ -159,14 +162,11 @@ public class StoryService {
         return ordered.stream()
                 .map(story -> {
                     List<Article> articles = story.getArticles();
-                    String summary = story.getOrigin() == Story.Origin.CLUSTERED
-                            ? story.getSummary()
-                            : CoverageComparison.lede(articles);
                     return StorySummaryDto.from(
                             story,
                             distributionService.compute(articles, proposed),
                             pickLeadImageUrl(articles),
-                            summary,
+                            briefingSummary(story, articles),
                             CoverageComparison.difference(articles),
                             CoverageComparison.sources(articles),
                             sideHeadlines(articles));
@@ -175,8 +175,31 @@ public class StoryService {
     }
 
     /**
-     * The landing lead is the newest briefing. A clustered row is stored
-     * without a photo, so the first list that shows it fetches one image URL.
+     * Rows for the search panel. Stored photos and rated outlet names only.
+     * Does not fetch pages or compute the coverage curve.
+     */
+    @Transactional(readOnly = true)
+    public List<StorySearchHitDto> searchIndex() {
+        return stories.findAllForSearchIndex().stream()
+                .filter(story -> story.getOrigin() != Story.Origin.CLUSTERED || !story.getArticles().isEmpty())
+                .map(story -> {
+                    List<Article> articles = story.getArticles();
+                    return new StorySearchHitDto(
+                            story.getId(),
+                            story.getTitle(),
+                            story.getCreatedAt(),
+                            articles.size(),
+                            pickLeadImageUrl(articles),
+                            briefingSummary(story, articles),
+                            outletNames(articles));
+                })
+                .toList();
+    }
+
+    /**
+     * The landing lead is the newest briefing. A clustered row keeps the feed
+     * photo when that URL has one. When it does not, the first list fetches
+     * one image URL.
      */
     private void ensureNewestLeadImage(List<Story> ordered) {
         if (ordered.isEmpty()) {
@@ -312,6 +335,22 @@ public class StoryService {
             }
         }
         return List.copyOf(headlines);
+    }
+
+    /** Clustered rows keep the stored overview. Manual rows use the fetched lede. */
+    private static String briefingSummary(Story story, List<Article> articles) {
+        return story.getOrigin() == Story.Origin.CLUSTERED
+                ? story.getSummary()
+                : CoverageComparison.lede(articles);
+    }
+
+    /** Rated outlet names, in article order, with repeats dropped. */
+    private static List<String> outletNames(List<Article> articles) {
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        for (RatedSourceDto source : CoverageComparison.sources(articles)) {
+            names.add(source.outletName());
+        }
+        return List.copyOf(names);
     }
 
     /**

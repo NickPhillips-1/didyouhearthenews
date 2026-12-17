@@ -36,5 +36,6 @@ Read this index, then the feature file. The harness is `scripts/control-news-rat
 - [Rating system](rating-system.md) covers the methodology page and the footer link to it.
 - [Cluster review](cluster-review.md) covers the empty editorial queue.
 - [Account onboarding](account-onboarding.md) covers signup, three desks, finish, logout, and a return login that stays on the front page.
-- [Watch shelf](watch-shelf.md) covers the For you band of performances and political programs, the play dialog, and a desk that hides it.
+- [Office roster](office-roster.md) covers Who serves: the seated roster and an empty list.
 - [Sidebar trending](sidebar-trending.md) covers Trending desks from coverage, follow from the rail, and unfollow.
+- [Search panel](search-panel.md) covers opening search, the trending rows, and a title match that opens the briefing.

@@ -5,6 +5,9 @@ import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +45,7 @@ public class ClusterPipeline {
         for (Long eventKey : store.heldEvents()) {
             self.publish(eventKey);
         }
+        self.copyPhotos();
         long elapsed = (System.nanoTime() - started) / 1_000_000L;
         store.insertRun(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], elapsed);
         log.info(
@@ -64,6 +68,22 @@ public class ClusterPipeline {
     @Transactional
     public void publish(long eventKey) {
         publisher.publish(eventKey);
+    }
+
+    /** Fills clustered cards from feed photos already stored. Does not fetch pages. */
+    @EventListener(ApplicationReadyEvent.class)
+    @Order(3)
+    public void fillPhotos() {
+        self.copyPhotos();
+    }
+
+    @Transactional
+    public int copyPhotos() {
+        int copied = store.copyClusteredPhotos();
+        if (copied > 0) {
+            log.info("cluster.photo copied={}", copied);
+        }
+        return copied;
     }
 
     private void process(ClusterStore.Incoming row, int[] counts) {

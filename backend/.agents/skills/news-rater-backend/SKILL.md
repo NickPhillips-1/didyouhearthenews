@@ -39,7 +39,7 @@ Package `com.newsrater`:
 
 | Layer | Role |
 | --- | --- |
-| `controller` | HTTP only. `StoryController` at `/api/stories`. `FeedController` serves `GET /api/feed`. `WatchController` serves `GET /api/watch`. `AccountController` → `AccountService`. |
+| `controller` | HTTP only. `StoryController` at `/api/stories`. `FeedController` serves `GET /api/feed`. `OfficeController` serves `GET /api/office`. `AccountController` → `AccountService`. |
 | `service` | Orchestration, fetch, matching, bias math, summarization. |
 | `repository` | Spring Data JPA. |
 | `model` | JPA entities and enums. |
@@ -50,9 +50,9 @@ Constructor injection. No field `@Autowired`.
 
 ## API
 
-`FeedController` serves `GET /api/feed`.
+`FeedController` serves `GET /api/feed`. `storyId` is the published clustered briefing when this headline is an approved member of that event. `awaitingReview` is true, and `storyId` is null, while the headline is still on the review queue. Otherwise `storyId` is the briefing whose title is the headline and whose articles include the URL.
 
-`WatchController` serves `GET /api/watch`. `WatchClipDto` is `videoId`, `seriesCode`, `seriesName`, `title`, `watchUrl`, `embedUrl`, `imageUrl`, `publishedAt`. The shelf is two clips per series, performances and political programs together. A clip is not a story and has no outlet lean. `WatchService` reads schema `watch`. The scheduler polls while `news-rater.flags.watch` is on. `news-rater.flags.watch-seed` inserts one checked-in clip for a series that has no row.
+`OfficeController` serves `GET /api/office`. `OfficeRosterDto` is `syncedAt`, `holders`, `chambers`. A holder is `id`, `body`, `office`, `name`, `party`, `state`, `district`, `since`, `imageUrl`. `party` is the official roster label, or null. It is not an outlet lean and it is not a caucus. A chamber is `body`, `votingSeats`, `seatedVoting`, `vacant`, `nonVoting`, `complete`, `majorityParty`, `majorityThreshold`, `parties`, `nonVotingParties`. `majorityParty` is null unless that chamber is complete and one party reaches the threshold. `vacant` is zero unless the chamber is complete. `OfficeService` reads schema `office`. The scheduler polls while `news-rater.flags.office` is on. A failed fetch or a short page leaves the last good rows. `news-rater.flags.office-seed` inserts the checked-in roster when the table is empty. House and Senate refresh needs `news-rater.congress.api-key`. Empty skips Congress.
 
 `StoryController` at `/api/stories`:
 
@@ -60,6 +60,7 @@ Constructor injection. No field `@Autowired`.
 | --- | --- | --- |
 | `POST` | `/api/stories` | `201` + `StoryDto`. Body: `CreateStoryRequest` (`title` optional, `urls` required). |
 | `GET` | `/api/stories` | `StorySummaryDto` list, newest first. |
+| `GET` | `/api/stories/index` | `StorySearchHitDto` list, newest first. Stored photo and rated outlet names. No page fetch and no coverage curve. |
 | `GET` | `/api/stories/{id}` | `StoryDto`, or `404`. |
 
 `IllegalArgumentException` from `StoryService.create` becomes `400`.
@@ -73,6 +74,8 @@ Constructor injection. No field `@Autowired`.
 `StoryDto`: `id`, `title`, `summary`, `origin` (`MANUAL` or `CLUSTERED`), `createdAt`, `distribution`, `articles`.
 
 `StorySummaryDto`: `id`, `title`, `createdAt`, `articleCount`, `distribution`, `imageUrl` (lead image from the first OK article that has one), `summary` (one sentence from fetched reporting, or null), `difference`, `sources`, `sides`.
+
+`StorySearchHitDto`: `id`, `title`, `createdAt`, `articleCount`, `imageUrl` (the same stored-photo rule, never a live fetch), `summary` (cluster overview, or the fetched lede for a manual briefing), `outletNames` (rated outlet names, untracked domains omitted). Empty `CLUSTERED` stories are left out.
 
 `CoveragePointDto`: `side`, `outletName`, `text`, `url`. `difference` has two points when two sides lead with different facts, and is empty when the ledes overlap or only one side was fetched.
 
@@ -107,7 +110,7 @@ These labels arrange coverage on the platform. They are not a bias product and n
 
 `side()` folds the five leans into `LEFT` / `CENTER` / `RIGHT`. `UNTRACKED` has a null side and is left out of the bar.
 
-`OutletCatalog` seeds a starter US catalog on startup **only when the outlet table is empty**. Ratings are a demo catalog, not a measured source. Factuality and ownership stay null. Adding an outlet means adding a row in `OutletCatalog.seed` (or a later migration); existing databases are not re-seeded.
+`OutletCatalog` inserts a starter US catalog domain on startup when that domain is missing. An existing row is left as it is. Ratings are a demo catalog, not a measured source. Factuality and ownership stay null. Adding an outlet means adding a row in `OutletCatalog.catalog`.
 
 `OutletMatcher` looks up the registrable domain (`DomainUtil`, Guava `InternetDomainName`). Subdomains map to the same outlet as the registrable domain.
 

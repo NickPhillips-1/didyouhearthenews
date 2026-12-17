@@ -26,4 +26,4 @@ A fresh database has no multi-outlet corpus, so a merged story is proved by `Clu
 - The queue is an editorial list. It is not a lean chart.
 - Approve, reject, merge, split, reassign, and Review all call `/api/cluster`. There is no login wall. The actor defaults to `local`.
 - Review all rejects every article still waiting. Those headlines stay off the story. On an empty queue the button is disabled.
-- The flag `news-rater.flags.cluster` stays off, so a fresh verify database does not fill this queue.
+- Verify turns ingest and cluster off, so a fresh verify database does not fill this queue. The operator file turns cluster on.

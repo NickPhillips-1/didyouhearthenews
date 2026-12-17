@@ -25,6 +25,8 @@ import org.springframework.stereotype.Service;
  * The photo is the opened briefing picture when that URL has one, otherwise
  * the image URL stored with the ingest fact. Share defaults stay off the row.
  * The bar is that one outlet, catalog lean first and then a non-abstain proposal.
+ * An approved member of a published event points at that clustered briefing.
+ * A headline still on the review queue stays in the list and does not.
  */
 @Service
 public class IngestFeedService {
@@ -57,15 +59,41 @@ public class IngestFeedService {
                            FETCH FIRST 1 ROW ONLY
                        ) AS briefing_image,
                        f.image_url AS feed_image,
-                       (
-                           SELECT s.story_key
-                           FROM PUBLIC.dim_story s
-                           JOIN PUBLIC.fact_article pa ON pa.story_key = s.story_key
-                           WHERE pa.url = a.canonical_url
-                             AND s.title = f.headline
-                           ORDER BY s.story_key DESC
-                           FETCH FIRST 1 ROW ONLY
-                       ) AS story_id
+                       CASE
+                           WHEN EXISTS (
+                               SELECT 1
+                               FROM cluster.fact_membership pending
+                               WHERE pending.article_key = f.article_key
+                                 AND pending.state = 'PENDING'
+                           ) THEN NULL
+                           ELSE COALESCE(
+                               (
+                                   SELECT e.story_key
+                                   FROM cluster.fact_membership member
+                                   JOIN cluster.dim_event e ON e.event_key = member.event_key
+                                   WHERE member.article_key = f.article_key
+                                     AND member.state = 'APPROVED'
+                                     AND e.story_key IS NOT NULL
+                                   ORDER BY e.event_key
+                                   FETCH FIRST 1 ROW ONLY
+                               ),
+                               (
+                                   SELECT s.story_key
+                                   FROM PUBLIC.dim_story s
+                                   JOIN PUBLIC.fact_article pa ON pa.story_key = s.story_key
+                                   WHERE pa.url = a.canonical_url
+                                     AND s.title = f.headline
+                                   ORDER BY s.story_key DESC
+                                   FETCH FIRST 1 ROW ONLY
+                               )
+                           )
+                       END AS story_id,
+                       EXISTS (
+                           SELECT 1
+                           FROM cluster.fact_membership pending
+                           WHERE pending.article_key = f.article_key
+                             AND pending.state = 'PENDING'
+                       ) AS awaiting_review
                 FROM ingest.fact_article f
                 JOIN ingest.dim_article a ON a.article_key = f.article_key
                 JOIN ingest.dim_publisher p
@@ -92,7 +120,8 @@ public class IngestFeedService {
                         rs.getString("canonical_url"),
                         firstPhoto(rs.getString("briefing_image"), rs.getString("feed_image")),
                         distributionFor(rs.getString("canonical_url"), proposed),
-                        rs.getObject("story_id", Long.class)),
+                        rs.getObject("story_id", Long.class),
+                        rs.getBoolean("awaiting_review")),
                 SqlTime.ts(cutoff));
     }
 
@@ -146,16 +175,8 @@ public class IngestFeedService {
 
     /** An opened briefing photo wins. A feed photo fills the row when that picture is missing. */
     private static String firstPhoto(String briefingImage, String feedImage) {
-        String briefing = storyPhoto(briefingImage);
-        return briefing != null ? briefing : storyPhoto(feedImage);
-    }
-
-    /** Share defaults and tracking pixels are not a story photo. */
-    private static String storyPhoto(String imageUrl) {
-        if (imageUrl == null || imageUrl.isBlank() || ArticleFetchService.isGenericImage(imageUrl)) {
-            return null;
-        }
-        return imageUrl;
+        String briefing = ArticleFetchService.storyPhoto(briefingImage);
+        return briefing != null ? briefing : ArticleFetchService.storyPhoto(feedImage);
     }
 
     private static Instant readInstant(OffsetDateTime value) {

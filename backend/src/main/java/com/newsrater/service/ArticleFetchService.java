@@ -119,6 +119,21 @@ public class ArticleFetchService {
         return social;
     }
 
+    /**
+     * A story photo, or null for a blank, a logo, a tracking pixel, or a URL
+     * longer than the article column.
+     */
+    public static String storyPhoto(String url) {
+        if (url == null) {
+            return null;
+        }
+        String trimmed = url.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 2000 || isGenericImage(trimmed)) {
+            return null;
+        }
+        return trimmed;
+    }
+
     /** Site chrome (logos, share defaults, placeholders), not a story photo. */
     public static boolean isGenericImage(String url) {
         if (url == null) {

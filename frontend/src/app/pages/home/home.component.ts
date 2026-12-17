@@ -4,11 +4,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AccountApiService } from '../../account-api.service';
 import { StoryApiService } from '../../story-api.service';
-import { CoveragePoint, FeedItem, StorySummary, WatchClip } from '../../models';
+import { CoveragePoint, FeedItem, StorySummary } from '../../models';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
 import { TopicMarkComponent } from '../../topic-mark/topic-mark.component';
 import { WelcomeDialogComponent } from '../../welcome-dialog/welcome-dialog.component';
-import { WatchShelfComponent } from '../../watch-shelf/watch-shelf.component';
 import {
   FOR_YOU_TOPIC_ID,
   onboardingDesks,
@@ -43,7 +42,7 @@ type FrontBoard = {
 
 @Component({
     selector: 'app-home',
-    imports: [CommonModule, RouterLink, BiasBarComponent, TopicMarkComponent, WelcomeDialogComponent, WatchShelfComponent],
+    imports: [CommonModule, RouterLink, BiasBarComponent, TopicMarkComponent, WelcomeDialogComponent],
     templateUrl: './home.component.html',
     styleUrl: './home.component.css'
 })
@@ -53,7 +52,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   stories: StorySummary[] = [];
   loadingList = true;
   feedItems: FeedItem[] = [];
-  clips: WatchClip[] = [];
   loadingFeed = true;
   feedError: string | null = null;
   openError: string | null = null;
@@ -75,7 +73,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly todayLimit = 3;
   private readonly todayMinimum = 5;
   private readonly underLeadLimit = 2;
-  private readonly latestLimit = 5;
+  private readonly latestLimit = 8;
   /** Desk bands and More stories stop here so the front page stays a finite scroll. */
   private readonly topicBlockLimit = 3;
   private readonly topicBlockStoryLimit = 6;
@@ -104,7 +102,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
     this.loadStories();
     this.loadFeed();
-    this.loadWatch();
   }
 
   ngOnDestroy(): void {
@@ -134,11 +131,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       return `${this.activeTopicLabel} for “${this.query}”`;
     }
     return this.query ? `“${this.query}”` : this.activeTopicLabel;
-  }
-
-  /** Performances sit on For you only, and only when a clip was stored. */
-  get showWatch(): boolean {
-    return this.topicId === FOR_YOU_TOPIC_ID && !this.subtopicId && this.clips.length > 0;
   }
 
   get lead(): StorySummary | undefined {
@@ -301,11 +293,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * A briefing with this headline opens like any other story. A headline
-   * without one is stored through the same create path, then opened.
+   * A published event opens that briefing. A headline still on review stays
+   * in the list. Any other headline is stored through the same create path,
+   * then opened.
    */
   openLatest(item: FeedItem, event: Event): void {
-    if (item.storyId != null) {
+    if (item.storyId != null || item.awaitingReview) {
       return;
     }
     event.preventDefault();
@@ -408,17 +401,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       error: () => {
         this.loadingFeed = false;
         this.feedError = 'Could not load articles.';
-      }
-    });
-  }
-
-  loadWatch(): void {
-    this.api.watch().subscribe({
-      next: (clips) => {
-        this.clips = clips ?? [];
-      },
-      error: () => {
-        this.clips = [];
       }
     });
   }

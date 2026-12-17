@@ -124,12 +124,16 @@
     >
       @if (logo(article); as src) {
         <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+      } @else {
+        <span class="initial" aria-hidden="true">{{ initial(article) }}</span>
       }
     </a>
   } @else {
     <span class="mark">
       @if (logo(article); as src) {
         <img class="logo" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+      } @else {
+        <span class="initial" aria-hidden="true">{{ initial(article) }}</span>
       }
     </span>
   }

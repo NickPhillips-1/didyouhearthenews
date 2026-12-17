@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pairs = [
   ['backend/src/main/java/com/newsrater/dto/StoryDto.java', 'StoryDto', 'Story'],
   ['backend/src/main/java/com/newsrater/dto/StorySummaryDto.java', 'StorySummaryDto', 'StorySummary'],
+  ['backend/src/main/java/com/newsrater/dto/StorySearchHitDto.java', 'StorySearchHitDto', 'StorySearchHit'],
   ['backend/src/main/java/com/newsrater/dto/SideHeadlineDto.java', 'SideHeadlineDto', 'SideHeadline'],
   ['backend/src/main/java/com/newsrater/dto/CoveragePointDto.java', 'CoveragePointDto', 'CoveragePoint'],
   ['backend/src/main/java/com/newsrater/dto/RatedSourceDto.java', 'RatedSourceDto', 'RatedSource'],
@@ -16,7 +17,10 @@ const pairs = [
   ['backend/src/main/java/com/newsrater/dto/FeedItemDto.java', 'FeedItemDto', 'FeedItem'],
   ['backend/src/main/java/com/newsrater/dto/ClusterReviewDto.java', 'ClusterReviewDto', 'ClusterReview'],
   ['backend/src/main/java/com/newsrater/dto/AccountDto.java', 'AccountDto', 'Account'],
-  ['backend/src/main/java/com/newsrater/dto/WatchClipDto.java', 'WatchClipDto', 'WatchClip']
+  ['backend/src/main/java/com/newsrater/dto/OfficeRosterDto.java', 'OfficeRosterDto', 'OfficeRoster'],
+  ['backend/src/main/java/com/newsrater/dto/OfficeHolderDto.java', 'OfficeHolderDto', 'OfficeHolder'],
+  ['backend/src/main/java/com/newsrater/dto/OfficeChamberDto.java', 'OfficeChamberDto', 'OfficeChamber'],
+  ['backend/src/main/java/com/newsrater/dto/OfficePartyCountDto.java', 'OfficePartyCountDto', 'OfficePartyCount']
 ];
 
 function recordFields(file, recordName) {

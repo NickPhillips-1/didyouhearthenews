@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Switches that limit startup work, the public API document, ingestion, and the Watch shelf.
+ * Switches that limit startup work, the public API document, ingestion, and the office roster.
  * Canary sets these off in {@code application-canary.properties}.
  */
 @Component
@@ -20,14 +20,14 @@ public class FeatureFlags {
     /** Poll approved sources. The main file turns this on. Canary keeps it off. The field default stays off. */
     private boolean ingest = false;
 
-    /** Cluster ingest headlines. Off in the field, the main file, and canary until an operator turns it on. */
+    /** Cluster ingest headlines. The field default stays off. The main file turns it on. Canary keeps it off. */
     private boolean cluster = false;
 
-    /** Poll the Watch series feeds. Off until application.properties turns it on. Canary keeps it off. */
-    private boolean watch = false;
+    /** Refresh official rosters. Off until application.properties turns it on. Canary keeps it off. */
+    private boolean office = false;
 
-    /** Insert one checked-in clip for a series that has no row yet. */
-    private boolean watchSeed = false;
+    /** Insert the checked-in roster when the table is empty. */
+    private boolean officeSeed = false;
 
     public boolean isImageBackfill() {
         return imageBackfill;
@@ -61,19 +61,19 @@ public class FeatureFlags {
         this.cluster = cluster;
     }
 
-    public boolean isWatch() {
-        return watch;
+    public boolean isOffice() {
+        return office;
     }
 
-    public void setWatch(boolean watch) {
-        this.watch = watch;
+    public void setOffice(boolean office) {
+        this.office = office;
     }
 
-    public boolean isWatchSeed() {
-        return watchSeed;
+    public boolean isOfficeSeed() {
+        return officeSeed;
     }
 
-    public void setWatchSeed(boolean watchSeed) {
-        this.watchSeed = watchSeed;
+    public void setOfficeSeed(boolean officeSeed) {
+        this.officeSeed = officeSeed;
     }
 }

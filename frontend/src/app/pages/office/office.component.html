@@ -1,0 +1,180 @@
+<article class="office">
+  @if (roster?.syncedAt) {
+    <p class="updated">Last updated {{ roster?.syncedAt | date: "MMM d, y, h:mm a" }}</p>
+  }
+  <h1>Who serves</h1>
+  <p class="lede">
+    The people who hold these offices today. This list changes when an official roster changes.
+  </p>
+
+  @if (error) {
+    <p class="notice" role="alert">{{ error }}</p>
+  } @else if (!loading && holders.length === 0) {
+    <p class="notice" role="status">The roster has not been loaded yet.</p>
+  } @else if (!loading && view !== 'invalid') {
+    <nav class="branch-nav" [class.cards]="view === 'overview'" aria-label="Government branches">
+      @for (branch of branches; track branch.id) {
+        <a
+          [routerLink]="branch.path"
+          routerLinkActive="is-current"
+          [routerLinkActiveOptions]="{ exact: true }"
+          ariaCurrentWhenActive="page"
+        >
+          <span class="branch-name">{{ branch.title }}</span>
+          @if (view === 'overview') {
+            <span class="branch-copy">{{ branch.copy }}</span>
+          }
+        </a>
+      }
+    </nav>
+    @if (view !== 'overview') {
+      <p class="branch-copy">{{ branchCopy() }}</p>
+    }
+
+    @if (view === 'executive') {
+      <section class="directory" aria-labelledby="white-house">
+        <h2 id="white-house">President and Vice President</h2>
+        <ul class="people">
+          @for (person of president(); track person.id) {
+            <li>
+              <ng-container *ngTemplateOutlet="personCard; context: { $implicit: person }" />
+            </li>
+          }
+          @for (person of vicePresident(); track person.id) {
+            <li>
+              <ng-container *ngTemplateOutlet="personCard; context: { $implicit: person }" />
+            </li>
+          }
+        </ul>
+      </section>
+      @if (people(['CABINET']).length > 0) {
+        <section class="directory" aria-labelledby="cabinet">
+          <h2 id="cabinet">Cabinet</h2>
+          <ul class="people">
+            @for (person of people(['CABINET']); track person.id) {
+              <li>
+                <ng-container *ngTemplateOutlet="personCard; context: { $implicit: person }" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+
+    @if (view === 'legislative') {
+      <div class="filters">
+        <div class="filter">
+          <span class="filter-label" id="chamber-filter">Chamber</span>
+          <app-office-select
+            labelledBy="chamber-filter"
+            [value]="chamberFilter"
+            [options]="chamberChoices"
+            (picked)="setChamber($event)"
+          />
+        </div>
+        <div class="filter">
+          <span class="filter-label" id="party-filter">Party</span>
+          <app-office-select
+            labelledBy="party-filter"
+            [value]="partyFilter"
+            [options]="partyChoices()"
+            (picked)="setParty($event)"
+          />
+        </div>
+        <div class="filter">
+          <span class="filter-label" id="state-filter">State</span>
+          <app-office-select
+            labelledBy="state-filter"
+            [value]="stateFilter"
+            [options]="stateChoices()"
+            (picked)="setState($event)"
+          />
+        </div>
+      </div>
+
+      @for (section of visibleSections(); track section.body) {
+        <section class="directory" [attr.aria-labelledby]="section.id">
+          <h2 [id]="section.id">{{ section.title }}</h2>
+          <app-seat-chart [chamber]="summaryFor(section.body)" [people]="seatPeople(section.body)" />
+          @if (floorNote(section.body); as note) {
+            <p class="floor-note">{{ note }}</p>
+          }
+          <div class="states">
+            @for (column of stateColumns(statesFor(section.body)); track $index) {
+              <div class="state-column">
+                @for (state of column; track state.name) {
+                  <div class="state">
+                    <button
+                      type="button"
+                      class="state-toggle"
+                      [attr.aria-expanded]="directoryOpen(section.id, state.name)"
+                      (click)="toggleState(section.id, state.name)"
+                    >
+                      <span class="state-main">
+                        <svg class="state-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M6 4.5 10 8 6 11.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span class="state-name">{{ state.name }}</span>
+                      </span>
+                      <span class="state-count">{{ stateLine(state.people) }}</span>
+                    </button>
+                    <div
+                      class="state-panel"
+                      [class.open]="directoryOpen(section.id, state.name)"
+                      (transitionend)="finishClose($event, section.id, state.name)"
+                    >
+                      @if (directoryShown(section.id, state.name)) {
+                        <div class="state-panel-inner">
+                          <ul class="people">
+                            @for (person of state.people; track person.id) {
+                              <li>
+                                <ng-container *ngTemplateOutlet="personCard; context: { $implicit: person }" />
+                              </li>
+                            }
+                          </ul>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+      @if (noMatch()) {
+        <p class="notice" role="status">No one matches.</p>
+      }
+    }
+
+    @if (view === 'judicial') {
+      <section class="directory" aria-labelledby="supreme-court">
+        <h2 id="supreme-court">Supreme Court</h2>
+        @if (people(['SUPREME_COURT']).length > 0) {
+          <p class="court-line">{{ courtLine() }}</p>
+        }
+        <ul class="people">
+          @for (person of people(['SUPREME_COURT']); track person.id) {
+            <li>
+              <ng-container *ngTemplateOutlet="personCard; context: { $implicit: person }" />
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</article>
+
+<ng-template #personCard let-person>
+  <div class="person">
+    @if (photo(person); as src) {
+      <img class="portrait" [src]="src" alt="" (error)="hidePhoto(person.id)" />
+    } @else {
+      <span class="portrait missing" aria-hidden="true">{{ initials(person.name) }}</span>
+    }
+    <div class="person-copy">
+      <p class="name">{{ person.name }}</p>
+      <p class="meta">{{ meta(person) }}</p>
+    </div>
+  </div>
+</ng-template>

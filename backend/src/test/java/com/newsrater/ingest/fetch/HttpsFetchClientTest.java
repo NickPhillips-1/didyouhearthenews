@@ -42,6 +42,21 @@ class HttpsFetchClientTest {
         assertThatThrownBy(() -> HttpsFetchClient.xml(body))
                 .isInstanceOf(IngestFetchException.class)
                 .hasMessage("dtd-refused");
+        byte[] declared = "<?xml version=\"1.0\"?><!DOCTYPE foo><rss></rss>".getBytes(StandardCharsets.UTF_8);
+        assertThatThrownBy(() -> HttpsFetchClient.xml(declared))
+                .isInstanceOf(IngestFetchException.class)
+                .hasMessage("dtd-refused");
+    }
+
+    @Test
+    void xmlAllowsADoctypeQuotedInsideAnItem() {
+        byte[] body = """
+                <?xml version="1.0"?>
+                <rss><channel><item><title>Senate passes the bill</title>
+                <description><!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN" "http://www.w3.org/TR/REC-html40/loose.dtd"></description>
+                </item></channel></rss>
+                """.getBytes(StandardCharsets.UTF_8);
+        assertThat(HttpsFetchClient.xml(body).select("item")).hasSize(1);
     }
 
     @Test

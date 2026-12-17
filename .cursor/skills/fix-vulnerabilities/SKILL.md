@@ -28,10 +28,12 @@ The bar is the list under Prove. Add no further round.
 
 ## Run
 
-From the repo root, save the paste to a file, then:
+From the repo root, save the paste to a file or pipe it on stdin, then:
 
-1. `node scripts/fix-vulnerabilities.mjs --dry-run --angular-floor 21 <file>`
-2. `node scripts/fix-vulnerabilities.mjs --angular-floor 21 <file>`
+1. `scripts/fix-vulnerabilities.sh --dry-run alerts.txt` — or `pbpaste | scripts/fix-vulnerabilities.sh --dry-run`
+2. `scripts/fix-vulnerabilities.sh alerts.txt` — add `--prove` to run the checks below after the bumps
+
+Equivalent: `node scripts/fix-vulnerabilities.mjs --angular-floor 21 <file>` (see `scripts/fix-vulnerabilities.sh --help`).
 3. Repair compile, lint, or test fallout from those bumps only. If an override breaks install or `ng build`, revert that override and leave the package open.
 4. Prove.
 5. Report each package closed or still open, with from-version and to-version. If Angular's major changed, update the Angular sentence in `AGENTS.md` and `frontend/.agents/skills/news-rater-frontend/SKILL.md` to the version that landed.

@@ -34,7 +34,7 @@ describe('BiasDistributionComponent', () => {
     expect(link.textContent).not.toContain('SPO');
   });
 
-  it('leaves a circle empty when the domain has no logo file', () => {
+  it('shows the outlet initial when the domain has no logo file', () => {
     fixture.componentInstance.articles = [article({
       id: 2,
       domain: 'not-a-catalog.example',
@@ -47,7 +47,7 @@ describe('BiasDistributionComponent', () => {
     const link = circle('Spotlight, Center');
     expect(link.getAttribute('href')).toBe('https://not-a-catalog.example/story');
     expect(link.querySelector('img')).toBeNull();
-    expect(link.textContent?.trim()).toBe('');
+    expect(link.querySelector('.initial')?.textContent).toBe('S');
     expect(link.textContent).not.toContain('SPO');
   });
 

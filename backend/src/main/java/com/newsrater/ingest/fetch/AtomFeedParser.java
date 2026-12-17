@@ -23,7 +23,7 @@ public class AtomFeedParser {
             String id = FeedTexts.text(entry, "id");
             if (id == null || id.isBlank()) {
                 items.add(new PreparedItem(
-                        null, null, FeedTexts.cap(FeedTexts.text(entry, "title"), 4000),
+                        null, null, FeedTexts.headline(FeedTexts.text(entry, "title")),
                         null, null, null, null, null, null, RejectCodes.MISSING_IDENTITY));
                 continue;
             }

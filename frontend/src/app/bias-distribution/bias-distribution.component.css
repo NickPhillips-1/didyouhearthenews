@@ -209,6 +209,15 @@ h3,
   line-height: 1;
 }
 
+.initial {
+  color: #1c1c1c;
+  font-family: var(--story-font, 'Inter', var(--font-sans));
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
 .untracked {
   display: flex;
   flex-wrap: wrap;
@@ -233,6 +242,10 @@ h3,
 }
 
 .layer {
+  /* Portaled to document.body in TS, so story-page tokens are not inherited. */
+  --story-ink: var(--color-text);
+  --story-hairline: var(--color-hairline);
+  --story-focus: var(--color-focus-ring);
   position: fixed;
   z-index: 100;
   inset: 0;
@@ -310,6 +323,9 @@ h3,
 }
 
 .panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   min-height: 0;
   padding: 0 18px 22px;
   overflow: auto;
@@ -326,23 +342,48 @@ h3,
 }
 
 .columns.is-full {
+  flex: 1 1 auto;
+  align-items: flex-start;
   height: auto;
   min-height: 0;
-  align-items: stretch;
 }
 
 .columns.is-full .col {
+  flex: 1 1 0;
+  align-self: flex-start;
   justify-content: flex-start;
   height: auto;
-  min-height: min-content;
+  /* Room for the title, share line, and bar. Shorter columns stay content-sized. */
+  max-height: min(560px, calc(100dvh - 240px));
   padding-top: 16px;
   padding-bottom: 16px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, #0a0a0a 32%, transparent) transparent;
+}
+
+.columns.is-full .col::-webkit-scrollbar {
+  width: 6px;
+}
+
+.columns.is-full .col::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, #0a0a0a 32%, transparent);
+}
+
+.columns.is-full .col::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .columns.is-full .mark {
   width: 46px;
   height: 46px;
+}
+
+.columns.is-full .initial {
+  font-size: 18px;
 }
 
 .panel .untracked .mark,
@@ -366,6 +407,10 @@ h3,
 
   .panel h2 {
     font-size: 22px;
+  }
+
+  .columns.is-full .col {
+    max-height: calc(100dvh - var(--tab-bar-space, 0px) - 220px);
   }
 }
 

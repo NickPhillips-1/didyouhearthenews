@@ -73,6 +73,19 @@ export interface StorySummary {
   sides: SideHeadline[];
 }
 
+/** One briefing in the search panel. No coverage curve. */
+export interface StorySearchHit {
+  id: number;
+  title: string;
+  createdAt: string;
+  articleCount: number;
+  imageUrl: string | null;
+  /** Cluster overview, or the fetched lede for a manual briefing. */
+  summary: string | null;
+  /** Rated outlet names, in article order. Untracked domains are omitted. */
+  outletNames: string[];
+}
+
 export interface CreateStoryRequest {
   title?: string;
   urls: string[];
@@ -87,20 +100,13 @@ export interface FeedItem {
   imageUrl: string | null;
   /** This outlet's lean. One untracked article when the domain is off the catalog. */
   distribution: BiasDistribution;
-  /** Briefing whose title is this headline. Null until that story exists. */
+  /**
+   * Published clustered briefing when this headline is an approved member.
+   * Otherwise the briefing whose title is this headline. Null when neither exists.
+   */
   storyId: number | null;
-}
-
-/** One clip on the Watch shelf. Not a story and not a bias rating. */
-export interface WatchClip {
-  videoId: string;
-  seriesCode: string;
-  seriesName: string;
-  title: string;
-  watchUrl: string;
-  embedUrl: string;
-  imageUrl: string | null;
-  publishedAt: string | null;
+  /** True when the headline is still on the review queue and must not open a briefing. */
+  awaitingReview: boolean;
 }
 
 /** One headline waiting in the editorial cluster queue. */
@@ -119,6 +125,45 @@ export interface ClusterReview {
   lemmaScore: number;
   placeScore: number;
   sharedEntities: string[];
+}
+
+/** Seated federal roster. Party is the official label, not an outlet lean. */
+export interface OfficeRoster {
+  syncedAt: string | null;
+  holders: OfficeHolder[];
+  chambers: OfficeChamber[];
+}
+
+/** Senate or House counts. Majority is null unless the snapshot is complete and one party clears the threshold. */
+export interface OfficeChamber {
+  body: string;
+  votingSeats: number;
+  seatedVoting: number;
+  vacant: number;
+  nonVoting: number;
+  complete: boolean;
+  majorityParty: string | null;
+  majorityThreshold: number;
+  parties: OfficePartyCount[];
+  nonVotingParties: OfficePartyCount[];
+}
+
+/** One roster party. Not a caucus and not an outlet lean. */
+export interface OfficePartyCount {
+  party: string;
+  count: number;
+}
+
+export interface OfficeHolder {
+  id: string;
+  body: string;
+  office: string;
+  name: string;
+  party: string | null;
+  state: string | null;
+  district: string | null;
+  since: string | null;
+  imageUrl: string | null;
 }
 
 /** Signed-in reader. topicIds are top-level desks, in topics.ts order. */

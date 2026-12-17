@@ -25,8 +25,8 @@ import org.springframework.test.web.servlet.MvcResult;
         "spring.datasource.url=jdbc:h2:mem:account;DB_CLOSE_DELAY=-1",
         "news-rater.flags.image-backfill=false",
         "news-rater.flags.ingest=false",
-        "news-rater.flags.watch=false",
-        "news-rater.flags.watch-seed=false",
+        "news-rater.flags.office=false",
+        "news-rater.flags.office-seed=false",
         "server.port=0"
 })
 @AutoConfigureMockMvc

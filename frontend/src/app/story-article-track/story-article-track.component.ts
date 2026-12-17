@@ -18,8 +18,8 @@ interface SourceGroupOption {
 }
 
 /**
- * The selected source on paper, and every outlet as a row.
- * A group filter only hides rows. The parent owns selection.
+ * Every outlet as a row. A group filter only hides rows.
+ * The parent owns selection.
  */
 @Component({
   selector: 'app-story-article-track',
@@ -48,13 +48,6 @@ export class StoryArticleTrackComponent implements OnChanges {
       this.hiddenLogos = new Set();
       this.group = 'ALL';
     }
-  }
-
-  get selected(): Article | null {
-    if (this.articles.length === 0) {
-      return null;
-    }
-    return this.articles.find((article) => article.id === this.selectedId) ?? this.articles[0];
   }
 
   get visibleArticles(): Article[] {
