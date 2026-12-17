@@ -4,7 +4,7 @@ import { DatePipe } from '@angular/common';
 import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { AccountApiService } from '../../account-api.service';
-import { Account, BiasDistribution, BiasSide, FeedItem, RatedSource, Story, StorySummary, WatchClip } from '../../models';
+import { Account, BiasDistribution, BiasSide, FeedItem, RatedSource, Story, StorySummary } from '../../models';
 import { StoryApiService } from '../../story-api.service';
 import { storyTopic } from '../../topics';
 import { HomeComponent } from './home.component';
@@ -19,8 +19,7 @@ describe('HomeComponent', () => {
   function setup(
     listResult: Observable<StorySummary[]>,
     feedResult: Observable<FeedItem[]>,
-    reader: Account | null = null,
-    watchResult: Observable<WatchClip[]> = of([])
+    reader: Account | null = null
   ): void {
     queryParamMap = new BehaviorSubject(convertToParamMap({}));
     account = signal(reader);
@@ -35,8 +34,7 @@ describe('HomeComponent', () => {
           useValue: {
             list: () => listResult,
             feed,
-            create,
-            watch: () => watchResult
+            create
           }
         },
         {
@@ -67,7 +65,6 @@ describe('HomeComponent', () => {
     expect(root.textContent).toContain('No articles in the last day.');
     expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe('No stories yet.');
     expect(root.querySelector('section[aria-label="Latest"]')).not.toBeNull();
-    expect(root.querySelector('[aria-label="Watch"]')).toBeNull();
   });
 
   it('renders a feed link and omits time when publishedAt is null', () => {
@@ -936,52 +933,6 @@ describe('HomeComponent', () => {
     expect(today.width).toBeGreaterThan(400);
     expect(Math.abs(today.left - center.left)).toBeLessThan(2);
   });
-
-  it('shows Watch beside an empty front page and plays the clip', () => {
-    setup(of<StorySummary[]>([]), of<FeedItem[]>([]), null, of([performance()]));
-
-    const root = fixture.nativeElement as HTMLElement;
-    const watch = root.querySelector('[aria-label="Watch"]') as HTMLElement;
-    expect(watch.textContent).toContain('Watch');
-    expect(watch.textContent).toContain('Tiny Desk');
-    expect(watch.textContent).toContain('Interpol: Tiny Desk Concert');
-    expect(watch.querySelector('app-bias-bar')).toBeNull();
-    expect(root.querySelector('[role="status"]')?.textContent).toContain('No stories yet');
-    const latest = root.querySelector('[aria-label="Latest"]') as HTMLElement;
-    expect(latest.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    const play = watch.querySelector('button') as HTMLButtonElement;
-    play.click();
-    fixture.detectChanges();
-    const dialog = root.querySelector('[role="dialog"]') as HTMLElement;
-    expect(dialog.querySelector('iframe')?.getAttribute('src')).toContain(
-      'https://www.youtube-nocookie.com/embed/5E-yIjq2U-8'
-    );
-    expect(dialog.textContent).toContain('Open on YouTube');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.detectChanges();
-    expect(root.querySelector('[role="dialog"]')).toBeNull();
-
-    play.click();
-    fixture.detectChanges();
-    (root.querySelector('[aria-label="Close video"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(root.querySelector('[role="dialog"]')).toBeNull();
-  });
-
-  it('places Watch under the lead and hides it on a desk', () => {
-    setup(of([story({ id: 1, title: 'Election night' })]), of([]), null, of([performance()]));
-
-    const root = fixture.nativeElement as HTMLElement;
-    const hero = root.querySelector('.hero') as HTMLElement;
-    const watch = root.querySelector('[aria-label="Watch"]') as HTMLElement;
-    expect(hero.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(watch.querySelector('app-bias-bar')).toBeNull();
-
-    queryParamMap.next(convertToParamMap({ topic: 'us' }));
-    fixture.detectChanges();
-    expect(root.querySelector('[aria-label="Watch"]')).toBeNull();
-  });
 });
 
 function expectSectionBreak(section: HTMLElement): void {
@@ -1165,19 +1116,6 @@ function gapLeadStories(): StorySummary[] {
     plain(9, 'Markets steady today', 7),
     plain(10, 'NASA launch window', 6)
   ];
-}
-
-function performance(): WatchClip {
-  return {
-    videoId: '5E-yIjq2U-8',
-    seriesCode: 'tiny-desk',
-    seriesName: 'Tiny Desk',
-    title: 'Interpol: Tiny Desk Concert',
-    watchUrl: 'https://www.youtube.com/watch?v=5E-yIjq2U-8',
-    embedUrl: 'https://www.youtube-nocookie.com/embed/5E-yIjq2U-8',
-    imageUrl: 'https://i2.ytimg.com/vi/5E-yIjq2U-8/hqdefault.jpg',
-    publishedAt: '2026-12-03T10:00:33Z'
-  };
 }
 
 function story(partial: Partial<StorySummary> & Pick<StorySummary, 'id' | 'title'>): StorySummary {

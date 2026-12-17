@@ -16,8 +16,6 @@ import org.springframework.test.context.ActiveProfiles;
         "news-rater.flags.image-backfill=false",
         "news-rater.flags.ingest=false",
         "news-rater.flags.cluster=false",
-        "news-rater.flags.watch=false",
-        "news-rater.flags.watch-seed=false",
         "news-rater.flags.office=false",
         "news-rater.flags.office-seed=false",
         "server.port=0"
@@ -37,8 +35,6 @@ class NewsRaterContextTest {
     void bootsAgainstThePublicStarWithIngestOff() {
         assertThat(flags.isIngest()).isFalse();
         assertThat(flags.isCluster()).isFalse();
-        assertThat(flags.isWatch()).isFalse();
-        assertThat(flags.isWatchSeed()).isFalse();
         assertThat(flags.isOffice()).isFalse();
         assertThat(flags.isOfficeSeed()).isFalse();
         assertThat(stories.count()).isZero();
@@ -69,8 +65,6 @@ class CanaryIngestFlagTest {
     void ingestStaysOff() {
         assertThat(flags.isIngest()).isFalse();
         assertThat(flags.isCluster()).isFalse();
-        assertThat(flags.isWatch()).isFalse();
-        assertThat(flags.isWatchSeed()).isFalse();
         assertThat(flags.isOffice()).isFalse();
         assertThat(flags.isOfficeSeed()).isFalse();
     }

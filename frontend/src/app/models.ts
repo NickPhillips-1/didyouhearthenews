@@ -109,18 +109,6 @@ export interface FeedItem {
   awaitingReview: boolean;
 }
 
-/** One clip on the Watch shelf. Not a story and not a bias rating. */
-export interface WatchClip {
-  videoId: string;
-  seriesCode: string;
-  seriesName: string;
-  title: string;
-  watchUrl: string;
-  embedUrl: string;
-  imageUrl: string | null;
-  publishedAt: string | null;
-}
-
 /** One headline waiting in the editorial cluster queue. */
 export interface ClusterReview {
   membershipId: number;

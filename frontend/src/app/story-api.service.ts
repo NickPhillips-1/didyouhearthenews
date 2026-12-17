@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { CreateStoryRequest, ClusterReview, FeedItem, OfficeRoster, Story, StorySearchHit, StorySummary, WatchClip } from './models';
+import { CreateStoryRequest, ClusterReview, FeedItem, OfficeRoster, Story, StorySearchHit, StorySummary } from './models';
 
 /** Thin wrapper over the backend API. Components depend on this, not HttpClient. */
 @Injectable({ providedIn: 'root' })
@@ -28,10 +28,6 @@ export class StoryApiService {
 
   feed(): Observable<FeedItem[]> {
     return this.http.get<FeedItem[]>('/api/feed');
-  }
-
-  watch(): Observable<WatchClip[]> {
-    return this.http.get<WatchClip[]>('/api/watch');
   }
 
   office(): Observable<OfficeRoster> {

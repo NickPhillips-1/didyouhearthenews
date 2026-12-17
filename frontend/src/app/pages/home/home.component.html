@@ -137,8 +137,6 @@
       </section>
     }
 
-    <ng-container *ngTemplateOutlet="watchBand" />
-
     @if (storySegments.length > 0) {
       <section class="band" aria-label="More stories">
         <div class="section-rule">
@@ -311,9 +309,6 @@
     </ul>
   </section>
   </div>
-  @if (stories.length === 0) {
-    <ng-container *ngTemplateOutlet="watchBand" />
-  }
 </section>
 
 <ng-template #feedSegment let-segment>
@@ -367,10 +362,4 @@
       <p class="source-line">{{ line }}</p>
     }
   </a>
-</ng-template>
-
-<ng-template #watchBand>
-  @if (showWatch) {
-    <app-watch-shelf [clips]="clips" />
-  }
 </ng-template>

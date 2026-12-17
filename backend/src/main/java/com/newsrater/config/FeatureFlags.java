@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Switches that limit startup work, the public API document, ingestion, the Watch shelf, and the office roster.
+ * Switches that limit startup work, the public API document, ingestion, and the office roster.
  * Canary sets these off in {@code application-canary.properties}.
  */
 @Component
@@ -22,12 +22,6 @@ public class FeatureFlags {
 
     /** Cluster ingest headlines. The field default stays off. The main file turns it on. Canary keeps it off. */
     private boolean cluster = false;
-
-    /** Poll the Watch series feeds. Off until application.properties turns it on. Canary keeps it off. */
-    private boolean watch = false;
-
-    /** Insert one checked-in clip for a series that has no row yet. */
-    private boolean watchSeed = false;
 
     /** Refresh official rosters. Off until application.properties turns it on. Canary keeps it off. */
     private boolean office = false;
@@ -65,22 +59,6 @@ public class FeatureFlags {
 
     public void setCluster(boolean cluster) {
         this.cluster = cluster;
-    }
-
-    public boolean isWatch() {
-        return watch;
-    }
-
-    public void setWatch(boolean watch) {
-        this.watch = watch;
-    }
-
-    public boolean isWatchSeed() {
-        return watchSeed;
-    }
-
-    public void setWatchSeed(boolean watchSeed) {
-        this.watchSeed = watchSeed;
     }
 
     public boolean isOffice() {

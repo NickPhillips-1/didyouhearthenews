@@ -17,7 +17,6 @@ const pairs = [
   ['backend/src/main/java/com/newsrater/dto/FeedItemDto.java', 'FeedItemDto', 'FeedItem'],
   ['backend/src/main/java/com/newsrater/dto/ClusterReviewDto.java', 'ClusterReviewDto', 'ClusterReview'],
   ['backend/src/main/java/com/newsrater/dto/AccountDto.java', 'AccountDto', 'Account'],
-  ['backend/src/main/java/com/newsrater/dto/WatchClipDto.java', 'WatchClipDto', 'WatchClip'],
   ['backend/src/main/java/com/newsrater/dto/OfficeRosterDto.java', 'OfficeRosterDto', 'OfficeRoster'],
   ['backend/src/main/java/com/newsrater/dto/OfficeHolderDto.java', 'OfficeHolderDto', 'OfficeHolder'],
   ['backend/src/main/java/com/newsrater/dto/OfficeChamberDto.java', 'OfficeChamberDto', 'OfficeChamber'],

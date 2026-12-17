@@ -6,7 +6,7 @@ Horizons are relative: now, next, and later. There are no quarters in this repo.
 
 ## Now
 
-The app runs locally. Angular 21 is `frontend/`. The Spring Boot 3 / Java 21 API is `backend/`, package `com.newsrater`. The database is an H2 file at `backend/data/newsrater`. There is no hosted deploy. A canary is a second local process with its own file. In the canary profile, ingest, clustering, Watch, and Who serves are off. The main file turns those flags on. There is no production tracer, error tracker, or traffic split. See [ops/observability.md](ops/observability.md).
+The app runs locally. Angular 21 is `frontend/`. The Spring Boot 3 / Java 21 API is `backend/`, package `com.newsrater`. The database is an H2 file at `backend/data/newsrater`. There is no hosted deploy. A canary is a second local process with its own file. In the canary profile, ingest, clustering, and Who serves are off. The main file turns those flags on. There is no production tracer, error tracker, or traffic split. See [ops/observability.md](ops/observability.md).
 
 ### What a reader can open
 
@@ -17,7 +17,6 @@ The app runs locally. Angular 21 is `frontend/`. The Spring Boot 3 / Java 21 API
 | Latest | Up to eight headlines from the last 24 hours, under the briefings. The bar is that one outlet. A photo is the briefing image for that URL, or the feed image. A headline that is an approved member of a published clustered story opens that briefing. | A headline still waiting on `/review` stays in the list and does not open a story. Any other headline links only when that briefing's title is the headline and its articles include the URL. Otherwise it is created as a one-URL story through `POST /api/stories`, then opened. |
 | Search | A panel over the shell. It matches loaded briefings by title, summary, and outlet name, and it matches desk and subtopic labels. | It does not search the ingest corpus. Headlines that never became briefings are absent. |
 | Account | Sign up, log in, choose at least three desks or skip, log out. `/account` shows the email, appearance (system, light, dark), and the line "This reading is free." | The session is the local API. There is no paid tier. |
-| Watch | A band on For you: performance series and political programs. Play opens the video on this page. A desk hides the band. | A clip is not a story and has no coverage bar. The live source is a YouTube Atom feed. `watch-seed` inserts a checked-in clip when a series has no row. |
 | Who serves `/office` | Executive, Legislative, and Judicial as equals. Party is the roster's label. A partial roster does not say a party controls a chamber and does not draw empty seats. | House and Senate refresh needs `news-rater.congress.api-key`. An empty key skips that refresh. `office-seed` inserts the checked-in roster when the table is empty. The seed is six people. |
 | How we label coverage `/rating-system` | Explains the five placements, Untracked, and the coverage bar. Linked from the footer. | This page is the methodology. It is not a catalog a reader browses to judge outlets. |
 | Review `/review` | The queue of headlines the clustering job did not assign. Approve, reject, merge, split, and reassign call `/api/cluster`. | There is no login. The actor is the `X-Reviewer-Id` header, defaulting to `local`. An empty queue says "No articles are waiting for review." |
@@ -100,13 +99,13 @@ Two bills should stay two events, and a bill that was passed and then signed sho
 
 This waits on the review path above. A better assigner that nobody can split will publish the mistakes.
 
-### Who serves and Watch meet the event only when they are that event
+### Who serves meets the event only when it is that event
 
-A holder or a program should appear beside a briefing when it is the same event. Otherwise it stays off the lead.
+A holder should appear beside a briefing when that person is part of the same event. Otherwise the roster stays off the lead.
 
-Who serves is a roster. Watch is a shelf on For you, hidden once a reader opens a desk. Neither is the briefing. A partial office roster must not say who controls a chamber. A Watch clip has no outlet and no coverage bar. The YouTube feed is the next items from a channel, not a lookup by event.
+Who serves is a roster. It is not the briefing. A partial office roster must not say who controls a chamber.
 
-This waits on a Congress.gov key and a complete roster before the page can describe a chamber, and on a way to tell that a program is about the open event.
+This waits on a Congress.gov key and a complete roster before the page can describe a chamber.
 
 ### A market for the outcome of the event
 
@@ -142,8 +141,7 @@ These change the order of the bets above.
 3. Should For you hide briefings outside the saved desks, or keep showing them after the matches? Onboarding asks for three desks and then still shows the full list, reordered.
 4. Which assignments publish with no reviewer, and which wait? The object rule publishes. The queue is unauthenticated. A wrong merge becomes the event a reader reads.
 5. Is Who serves a reference page, or should a briefing name the person who holds the office in the headline? A partial roster cannot say who controls a chamber. An empty Congress.gov key skips the House and Senate refresh.
-6. Does Watch stay a For you shelf of programs, or only appear when a program is about an event already on the page?
-7. What is the first deploy target? The repo does not name one. Hosting the current Latest list would publish headlines before a written grant.
-8. What text may a summary use? The grant is headline and image_url. Excerpt, byline, and body stay null, and clustered pages are not fetched. A summary starts from headlines. Summarizing the article waits until a grant includes that text.
-9. May a market be shown beside a briefing before a lawful venue exists? The market has to be the same question as the event, and the reading must not become a tip sheet.
-10. Is the daily note the For you list, or a separate assistant surface? Saved desks already shape For you. Whether that list hides other events is question 3. Either way, each item opens the briefing and does not fetch text the grant does not allow.
+6. What is the first deploy target? The repo does not name one. Hosting the current Latest list would publish headlines before a written grant.
+7. What text may a summary use? The grant is headline and image_url. Excerpt, byline, and body stay null, and clustered pages are not fetched. A summary starts from headlines. Summarizing the article waits until a grant includes that text.
+8. May a market be shown beside a briefing before a lawful venue exists? The market has to be the same question as the event, and the reading must not become a tip sheet.
+9. Is the daily note the For you list, or a separate assistant surface? Saved desks already shape For you. Whether that list hides other events is question 3. Either way, each item opens the briefing and does not fetch text the grant does not allow.

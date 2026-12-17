@@ -18,8 +18,6 @@ import org.springframework.test.web.servlet.MockMvc;
         "spring.datasource.url=jdbc:h2:mem:office-api;DB_CLOSE_DELAY=-1",
         "news-rater.flags.image-backfill=false",
         "news-rater.flags.ingest=false",
-        "news-rater.flags.watch=false",
-        "news-rater.flags.watch-seed=false",
         "news-rater.flags.office=false",
         "news-rater.flags.office-seed=true",
         "server.port=0"
