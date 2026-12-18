@@ -1,108 +1,128 @@
 <div class="mgmt-page">
   <app-mgmt-page-header title="News sources" description="Manage the publications that provide articles to the website." />
 
-  <div class="m-split ns-split" [class.is-open]="openCode() !== null">
-    <section class="ns-list" aria-labelledby="ns-list-title">
-      <h2 class="sr-only" id="ns-list-title">News source list</h2>
-      <div class="m-tabs" role="tablist" aria-label="News source groups">
-        @for (tab of chips(); track tab.tab) {
-          <button type="button" class="m-tab" role="tab" [attr.aria-selected]="tab.selected" (click)="setTab(tab.tab)">
-            {{ tab.label }}
-            @if (tab.count) {
-              <span class="m-tag">{{ tab.count }}</span>
-            }
-          </button>
-        }
+  <section class="ns-list" aria-labelledby="ns-list-title">
+    <h2 class="sr-only" id="ns-list-title">News source list</h2>
+    <div class="m-tabs" role="tablist" aria-label="News source groups">
+      @for (tab of chips(); track tab.tab) {
+        <button type="button" class="m-tab" role="tab" [attr.aria-selected]="tab.selected" (click)="setTab(tab.tab)">
+          {{ tab.label }}
+          @if (tab.count) {
+            <span class="m-tag">{{ tab.count }}</span>
+          }
+        </button>
+      }
+    </div>
+    <div class="m-toolbar">
+      <div class="m-field ns-search">
+        <label for="ns-search">Search news sources</label>
+        <input id="ns-search" class="m-input" type="search" autocomplete="off" [value]="searchText()" (input)="onSearch($event)" />
       </div>
-      <div class="m-toolbar">
-        <div class="m-field ns-search">
-          <label for="ns-search">Search news sources</label>
-          <input id="ns-search" class="m-input" type="search" autocomplete="off" [value]="searchText()" (input)="onSearch($event)" />
-        </div>
-      </div>
+    </div>
 
-      <div [attr.aria-busy]="loading()">
-        @if (error() && !rows()) {
-          <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
-        } @else if (fresh() && !error()) {
-          <app-mgmt-empty title="No news sources yet" message="Publications appear here when article collection is configured." />
-        } @else if (!rows()) {
-          <app-mgmt-skeleton [rows]="8" />
-        } @else if (empty() === 'filtered') {
-          <app-mgmt-empty title="No news sources match.">
-            <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
-          </app-mgmt-empty>
-        } @else if (empty() === 'page') {
-          <app-mgmt-empty title="There are no news sources on this page.">
-            <button type="button" class="m-button" (click)="goToPage(0)">Back to the first page</button>
-          </app-mgmt-empty>
-        } @else {
-          <div class="m-table-wrap">
-            <table class="m-table">
-              <thead>
-                <tr>
-                  @for (sort of sorts; track sort) {
-                    <th [attr.aria-sort]="query().sort === sort ? (query().order === 'asc' ? 'ascending' : 'descending') : 'none'">
-                      <button type="button" class="m-sort" (click)="setSort(sort)">{{ sortLabels[sort] }}</button>
-                    </th>
-                  }
-                  <th>Website</th>
-                  <th>Political leaning</th>
-                  <th>Approval</th>
-                  <th>Collection</th>
+    <div [attr.aria-busy]="loading()">
+      @if (error() && !rows()) {
+        <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+      } @else if (fresh() && !error()) {
+        <app-mgmt-empty title="No news sources yet" message="Publications appear here when article collection is configured." />
+      } @else if (!rows()) {
+        <app-mgmt-skeleton [rows]="8" />
+      } @else if (empty() === 'filtered') {
+        <app-mgmt-empty title="No news sources match.">
+          <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
+        </app-mgmt-empty>
+      } @else if (empty() === 'page') {
+        <app-mgmt-empty title="There are no news sources on this page.">
+          <button type="button" class="m-button" (click)="goToPage(0)">Back to the first page</button>
+        </app-mgmt-empty>
+      } @else {
+        <div class="m-table-wrap">
+          <table class="m-table">
+            <thead>
+              <tr>
+                <th [attr.aria-sort]="ariaSort('name')">
+                  <button type="button" class="m-sort" (click)="setSort('name')">{{ sortLabels.name }}</button>
+                </th>
+                <th>Website</th>
+                <th>Political leaning</th>
+                <th>Approval</th>
+                <th>Collecting articles</th>
+                <th [attr.aria-sort]="ariaSort('articles')">
+                  <button type="button" class="m-sort" (click)="setSort('articles')">{{ sortLabels.articles }}</button>
+                </th>
+                <th [attr.aria-sort]="ariaSort('published')">
+                  <button type="button" class="m-sort" (click)="setSort('published')">{{ sortLabels.published }}</button>
+                </th>
+                <th [attr.aria-sort]="ariaSort('last_article')">
+                  <button type="button" class="m-sort" (click)="setSort('last_article')">{{ sortLabels.last_article }}</button>
+                </th>
+                <th [attr.aria-sort]="ariaSort('health')">
+                  <button type="button" class="m-sort" (click)="setSort('health')">{{ sortLabels.health }}</button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (view of rowViews(); track view.source.code) {
+                <tr [class.is-selected]="view.source.code === openCode()" [class.is-duplicate]="view.duplicates">
+                  <td>
+                    <a
+                      class="m-link m-headline"
+                      [routerLink]="[view.source.code]"
+                      [queryParamsHandling]="'preserve'"
+                      [attr.aria-current]="view.source.code === openCode() ? 'true' : null"
+                    >{{ view.name }}</a>
+                    @if (view.duplicates) {
+                      <p class="m-xs">{{ view.duplicates }}</p>
+                    }
+                  </td>
+                  <td>{{ view.websites }}</td>
+                  <td>{{ view.lean }}</td>
+                  <td>{{ view.approval }}</td>
+                  <td>{{ view.collecting }}</td>
+                  <td class="m-num">{{ view.collected }}</td>
+                  <td class="m-num">{{ view.published }}</td>
+                  <td>
+                    @if (view.source.lastArticleAt) {
+                      <time [attr.datetime]="view.source.lastArticleAt" [attr.title]="view.source.lastArticleAt | exactTime">{{ view.source.lastArticleAt | ago: live.now() }}</time>
+                    } @else {
+                      <span class="m-muted">No article yet</span>
+                    }
+                  </td>
+                  <td>
+                    <app-mgmt-status [label]="healthLabels[view.source.health]" [tone]="healthTones[view.source.health]" />
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                @for (view of rowViews(); track view.source.code) {
-                  <tr [class.is-duplicate]="view.duplicates">
-                    <td>
-                      <a
-                        class="m-link m-headline"
-                        [routerLink]="[view.source.code]"
-                        [queryParamsHandling]="'preserve'"
-                        [attr.aria-current]="view.source.code === openCode() ? 'true' : null"
-                      >{{ view.name }}</a>
-                      @if (view.duplicates) {
-                        <p class="m-xs">{{ view.duplicates }}</p>
-                      }
+                @if (view.source.code === openCode()) {
+                  <tr class="ns-expand">
+                    <td colspan="9">
+                      <app-mgmt-news-source-detail [sourceCode]="view.source.code" />
                     </td>
-                    <td class="m-num">{{ view.collected }}</td>
-                    <td class="m-num">{{ view.published }}</td>
-                    <td>
-                      @if (view.source.lastArticleAt) {
-                        <time [attr.datetime]="view.source.lastArticleAt" [attr.title]="view.source.lastArticleAt | exactTime">{{ view.source.lastArticleAt | ago: live.now() }}</time>
-                      } @else {
-                        <span class="m-muted">No article yet</span>
-                      }
-                    </td>
-                    <td>
-                      <app-mgmt-status [label]="healthLabels[view.source.health]" [tone]="healthTones[view.source.health]" />
-                    </td>
-                    <td>{{ view.websites }}</td>
-                    <td>{{ view.lean }}</td>
-                    <td>{{ view.approval }}</td>
-                    <td>{{ view.collecting }}</td>
                   </tr>
                 }
-              </tbody>
-            </table>
-          </div>
-          @if (paging(); as pages) {
-            <nav class="ns-paging" aria-label="Pages of news sources">
-              <p class="m-small m-muted">{{ pages.summary }}</p>
-              <button type="button" class="m-button m-button--small" [disabled]="!pages.hasPrevious" (click)="goToPage(pages.page - 1)">Previous</button>
-              <button type="button" class="m-button m-button--small" [disabled]="!pages.hasNext" (click)="goToPage(pages.page + 1)">Next</button>
-            </nav>
-          }
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (paging(); as pages) {
+          <nav class="ns-paging" aria-label="Pages of news sources">
+            <p class="m-small m-muted">{{ pages.summary }}</p>
+            <button type="button" class="m-button m-button--small" [disabled]="!pages.hasPrevious" (click)="goToPage(pages.page - 1)">Previous</button>
+            <button type="button" class="m-button m-button--small" [disabled]="!pages.hasNext" (click)="goToPage(pages.page + 1)">Next</button>
+          </nav>
         }
-      </div>
-    </section>
-
-    <div class="m-panel ns-panel">
-      @if (openCode() === null) {
-        <p class="m-muted">Choose a news source to see its articles, ratings, and collection history.</p>
       }
-      <router-outlet />
     </div>
+  </section>
+
+  @if (showDetachedDetail()) {
+    @if (openCode(); as code) {
+      <div class="ns-detail-slot">
+        <app-mgmt-news-source-detail [sourceCode]="code" />
+      </div>
+    }
+  }
+
+  <div hidden>
+    <router-outlet />
   </div>
 </div>

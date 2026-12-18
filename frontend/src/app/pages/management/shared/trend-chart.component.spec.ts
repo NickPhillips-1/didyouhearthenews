@@ -58,10 +58,16 @@ describe('TrendChartComponent', () => {
     const svg = root.querySelector('svg') as SVGSVGElement;
     svg.dispatchEvent(new FocusEvent('focus'));
     fixture.detectChanges();
-    expect(textOf(root.querySelector('.chart-tip'))).toContain('30%');
-    expect(textOf(root.querySelector('.chart-tip'))).toContain('based on 42 stories');
+    const lastTip = root.querySelector('.chart-tip') as HTMLElement;
+    expect(textOf(lastTip)).toContain('30%');
+    expect(textOf(lastTip)).toContain('based on 42 stories');
+    expect(lastTip.classList).toContain('is-end');
+    expect(lastTip.classList).not.toContain('is-start');
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     fixture.detectChanges();
+    const firstTip = root.querySelector('.chart-tip') as HTMLElement;
+    expect(firstTip.classList).toContain('is-start');
+    expect(firstTip.classList).not.toContain('is-end');
     svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(selected.map((value) => value.at)).toEqual([days[0]]);
   });

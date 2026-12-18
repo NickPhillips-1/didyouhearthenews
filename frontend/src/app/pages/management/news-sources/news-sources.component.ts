@@ -16,9 +16,9 @@ import { formatCount, pluralize } from '../shared/plural';
 import { AgoPipe, EmptyStateComponent, ErrorStateComponent, ExactTimePipe, PageHeaderComponent, SkeletonComponent, StatusPillComponent } from '../shared/ui';
 import { ManagementLiveService } from '../shell/management-live.service';
 import { mergeInPlace } from '../coverage/coverage-query';
+import { NewsSourceDetailComponent } from './news-source-detail.component';
 import {
   DEFAULT_SOURCES_QUERY,
-  SOURCE_SORTS,
   SOURCE_TABS,
   SourcesQuery,
   hasSourceFilters,
@@ -48,7 +48,7 @@ interface Paging {
   hasNext: boolean;
 }
 
-/** News sources: a searchable table, with one publication open beside it. */
+/** News sources: one table, with a publication expanded under its own row. */
 @Component({
   selector: 'app-mgmt-news-sources',
   imports: [
@@ -61,6 +61,7 @@ interface Paging {
     ErrorStateComponent,
     AgoPipe,
     ExactTimePipe,
+    NewsSourceDetailComponent,
   ],
   templateUrl: './news-sources.component.html',
   styleUrl: './news-sources.component.css',
@@ -73,7 +74,6 @@ export class NewsSourcesComponent {
 
   readonly tabs = SOURCE_TABS;
   readonly tabLabels = SOURCE_TAB_LABELS;
-  readonly sorts = SOURCE_SORTS;
   readonly sortLabels = SOURCE_SORT_LABELS;
   readonly healthLabels = SOURCE_HEALTH_LABELS;
   readonly healthTones = SOURCE_HEALTH_TONE;
@@ -144,6 +144,19 @@ export class NewsSourcesComponent {
     return page.total > 0 ? 'page' : 'filtered';
   });
 
+  /** Detail for a publication that is not on the current page of the table. */
+  readonly showDetachedDetail = computed(() => {
+    const code = this.openCode();
+    const rows = this.rows();
+    if (!code || rows === null) {
+      return false;
+    }
+    if (this.fresh() || this.empty() !== null) {
+      return true;
+    }
+    return !rows.some((row) => row.code === code);
+  });
+
   readonly paging = computed<Paging | null>(() => {
     const page = this.page();
     const rows = this.rows();
@@ -199,6 +212,14 @@ export class NewsSourcesComponent {
 
   setTab(tab: ManagementSourceTab): void {
     this.navigate({ tab: tab === 'all' ? null : tab, page: null });
+  }
+
+  ariaSort(sort: string): 'ascending' | 'descending' | 'none' {
+    const query = this.query();
+    if (query.sort !== sort) {
+      return 'none';
+    }
+    return query.order === 'asc' ? 'ascending' : 'descending';
   }
 
   setSort(sort: string): void {

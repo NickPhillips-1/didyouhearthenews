@@ -15,6 +15,7 @@ import com.newsrater.model.Article;
 import com.newsrater.model.Bias;
 import com.newsrater.service.BiasDistributionService;
 import com.newsrater.service.DomainUtil;
+import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,9 +28,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -47,6 +52,7 @@ public class ManagementSourceService {
     private final ManagementIndex index;
     private final BiasDistributionService bias;
     private final FeatureFlags flags;
+    private final ApplicationEventPublisher events;
     private final Duration pollDelay;
     private final Duration leaseFor;
 
@@ -55,12 +61,14 @@ public class ManagementSourceService {
             ManagementIndex index,
             BiasDistributionService bias,
             FeatureFlags flags,
+            ApplicationEventPublisher events,
             @Value("${news-rater.ingest.poll-delay:60000}") long pollDelayMs,
             IngestSettings ingest) {
         this.jdbc = jdbc;
         this.index = index;
         this.bias = bias;
         this.flags = flags;
+        this.events = events;
         this.pollDelay = Duration.ofMillis(pollDelayMs <= 0 ? 60000 : pollDelayMs);
         this.leaseFor = ingest.getLeaseFor() == null ? Duration.ofMinutes(5) : ingest.getLeaseFor();
     }
@@ -117,6 +125,109 @@ public class ManagementSourceService {
         }
         return new ManagementNewsSourceDetailDto(
                 publisher.dto(), feeds, ratings, recentArticles(snapshot, code), recentRuns(code), approvalHistory(code));
+    }
+
+    /**
+     * Approves every current feed of the publication so its articles can be collected and published.
+     * Restarting the API does not take that approval back.
+     */
+    @Transactional
+    public ManagementNewsSourceDetailDto approve(String code, String actor) {
+        Instant now = Instant.now();
+        String who = actor == null || actor.isBlank() ? "admin" : actor.length() > 64 ? actor.substring(0, 64) : actor;
+        List<CurrentFeed> feeds = jdbc.query("""
+                SELECT source_key, source_code, publisher_code, kind, endpoint, credential_env, approved, enabled
+                FROM ingest.dim_source
+                WHERE publisher_code = ? AND is_current = TRUE
+                ORDER BY source_code
+                """,
+                (rs, row) -> new CurrentFeed(
+                        rs.getLong("source_key"),
+                        rs.getString("source_code"),
+                        rs.getString("publisher_code"),
+                        rs.getString("kind"),
+                        rs.getString("endpoint"),
+                        rs.getString("credential_env"),
+                        rs.getBoolean("approved"),
+                        rs.getBoolean("enabled")),
+                code);
+        if (feeds.isEmpty()) {
+            Integer publishers = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM ingest.dim_publisher WHERE publisher_code = ? AND is_current = TRUE",
+                    Integer.class, code);
+            if (publishers == null || publishers == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "News source not found");
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This news source has no feeds to approve.");
+        }
+        boolean already = feeds.stream().allMatch(feed -> feed.approved && feed.enabled);
+        if (!already) {
+            for (CurrentFeed feed : feeds) {
+                if (feed.approved && feed.enabled) {
+                    ensureLease(feed.sourceCode, now);
+                    continue;
+                }
+                jdbc.update("""
+                        UPDATE ingest.dim_source
+                        SET is_current = FALSE, valid_to = ?, updated_at = ?, updated_by = ?,
+                            record_version = record_version + 1
+                        WHERE source_key = ?
+                        """, Rates.ts(now), Rates.ts(now), who, feed.sourceKey);
+                insertApprovedFeed(feed, who, now);
+                ensureLease(feed.sourceCode, now);
+            }
+            index.changed();
+            events.publishEvent(new ManagementChanged("SOURCE_APPROVAL_CHANGED", "SOURCES", null, null, code));
+        }
+        return detail(code);
+    }
+
+    private void insertApprovedFeed(CurrentFeed feed, String actor, Instant now) {
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement("""
+                    INSERT INTO ingest.dim_source (
+                        source_code, publisher_code, kind, endpoint, credential_env,
+                        approved, reviewed_at, enabled, is_current, valid_from,
+                        inserted_at, updated_at, inserted_by, updated_by, run_key, record_version)
+                    VALUES (?, ?, ?, ?, ?, TRUE, ?, TRUE, TRUE, ?, ?, ?, ?, ?, NULL, 1)
+                    """, new String[] {"source_key"});
+            ps.setString(1, feed.sourceCode);
+            ps.setString(2, feed.publisherCode);
+            ps.setString(3, feed.kind);
+            ps.setString(4, feed.endpoint);
+            ps.setString(5, feed.credentialEnv);
+            ps.setObject(6, Rates.ts(now).getValue());
+            ps.setObject(7, Rates.ts(now).getValue());
+            ps.setObject(8, Rates.ts(now).getValue());
+            ps.setObject(9, Rates.ts(now).getValue());
+            ps.setString(10, actor);
+            ps.setString(11, actor);
+            return ps;
+        }, keys);
+    }
+
+    private void ensureLease(String sourceCode, Instant now) {
+        jdbc.update("""
+                INSERT INTO ingest.ops_source_lease (
+                    source_code, holder, lease_until, lease_generation,
+                    inserted_at, updated_at, inserted_by, updated_by, run_key, record_version)
+                SELECT ?, NULL, NULL, 0, ?, ?, 'management', 'management', NULL, 1
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM ingest.ops_source_lease WHERE source_code = ?
+                )
+                """, sourceCode, Rates.ts(now), Rates.ts(now), sourceCode);
+    }
+
+    private record CurrentFeed(
+            long sourceKey,
+            String sourceCode,
+            String publisherCode,
+            String kind,
+            String endpoint,
+            String credentialEnv,
+            boolean approved,
+            boolean enabled) {
     }
 
     /** Every current publisher with its feeds, websites, counts, rating, and collection health. */

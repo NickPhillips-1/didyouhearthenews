@@ -339,6 +339,14 @@ export class StoryApiService {
     });
   }
 
+  approveNewsSource(code: string): Observable<ManagementNewsSourceDetail> {
+    return this.http.post<ManagementNewsSourceDetail>(
+      `/api/management/news-sources/${encodeURIComponent(code)}/approve`,
+      {},
+      { withCredentials: true },
+    );
+  }
+
   managementPerformance(query: ManagementPerformanceQuery = {}): Observable<ManagementPerformance> {
     return this.http.get<ManagementPerformance>('/api/management/performance', {
       params: managementParams(query),

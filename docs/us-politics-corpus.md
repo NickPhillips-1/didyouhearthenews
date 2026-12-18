@@ -67,13 +67,12 @@ These sources are `approved=false`. Excerpt, byline, and body stay null. `politi
 
 ## Endpoints kept, outside this scope
 
-NASA, PublicSource, Spotlight PA, WESA, and The Conversation keep their previous endpoints and stay approved, because those rows were already enabled in the operator database. `politics-scope` is off. This pass did not replace those URLs and did not record a new HTTP status for them.
+NASA, PublicSource, WESA, and The Conversation keep their previous endpoints and stay approved, because those rows were already enabled in the operator database. `politics-scope` is off. This pass did not replace those URLs and did not record a new HTTP status for them.
 
 | Publication | Method | Endpoint stored | HTTP | Terms gap |
 | --- | --- | --- | --- | --- |
 | NASA | RSS news releases. | `https://www.nasa.gov/news-release/feed/` | Not rechecked for this corpus. | Approval still needs a NASA page or written confirmation that covers retaining and showing news-release titles. The brand page is not that grant. |
 | PublicSource | RSS. | `https://www.publicsource.org/feed/` | Not rechecked for this corpus. | No wholesale or automatic republication. |
-| Spotlight PA | RSS. | `https://www.spotlightpa.org/feeds/full.xml` | Not rechecked for this corpus. | Terms forbid robots and offline readers. Needs a signed partner agreement. |
 | WESA | RSS. | `https://www.wesanews.org/index.rss` | Not rechecked for this corpus. | The 2013 PDF is not a readable grant. |
 | The Conversation | Atom, U.S. articles. | `https://theconversation.com/us/articles.atom` | Not rechecked for this corpus. | No systematic republication, and the engine does not send their page counter. |
 

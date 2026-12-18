@@ -43,7 +43,7 @@ Times are UTC on the wire (ISO-8601). Windows are half-open: `from <= t < to`.
 ## News sources
 
 - **News source.** One current `ingest.dim_publisher` (`publisher_code`). Its feeds are current `ingest.dim_source` rows; its websites are `ingest.dim_publisher_domain` rows. A feed is not a news source: Axios has two feeds and is one news source.
-- **Approved.** At least one current feed with `approved = TRUE`. Approval is set in `news-rater.ingest.sources[n].approved` and depends on a publishing grant, so Management shows it and does not change it.
+- **Approved.** At least one current feed with `approved = TRUE`. A new source starts from `news-rater.ingest.sources[n].approved`. An administrator can approve from `/management/news-sources`. Restarting the API does not take that approval back.
 - **Waiting for approval.** Current feeds exist and none is approved.
 - **Disabled.** No current feed has `enabled = TRUE`.
 - **Collecting.** A current feed with `approved` and `enabled` (the `ClusterStore.granted` and `IngestFeedService` rule). Only these articles can be published.

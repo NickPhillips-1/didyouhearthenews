@@ -136,6 +136,43 @@ describe('NeedsReviewComponent', () => {
     expect(api['managementAnswerReview']).toHaveBeenCalled();
   });
 
+  it('lays out a news source without an empty second column', async () => {
+    const page = await open(URL, {
+      managementReviewItems: () =>
+        of(
+          reviewPage(
+            [
+              reviewItem({
+                id: 'rating-wesa',
+                category: 'NEEDS_RATING',
+                reasonCode: 'NO_RATING',
+                right: null,
+                sourceCode: 'wesa',
+                answers: [],
+                left: reviewSide({
+                  kind: 'SOURCE',
+                  articleId: null,
+                  headline: 'WESA',
+                  sourceName: 'WESA',
+                  lean: null,
+                  url: null,
+                  articleCount: 0,
+                }),
+              }),
+            ],
+            { counts: reviewCounts({ total: 1, needsRating: 1 }), nextCursor: 'more' },
+          ),
+        ),
+    });
+    const pair = page.querySelector('.nr-pair') as HTMLElement;
+    expect(pair.querySelectorAll('.nr-side').length).toBe(1);
+    pair.style.width = '800px';
+    expect(getComputedStyle(pair).gridTemplateColumns.split(' ').length).toBe(1);
+    const note = page.querySelector('.m-note') as HTMLElement;
+    expect(textOf(note)).toContain('demo catalog label');
+    expect(getComputedStyle(note).width).not.toBe(getComputedStyle(page.querySelector('.nr-item') as HTMLElement).width);
+  });
+
   it("opens today's pairs when the overview link asks for them", async () => {
     const page = await open(`${URL}?category=daily`, {
       managementEvaluationToday: () => of(evaluationBatch()),

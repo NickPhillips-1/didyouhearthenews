@@ -65,7 +65,6 @@ class IngestSourceCatalogTest {
     private static final Set<String> OUTSIDE_POLITICS = Set.of(
             "nasa-news-releases",
             "publicsource",
-            "spotlight-pa",
             "wesa",
             "the-conversation-us");
 
@@ -90,7 +89,7 @@ class IngestSourceCatalogTest {
 
     @Test
     void storedNationalDesksAreApprovedAndBlockedSourcesStayUnapproved() {
-        assertThat(indexByCode).hasSize(51);
+        assertThat(indexByCode).hasSize(50);
         assertThat(props.stringPropertyNames()).noneMatch(key -> key.endsWith("grant-expires-at"));
         for (String code : indexByCode.keySet()) {
             String prefix = prefix(code);
@@ -181,8 +180,6 @@ class IngestSourceCatalogTest {
                 .isEqualTo("https://www.nasa.gov/news-release/feed/");
         assertThat(props.getProperty(prefix("publicsource") + ".endpoint"))
                 .isEqualTo("https://www.publicsource.org/feed/");
-        assertThat(props.getProperty(prefix("spotlight-pa") + ".endpoint"))
-                .isEqualTo("https://www.spotlightpa.org/feeds/full.xml");
         assertThat(props.getProperty(prefix("wesa") + ".endpoint"))
                 .isEqualTo("https://www.wesanews.org/index.rss");
         assertThat(props.getProperty(prefix("the-conversation-us") + ".endpoint"))

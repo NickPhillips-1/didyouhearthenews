@@ -70,7 +70,7 @@ The snapshot still names lag and drift for the log:
 
 ## Where an administrator watches it now
 
-The redesigned Management section reads the same rows through `/api/management`. Every endpoint needs an administrator session (`AdminGate.requireAdmin`); the two that change what readers see also need `news-rater.flags.management-writes` (`AdminGate.requireWriter`). Definitions are in [management.md](management.md).
+The redesigned Management section reads the same rows through `/api/management`. Every endpoint needs an administrator session (`AdminGate.requireAdmin`); the paths that change what readers see also need `news-rater.flags.management-writes` (`AdminGate.requireWriter`). Definitions are in [management.md](management.md).
 
 | Method | Path | Serves |
 | --- | --- | --- |
@@ -85,6 +85,7 @@ The redesigned Management section reads the same rows through `/api/management`.
 | POST | `/api/management/review-items/{id}/answer` | One answer; an answer that changes the site in read-only mode returns `BLOCKED_READ_ONLY` |
 | GET | `/api/management/coverage` | Political coverage for every published story, equal to the public bar |
 | GET | `/api/management/news-sources`, `/news-sources/{code}` | Publications with their feeds nested, with possible duplicates flagged |
+| POST | `/api/management/news-sources/{code}/approve` | Approves the publication's current feeds (writer) |
 | GET | `/api/management/recent-activity` | The merged activity feed, cursor paged |
 | GET | `/api/management/health` | Eight processes with their statuses |
 | GET | `/api/management/events` | The live stream: `ready` on connect, named `change` events, a heartbeat every `news-rater.management.heartbeat` (default 15s) |

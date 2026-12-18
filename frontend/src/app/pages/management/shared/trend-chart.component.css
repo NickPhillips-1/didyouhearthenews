@@ -75,7 +75,9 @@
   position: absolute;
   top: 0;
   z-index: 2;
-  max-width: 16rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(16rem, calc(100% - 1rem));
   margin: 0;
   padding: 0.375rem 0.5rem;
   border: 1px solid var(--color-border-strong);
@@ -86,6 +88,14 @@
   font-size: 0.75rem;
   pointer-events: none;
   transform: translateX(-50%);
+}
+
+.chart-tip.is-start {
+  transform: none;
+}
+
+.chart-tip.is-end {
+  transform: translateX(-100%);
 }
 
 .chart-hint {

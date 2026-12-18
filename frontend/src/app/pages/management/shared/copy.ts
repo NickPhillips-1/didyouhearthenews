@@ -945,8 +945,8 @@ export const SOURCE_HEALTH_TONE: Record<ManagementSourceHealth, Tone> = {
 };
 
 export const SOURCE_TAB_LABELS: Record<ManagementSourceTab, string> = {
-  all: 'All news sources',
-  approved: 'Approved news sources',
+  all: 'All',
+  approved: 'Approved',
   waiting: 'Waiting for approval',
   disabled: 'Disabled',
   unrated: 'Unrated',

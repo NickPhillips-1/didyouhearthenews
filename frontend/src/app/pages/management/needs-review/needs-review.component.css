@@ -1,7 +1,18 @@
+.nr-item {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
 .nr-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+  width: 100%;
+}
+
+.nr-pair:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .nr-side {
@@ -17,6 +28,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  width: 100%;
+}
+
+.nr-more {
+  margin-top: 0.25rem;
 }
 
 @media (max-width: 720px) {

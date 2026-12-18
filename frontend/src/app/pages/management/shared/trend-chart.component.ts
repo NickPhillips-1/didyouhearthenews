@@ -272,6 +272,22 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
     return Math.max(0, Math.min(100, (entry.x / this.width()) * 100));
   }
 
+  /** Centered on the point, or flush to a side so a far point does not squeeze the tip. */
+  tooltipAlign(): 'start' | 'center' | 'end' {
+    const entry = this.activePoint();
+    if (!entry) {
+      return 'center';
+    }
+    const inset = Math.min(160, this.width() * 0.22);
+    if (entry.x <= PAD.left + inset) {
+      return 'start';
+    }
+    if (entry.x >= this.width() - PAD.right - inset) {
+      return 'end';
+    }
+    return 'center';
+  }
+
   private selectActive(): void {
     const entry = this.activePoint();
     if (entry) {

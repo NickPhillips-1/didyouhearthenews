@@ -197,6 +197,7 @@ class ManagementEndpointAccessTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"HIDE_STORY\"}"),
                 post("/api/management/changes/1/undo"),
                 post("/api/management/review-items/held-1/answer")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"answer\":\"NOT_SURE\"}"));
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"answer\":\"NOT_SURE\"}"),
+                post("/api/management/news-sources/test-desk/approve"));
     }
 }

@@ -78,7 +78,7 @@ Constructor injection. No field `@Autowired`.
 | `POST /changes/preview`, `POST /changes`, `POST /changes/{id}/undo` | `ManagementChangeService` | Preview is admin and answers `allowed=false` with a `blockedReason`; apply and undo need the writer gate |
 | `GET /review-items`, `POST /review-items/{id}/answer` | `ManagementReviewService` | Answers that only record a verdict stay available in read-only mode; the rest answer `BLOCKED_READ_ONLY` |
 | `GET /coverage` | `ManagementCoverageService` | Every published story, equal to `BiasDistributionService` for the same articles |
-| `GET /news-sources`, `GET /news-sources/{code}` | `ManagementSourceService` | One row per publication with its feeds nested; possible duplicates are flagged, never merged |
+| `GET /news-sources`, `GET /news-sources/{code}`, `POST /news-sources/{code}/approve` | `ManagementSourceService` | One row per publication with its feeds nested; possible duplicates are flagged, never merged. Approve needs the writer gate |
 | `GET /recent-activity` | `ManagementActivityService` | Cursor paged, newest first |
 | `GET /health` | `ManagementHealthService` | Eight processes |
 | `GET /events` | `ManagementEvents` | SSE: `ready` on connect, named `change` events, heartbeat every `news-rater.management.heartbeat` |

@@ -138,6 +138,9 @@
 
 /* Notes */
 .m-note {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(42rem, 100%);
   padding: 0.5rem 0.75rem;
   border-left: 2px solid var(--color-text-faint);
   background: var(--m-subtle-bg);
@@ -229,12 +232,18 @@
   word-break: break-word;
 }
 
-/* Master and detail */
+/* Master and detail. The list column is narrow on purpose (story titles wrap).
+   A wide child must scroll inside that column instead of painting over the detail. */
 .m-split {
   display: grid;
   grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
   align-items: start;
   gap: 1.5rem;
+}
+
+.m-split > * {
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .m-panel {

@@ -4,8 +4,30 @@
   min-width: 0;
 }
 
+.ns-list > * {
+  min-width: 0;
+}
+
 .ns-search {
   flex: 1 1 16rem;
+}
+
+.ns-list .m-table-wrap {
+  max-width: 100%;
+}
+
+.ns-list .m-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.ns-list .m-table td {
+  white-space: nowrap;
+}
+
+.ns-list .m-table td p {
+  white-space: normal;
+  max-width: 22rem;
 }
 
 .ns-paging {
@@ -24,21 +46,25 @@ tr.is-duplicate {
   background: color-mix(in srgb, var(--m-warn) 8%, transparent);
 }
 
-.ns-panel {
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 2rem);
-  overflow-y: auto;
+tr.is-selected td {
+  background: var(--m-selected-bg);
 }
 
-@media (max-width: 1080px) {
-  .ns-panel {
-    position: static;
-    max-height: none;
-  }
+.ns-list .m-table tr.ns-expand td,
+.ns-list .m-table tr.ns-expand td p {
+  white-space: normal;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
 
-  .ns-split.is-open .ns-list,
-  .ns-split:not(.is-open) .ns-panel {
-    display: none;
-  }
+.ns-expand td {
+  padding: 0.875rem 1rem 1.125rem;
+  background: var(--color-bg-surface);
+  box-shadow: inset 3px 0 0 var(--color-border-strong);
+}
+
+.ns-detail-slot {
+  min-width: 0;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--color-border);
 }

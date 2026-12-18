@@ -1,11 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subject, catchError, map, of, switchMap, tap } from 'rxjs';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { Subject, catchError, distinctUntilChanged, filter, map, of, switchMap, tap } from 'rxjs';
 import { ManagementApprovalChange, ManagementCollectionRun, ManagementFeed, ManagementLean, ManagementNewsSourceDetail } from '../../../models';
 import { StoryApiService } from '../../../story-api.service';
 import {
   ARTICLE_STATE_LABELS,
+  BLOCKED_REASON_LABELS,
   LEAN_LABELS,
   LEAN_SOURCE_LABELS,
   RUN_STATUS_LABELS,
@@ -18,11 +19,6 @@ import { formatDuration } from '../shared/format';
 import { pluralize } from '../shared/plural';
 import { AgoPipe, EmptyStateComponent, ErrorStateComponent, ExactTimePipe, SkeletonComponent, StatusPillComponent, TechnicalDetailsComponent } from '../shared/ui';
 import { ManagementLiveService } from '../shell/management-live.service';
-
-const APPROVAL_NOTE =
-  "Approval is set in news-rater.ingest.sources and depends on a publishing grant. This page can't change it.";
-const LEAN_NOTE =
-  "Political leaning is a demo catalog label, not a measurement. Changing it from this page isn't available yet.";
 
 type Result = { ok: true; detail: ManagementNewsSourceDetail } | { ok: false; missing: boolean };
 
@@ -56,11 +52,11 @@ function feedLabel(feed: ManagementFeed, index: number): string {
 })
 export class NewsSourceDetailComponent {
   private readonly api = inject(StoryApiService);
-  private readonly route = inject(ActivatedRoute);
   readonly live = inject(ManagementLiveService);
 
-  readonly approvalNote = APPROVAL_NOTE;
-  readonly leanNote = LEAN_NOTE;
+  /** Publication code from the expanded row. */
+  readonly sourceCode = input('');
+
   readonly healthLabels = SOURCE_HEALTH_LABELS;
   readonly healthTones = SOURCE_HEALTH_TONE;
   readonly runLabels = RUN_STATUS_LABELS;
@@ -70,9 +66,18 @@ export class NewsSourceDetailComponent {
   readonly error = signal<unknown>(null);
   readonly missing = signal(false);
   readonly loading = signal(false);
+  readonly saving = signal(false);
+  readonly notice = signal<string | null>(null);
+  readonly readOnlyTitle = BLOCKED_REASON_LABELS.READ_ONLY;
+  readonly readOnly = computed(() => this.live.readOnly() === true);
 
   private code = '';
   private readonly requests = new Subject<string>();
+  private readonly opened = toObservable(this.sourceCode).pipe(
+    map((value) => value.trim()),
+    filter((value) => value.length > 0),
+    distinctUntilChanged(),
+  );
 
   readonly source = computed(() => this.detail()?.source ?? null);
 
@@ -155,14 +160,12 @@ export class NewsSourceDetailComponent {
         this.missing.set(result.missing);
         this.error.set(result.missing ? null : true);
       });
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.code = params.get('code') ?? '';
+    this.opened.pipe(takeUntilDestroyed()).subscribe((code) => {
+      this.code = code;
       this.detail.set(null);
       this.missing.set(false);
       this.error.set(null);
-      if (this.code) {
-        this.requests.next(this.code);
-      }
+      this.requests.next(code);
     });
     this.live.updates.pipe(takeUntilDestroyed()).subscribe((update) => {
       if (!this.code) {
@@ -178,6 +181,26 @@ export class NewsSourceDetailComponent {
     if (this.code) {
       this.requests.next(this.code);
     }
+  }
+
+  approve(): void {
+    if (!this.code || this.saving() || this.readOnly()) {
+      return;
+    }
+    this.saving.set(true);
+    this.notice.set(null);
+    this.api.approveNewsSource(this.code).subscribe({
+      next: (detail) => {
+        this.saving.set(false);
+        this.detail.set(detail);
+        this.live.markUpdated();
+        this.live.refresh(false);
+      },
+      error: () => {
+        this.saving.set(false);
+        this.notice.set(this.readOnly() ? this.readOnlyTitle : "That news source couldn't be approved.");
+      },
+    });
   }
 
   leanOf(lean: ManagementLean): string {

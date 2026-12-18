@@ -212,11 +212,12 @@
   gap: 1.25rem;
   overflow-x: auto;
   border-bottom: 1px solid var(--color-border);
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
 .m-tab {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 0.375rem;
   padding: 0.5rem 0;

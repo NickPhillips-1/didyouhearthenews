@@ -25,7 +25,6 @@ const LOGO_DOMAINS = new Set<string>([
   'realclearpolitics.com',
   'redstate.com',
   'reuters.com',
-  'spotlightpa.org',
   'theconversation.com',
   'theguardian.com',
   'thehill.com',

@@ -2,6 +2,8 @@ package com.newsrater.management;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -128,6 +130,30 @@ class ManagementSourcesTest {
         assertThat(codes(testRows(admin, "unrated"))).containsExactly("test-waiting");
         assertThat(row(testRows(admin, "all"), "test-approved").get("lean").asText()).isEqualTo("CENTER");
         assertThat(row(testRows(admin, "all"), "test-waiting").get("lean").isNull()).isTrue();
+    }
+
+    @Test
+    void anAdministratorCanApproveAWaitingNewsSource() throws Exception {
+        fixtures.publisher("test-waiting", "Waiting Desk", "waiting.example", false, false);
+        index.changed();
+        MockHttpSession admin = ManagementFixtures.signup(mvc, "admin@example.test");
+
+        mvc.perform(post("/api/management/news-sources/test-waiting/approve").session(admin))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Production changes are off."));
+
+        flags.setManagementWrites(true);
+        JsonNode detail = json.readTree(mvc.perform(post("/api/management/news-sources/test-waiting/approve").session(admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(detail.get("source").get("approval").asText()).isEqualTo("APPROVED");
+        assertThat(detail.get("source").get("collecting").asBoolean()).isTrue();
+        assertThat(codes(testRows(admin, "approved"))).contains("test-waiting");
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ingest.dim_source WHERE publisher_code = 'test-waiting' AND is_current = TRUE AND approved = TRUE AND enabled = TRUE",
+                Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ingest.ops_source_lease WHERE source_code = 'test-waiting-feed'",
+                Integer.class)).isEqualTo(1);
     }
 
     private List<JsonNode> testRows(MockHttpSession admin, String tab) throws Exception {

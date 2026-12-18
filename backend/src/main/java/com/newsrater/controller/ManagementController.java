@@ -305,6 +305,12 @@ public class ManagementController {
         return sources.detail(code);
     }
 
+    @PostMapping("/news-sources/{code}/approve")
+    public ManagementNewsSourceDetailDto approveNewsSource(@PathVariable String code) {
+        ReaderAccount account = gate.requireWriter();
+        return sources.approve(code, account.getEmail());
+    }
+
     @GetMapping("/recent-activity")
     public ManagementActivityFeedDto recentActivity(
             @RequestParam(required = false) String category,

@@ -192,7 +192,7 @@ function fallbackHeadline(kind: ManagementReviewSide['kind']): string {
 /** Why a category cannot be answered from this page. */
 export function reviewGuidance(category: ManagementReviewCategory): string | null {
   if (category === 'WAITING_FOR_APPROVAL') {
-    return "Approval is set in news-rater.ingest.sources and depends on a publishing grant. This page can't approve the news source.";
+    return 'Open the news source to approve it. That lets its articles appear on the website.';
   }
   if (category === 'NEEDS_RATING') {
     return 'A political leaning belongs to the news source. It is a demo catalog label, not a measurement.';

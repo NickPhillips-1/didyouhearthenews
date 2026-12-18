@@ -61,14 +61,14 @@ class StoryServiceTest {
     void newestBriefingWithoutAPhotoFetchesOne() {
         Story story = new Story("Amish country", Story.Origin.CLUSTERED);
         Article article = new Article(
-                "https://spotlightpa.org/amish",
-                "spotlightpa.org");
+                "https://example-desk.test/amish",
+                "example-desk.test");
         article.setFetchStatus(Article.FetchStatus.OK);
         article.setTitle("Amish country");
         story.addArticle(article);
         savedStories.add(story);
         fetches.put(
-                "https://spotlightpa.org/amish",
+                "https://example-desk.test/amish",
                 new ArticleFetchService.FetchResult(
                         true, "Amish country", "excerpt", null, "https://cdn.example/amish.jpg", null));
 
@@ -84,10 +84,10 @@ class StoryServiceTest {
 
         Story story = new Story("Amish country", Story.Origin.CLUSTERED);
         story.setSummary("A stored overview");
-        Article article = new Article("https://spotlightpa.org/amish", "spotlightpa.org");
+        Article article = new Article("https://example-desk.test/amish", "example-desk.test");
         article.setFetchStatus(Article.FetchStatus.OK);
         article.setTitle("Amish country");
-        article.setOutlet(new Outlet("spotlightpa.org", "Spotlight PA", Bias.CENTER));
+        article.setOutlet(new Outlet("example-desk.test", "Example Desk", Bias.CENTER));
         story.addArticle(article);
         savedStories.add(story);
         fetchedUrls.clear();
@@ -98,7 +98,7 @@ class StoryServiceTest {
         assertThat(hits).extracting(StorySearchHitDto::title).containsExactly("Amish country");
         assertThat(hits.get(0).imageUrl()).isNull();
         assertThat(hits.get(0).summary()).isEqualTo("A stored overview");
-        assertThat(hits.get(0).outletNames()).containsExactly("Spotlight PA");
+        assertThat(hits.get(0).outletNames()).containsExactly("Example Desk");
         assertThat(hits.get(0).articleCount()).isEqualTo(1);
     }
 
@@ -211,12 +211,12 @@ class StoryServiceTest {
 
     @Test
     void displayBiasUsesCatalogOrTheFivePointProposal() {
-        proposed.put("spotlightpa.org", Bias.LEFT);
+        proposed.put("example-desk.test", Bias.LEFT);
         proposed.put("reuters.com", Bias.RIGHT);
         proposed.put("lean.example", Bias.LEAN_RIGHT);
 
         StoryDto dto = service.create(new CreateStoryRequest("Mix", List.of(
-                "https://www.spotlightpa.org/news/a",
+                "https://www.example-desk.test/news/a",
                 "https://www.reuters.com/world",
                 "https://quiet.example/a",
                 "https://lean.example/a")));
@@ -224,7 +224,7 @@ class StoryServiceTest {
         assertThat(dto.articles())
                 .extracting(ArticleDto::domain, ArticleDto::bias, ArticleDto::biasLabel, ArticleDto::displayBias)
                 .containsExactly(
-                        tuple("spotlightpa.org", "UNTRACKED", "Untracked", "LEFT"),
+                        tuple("example-desk.test", "UNTRACKED", "Untracked", "LEFT"),
                         tuple("reuters.com", "CENTER", "Center", "CENTER"),
                         tuple("quiet.example", "UNTRACKED", "Untracked", null),
                         tuple("lean.example", "UNTRACKED", "Untracked", "LEAN_RIGHT"));

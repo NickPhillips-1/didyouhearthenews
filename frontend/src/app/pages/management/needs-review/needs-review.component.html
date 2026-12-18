@@ -19,7 +19,7 @@
   } @else if (!items()) {
     <app-mgmt-skeleton [rows]="6" />
   } @else if (view(); as item) {
-    <section aria-labelledby="nr-current">
+    <section class="nr-item" aria-labelledby="nr-current">
       @if (progress(); as progress) {
         <p class="m-small m-muted" aria-live="polite">{{ progress }}</p>
       }
@@ -128,7 +128,7 @@
       }
 
       @if (cursor()) {
-        <button type="button" class="m-button" [disabled]="loading()" (click)="loadMore()">Load more</button>
+        <button type="button" class="m-button nr-more" [disabled]="loading()" (click)="loadMore()">Load more</button>
       }
     </section>
   } @else {

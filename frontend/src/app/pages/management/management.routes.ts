@@ -65,10 +65,7 @@ export const MANAGEMENT_ROUTES: Routes = [
         loadComponent: () => import('./news-sources/news-sources.component').then((m) => m.NewsSourcesComponent),
         children: [
           { path: '', children: [] },
-          {
-            path: ':code',
-            loadComponent: () => import('./news-sources/news-source-detail.component').then((m) => m.NewsSourceDetailComponent),
-          },
+          { path: ':code', children: [] },
         ],
       },
       {

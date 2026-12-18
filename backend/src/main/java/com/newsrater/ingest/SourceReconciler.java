@@ -158,7 +158,7 @@ public class SourceReconciler {
     private void ensureSource(SourceSpec spec, Instant now) {
         String kind = spec.getKind() == null ? "RSS" : spec.getKind().trim().toUpperCase(Locale.ROOT);
         List<SourceRow> rows = jdbc.query("""
-                SELECT source_key, endpoint, kind, approved, credential_env
+                SELECT source_key, endpoint, kind, approved, enabled, credential_env
                 FROM ingest.dim_source
                 WHERE source_code = ? AND is_current = TRUE
                 """,
@@ -167,20 +167,27 @@ public class SourceReconciler {
                         rs.getString("endpoint"),
                         rs.getString("kind"),
                         rs.getBoolean("approved"),
+                        rs.getBoolean("enabled"),
                         rs.getString("credential_env")),
                 spec.getCode());
         if (rows.isEmpty()) {
-            long key = insertSource(spec, kind, now);
+            long key = insertSource(spec, kind, spec.isApproved(), spec.isApproved(), now);
             audit.write("ingest.dim_source", key, "SCD_OPEN", "source_code", spec.getCode(),
                     now, null, spec.getCode());
             return;
         }
         SourceRow current = rows.get(0);
+        boolean approved = current.approved() || spec.isApproved();
+        boolean enabled = current.enabled() || spec.isApproved();
         boolean endpointChanged = !Objects.equals(current.endpoint(), spec.getEndpoint());
         if (!endpointChanged
                 && Objects.equals(current.kind(), kind)
-                && current.approved() == spec.isApproved()
+                && current.approved() == approved
+                && current.enabled() == enabled
                 && Objects.equals(current.credentialEnv(), spec.getCredentialEnv())) {
+            if (approved) {
+                ensureLease(spec.getCode(), now);
+            }
             return;
         }
         jdbc.update("""
@@ -191,7 +198,7 @@ public class SourceReconciler {
                 """, SqlTime.ts(now), SqlTime.ts(now), current.key());
         audit.write("ingest.dim_source", current.key(), "SCD_CLOSE", "source_code", spec.getCode(),
                 now, null, spec.getCode());
-        long key = insertSource(spec, kind, now);
+        long key = insertSource(spec, kind, approved, enabled, now);
         audit.write("ingest.dim_source", key, "SCD_OPEN", "source_code", spec.getCode(),
                 now, null, spec.getCode());
         if (endpointChanged) {
@@ -213,7 +220,7 @@ public class SourceReconciler {
                 """, SqlTime.ts(now), sourceCode);
     }
 
-    private long insertSource(SourceSpec spec, String kind, Instant now) {
+    private long insertSource(SourceSpec spec, String kind, boolean approved, boolean enabled, Instant now) {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             PreparedStatement ps = connection.prepareStatement("""
@@ -228,13 +235,13 @@ public class SourceReconciler {
             ps.setString(3, kind);
             ps.setString(4, spec.getEndpoint());
             ps.setString(5, spec.getCredentialEnv());
-            ps.setBoolean(6, spec.isApproved());
-            if (spec.isApproved()) {
+            ps.setBoolean(6, approved);
+            if (approved) {
                 ps.setObject(7, SqlTime.ts(now).getValue());
             } else {
                 ps.setObject(7, null);
             }
-            ps.setBoolean(8, spec.isApproved());
+            ps.setBoolean(8, enabled);
             ps.setObject(9, SqlTime.ts(now).getValue());
             ps.setObject(10, SqlTime.ts(now).getValue());
             ps.setObject(11, SqlTime.ts(now).getValue());
@@ -333,7 +340,7 @@ public class SourceReconciler {
     private record PublisherRow(long key, String name) {
     }
 
-    private record SourceRow(long key, String endpoint, String kind, boolean approved, String credentialEnv) {
+    private record SourceRow(long key, String endpoint, String kind, boolean approved, boolean enabled, String credentialEnv) {
     }
 
     private record PermissionRow(long key, Instant expiresAt) {

@@ -2,7 +2,7 @@
   <app-mgmt-skeleton [rows]="6" />
 } @else if (missing()) {
   <app-mgmt-empty title="We couldn't find that news source." message="It may have been removed.">
-    <a class="m-button" routerLink=".." [queryParamsHandling]="'preserve'">Back to news sources</a>
+    <a class="m-button" routerLink="/management/news-sources" [queryParamsHandling]="'preserve'">Back to news sources</a>
   </app-mgmt-empty>
 } @else if (error()) {
   <app-mgmt-error title="This news source couldn't load." (retry)="retry()" />
@@ -10,16 +10,30 @@
   <article class="ns-detail" aria-labelledby="ns-detail-title">
     <header class="ns-detail-head">
       <h2 class="m-headline" id="ns-detail-title">{{ source.name.trim() || 'Untitled news source' }}</h2>
-      <app-mgmt-status [label]="healthLabels[source.health]" [tone]="healthTones[source.health]" />
+      <div class="ns-detail-actions">
+        <app-mgmt-status [label]="healthLabels[source.health]" [tone]="healthTones[source.health]" />
+        @if (source.approval !== 'APPROVED') {
+          <button
+            type="button"
+            class="m-button m-button--primary"
+            [disabled]="saving() || readOnly()"
+            [attr.title]="readOnly() ? readOnlyTitle : null"
+            (click)="approve()"
+          >
+            Approve this news source
+          </button>
+        }
+      </div>
     </header>
+    @if (notice(); as notice) {
+      <p class="m-note" role="status">{{ notice }}</p>
+    }
     <ul class="ns-facts m-small">
       <li>{{ source.collecting ? 'Collecting articles' : 'Not collecting' }}</li>
       <li>{{ source.approval === 'APPROVED' ? 'Approved' : 'Waiting for approval' }}</li>
       <li>{{ source.lean ? leanOf(source.lean) : 'Unrated' }}</li>
       <li>{{ source.failuresLast24h > 0 ? failures(source.failuresLast24h) : 'No failed collections in the last 24 hours' }}</li>
     </ul>
-    <p class="m-note">{{ approvalNote }}</p>
-    <p class="m-small">{{ leanNote }}</p>
 
     <section aria-labelledby="ns-ratings">
       <h3 class="m-subtitle" id="ns-ratings">Political leaning</h3>

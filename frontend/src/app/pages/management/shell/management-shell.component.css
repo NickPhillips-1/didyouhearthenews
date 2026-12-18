@@ -137,16 +137,17 @@
   text-decoration: none;
 }
 
-/* Hover changes only the text color. Selected adds the fill and the inset bar, so the two never look alike. */
+/* Hover changes only the text color. Selected bolds the label, so the two never look alike. */
 .mgmt-nav a:hover {
   color: var(--color-text);
 }
 
 .mgmt-nav a.is-active {
-  background: var(--m-selected-bg);
-  box-shadow: inset 2px 0 0 var(--color-text);
   color: var(--color-text);
-  font-weight: 600;
+}
+
+.mgmt-nav a.is-active .mgmt-nav-label {
+  font-weight: 700;
 }
 
 .mgmt-badge {

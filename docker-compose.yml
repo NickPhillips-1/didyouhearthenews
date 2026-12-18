@@ -16,6 +16,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:h2:file:/data/newsrater
       NEWS_RATER_CONGRESS_API_KEY: ${NEWS_RATER_CONGRESS_API_KEY:-}
       NEWS_RATER_ADMIN_EMAILS: admin@localhost.test
+      NEWS_RATER_FLAGS_MANAGEMENT_WRITES: "true"
     volumes:
       - ./backend:/src
       - backend-target:/src/target
