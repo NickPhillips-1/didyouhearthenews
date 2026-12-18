@@ -1,0 +1,33 @@
+@if (!hasRatings()) {
+  <p class="cov-message">{{ noRatingsMessage }}</p>
+  @if (!compact() && unratedCount() > 0) {
+    <p class="cov-unrated">{{ unratedText() }}</p>
+  }
+} @else {
+  <div class="cov-bar" [class.cov-bar--compact]="compact()" role="img" [attr.aria-label]="ariaLabel()">
+    @for (segment of segments(); track segment.id) {
+      @if (segment.pct > 0) {
+        <span class="cov-seg" [attr.data-lean]="segment.id" [style.flex-grow]="segment.pct" [attr.title]="segment.label + ' ' + segment.pctText"></span>
+      }
+    }
+  </div>
+  @if (!compact()) {
+    <ul class="cov-legend">
+      @for (segment of segments(); track segment.id) {
+        <li>
+          <span class="cov-swatch" [attr.data-lean]="segment.id" aria-hidden="true"></span>
+          <span class="cov-name">{{ segment.label }}</span>&ngsp;<strong class="cov-pct">{{ segment.pctText }}</strong>&ngsp;<span class="cov-count">{{ segment.countText }}</span>
+          @if (showSources() && segment.sources) {
+            &ngsp;<span class="cov-sources">{{ segment.sources }}</span>
+          }
+        </li>
+      }
+    </ul>
+    @if (unratedCount() > 0) {
+      <p class="cov-unrated">{{ unratedText() }}, not counted in the percentages</p>
+    }
+    @if (oneSource()) {
+      <p class="cov-message">{{ oneSourceMessage() }}</p>
+    }
+  }
+}

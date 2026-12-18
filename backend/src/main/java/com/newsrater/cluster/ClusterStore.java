@@ -24,12 +24,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class ClusterStore {
 
+    /** Retrieval tokens sent to the posting lookup for one headline. */
+    static final int MAX_RETRIEVAL_TOKENS = 80;
+
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
+    private final AlgorithmVersion version;
 
-    public ClusterStore(JdbcTemplate jdbc, ApplicationEventPublisher events) {
+    public ClusterStore(JdbcTemplate jdbc, ApplicationEventPublisher events, AlgorithmVersion version) {
         this.jdbc = jdbc;
         this.events = events;
+        this.version = version;
     }
 
     public List<Incoming> unlabeled() {
@@ -56,11 +61,15 @@ public class ClusterStore {
                 "SELECT url FROM PUBLIC.fact_article WHERE url IS NOT NULL", String.class)));
     }
 
+    /**
+     * Grouping corrections recorded since {@code since}: an administrator overrode an automatic
+     * grouping decision. Approving or rejecting a held article is a review answer and is not counted.
+     */
     public int correctionsSince(Instant since) {
         Integer count = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM cluster.fact_audit
-                WHERE action IN ('REJECT', 'SPLIT', 'REASSIGN')
-                  AND actor <> 'cluster'
+                SELECT COUNT(*) FROM cluster.fact_correction
+                WHERE grouping_correction = TRUE
+                  AND reversed_at IS NULL
                   AND occurred_at >= ?
                 """, Integer.class, ts(since));
         return count == null ? 0 : count;
@@ -264,7 +273,7 @@ public class ClusterStore {
         if (tokens == null || tokens.isEmpty()) {
             return List.of();
         }
-        List<String> values = tokens.stream().limit(80).toList();
+        List<String> values = tokens.stream().limit(MAX_RETRIEVAL_TOKENS).toList();
         String placeholders = String.join(", ", values.stream().map(ignored -> "?").toList());
         List<Object> args = new ArrayList<>(values);
         args.add(ts(since));
@@ -435,18 +444,29 @@ public class ClusterStore {
     }
 
     public Optional<Membership> membership(long membershipKey) {
+        return membershipWhere("m.membership_key = ?", membershipKey);
+    }
+
+    public Optional<Membership> membershipOfArticle(long articleKey) {
+        return membershipWhere("m.article_key = ?", articleKey);
+    }
+
+    private Optional<Membership> membershipWhere(String where, long key) {
         List<Membership> rows = jdbc.query("""
-                SELECT m.membership_key, m.article_key, m.event_key, m.state, m.duplicate_of, a.publisher_code
+                SELECT m.membership_key, m.article_key, m.event_key, m.state, m.duplicate_of, a.publisher_code,
+                       m.actor, m.veto
                 FROM cluster.fact_membership m
                 JOIN ingest.dim_article a ON a.article_key = m.article_key
-                WHERE m.membership_key = ?
-                """, (rs, row) -> new Membership(
+                WHERE %s
+                """.formatted(where), (rs, row) -> new Membership(
                 rs.getLong("membership_key"),
                 rs.getLong("article_key"),
                 nullableLong(rs, "event_key"),
                 rs.getString("state"),
                 nullableLong(rs, "duplicate_of"),
-                rs.getString("publisher_code")), membershipKey);
+                rs.getString("publisher_code"),
+                rs.getString("actor"),
+                rs.getString("veto")), key);
         return rows.stream().findFirst();
     }
 
@@ -572,11 +592,23 @@ public class ClusterStore {
     }
 
     public long audit(String action, Long eventKey, Long articleKey, String actor, String detail) {
+        return audit(action, eventKey, articleKey, actor, detail, null, null);
+    }
+
+    /**
+     * One decision or action. A human action also records the membership state and group it had
+     * before, so the original algorithm decision can be told apart from the correction.
+     */
+    public long audit(String action, Long eventKey, Long articleKey, String actor, String detail,
+                      String priorState, Long priorEventKey) {
+        String who = actor == null ? "cluster" : actor;
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             PreparedStatement ps = connection.prepareStatement("""
-                    INSERT INTO cluster.fact_audit (action, event_key, article_key, actor, detail, occurred_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO cluster.fact_audit (
+                        action, event_key, article_key, actor, detail, occurred_at,
+                        algorithm_version, prior_state, prior_event_key)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, new String[] {"audit_key"});
             ps.setString(1, action);
             if (eventKey == null) {
@@ -589,14 +621,21 @@ public class ClusterStore {
             } else {
                 ps.setLong(3, articleKey);
             }
-            ps.setString(4, actor == null ? "cluster" : actor);
+            ps.setString(4, who);
             ps.setString(5, cap(detail));
             ps.setObject(6, offset(Instant.now()));
+            ps.setString(7, version.id());
+            ps.setString(8, priorState);
+            if (priorEventKey == null) {
+                ps.setNull(9, Types.BIGINT);
+            } else {
+                ps.setLong(9, priorEventKey);
+            }
             return ps;
         }, keys);
         Number key = keys.getKey();
         long auditKey = key == null ? 0L : key.longValue();
-        events.publishEvent(new ClusterNoted(auditKey, action));
+        events.publishEvent(new ClusterNoted(auditKey, action, eventKey, articleKey, who));
         return auditKey;
     }
 
@@ -647,9 +686,32 @@ public class ClusterStore {
     public void insertRun(int seen, int cacheHits, int scored, int assigned, int created, int reviewed, long elapsedMs) {
         jdbc.update("""
                 INSERT INTO cluster.fact_run (
-                    articles_seen, cache_hits, candidates_scored, assigned, created, reviewed, elapsed_ms, started_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, seen, cacheHits, scored, assigned, created, reviewed, elapsedMs, ts(Instant.now()));
+                    articles_seen, cache_hits, candidates_scored, assigned, created, reviewed, elapsed_ms, started_at,
+                    algorithm_version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, seen, cacheHits, scored, assigned, created, reviewed, elapsedMs, ts(Instant.now()), version.id());
+    }
+
+    /** An administrator's headline for the group, or null to use the core headline. */
+    public void setTitleOverride(long eventKey, String title) {
+        jdbc.update("UPDATE cluster.dim_event SET title_override = ? WHERE event_key = ?", cap(title), eventKey);
+    }
+
+    /** Points the group at another core article and re-reads its confirmed entities. */
+    public void retargetCoreToEarliest(long eventKey) {
+        List<MemberRef> remaining = members(eventKey).stream()
+                .filter(member -> !"REJECTED".equals(member.state()) && !"UNPUBLISHABLE".equals(member.state()))
+                .toList();
+        if (remaining.isEmpty()) {
+            return;
+        }
+        MemberRef next = remaining.get(0);
+        HeadlineFeatures features = loadFeatures(next.articleKey());
+        if (features == null) {
+            return;
+        }
+        retargetCore(eventKey, next.articleKey(), features.headline(), next.publishedAt());
+        addConfirmed(eventKey, features);
     }
 
     public EventView loadEvent(long eventKey) {
@@ -736,7 +798,7 @@ public class ClusterStore {
     private EventHeader header(long eventKey) {
         List<EventHeader> rows = jdbc.query("""
                 SELECT event_key, story_key, core_article_key, core_headline, confirmed_tokens,
-                       member_version, approved_content_hash, published_at
+                       member_version, approved_content_hash, published_at, title_override
                 FROM cluster.dim_event WHERE event_key = ?
                 """, (rs, row) -> new EventHeader(
                 rs.getLong("event_key"),
@@ -746,8 +808,13 @@ public class ClusterStore {
                 rs.getString("confirmed_tokens"),
                 rs.getLong("member_version"),
                 rs.getString("approved_content_hash"),
-                instant(rs, "published_at")), eventKey);
+                instant(rs, "published_at"),
+                rs.getString("title_override")), eventKey);
         return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    public EventHeader eventHeader(long eventKey) {
+        return header(eventKey);
     }
 
     private static String join(Set<String> values) {
@@ -839,8 +906,8 @@ public class ClusterStore {
                 INSERT INTO cluster.fact_trace (
                     article_key, event_key, rank_no, chosen, object_score, cosine, entity_score, time_score,
                     lemma_score, place_score, content_overlap, identical, assign_match, hold_match, veto,
-                    duplicate_match, elapsed_ms, occurred_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    duplicate_match, elapsed_ms, occurred_at, algorithm_version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 articleKey,
                 eventKey,
@@ -859,7 +926,8 @@ public class ClusterStore {
                 veto,
                 duplicate,
                 elapsedMs,
-                ts(Instant.now()));
+                ts(Instant.now()),
+                version.id());
     }
 
     public void insertDistribution(
@@ -936,7 +1004,14 @@ public class ClusterStore {
     }
 
     public record Membership(
-            long membershipKey, long articleKey, Long eventKey, String state, Long duplicateOf, String publisherCode) {
+            long membershipKey,
+            long articleKey,
+            Long eventKey,
+            String state,
+            Long duplicateOf,
+            String publisherCode,
+            String actor,
+            String veto) {
     }
 
     public record MemberRef(long membershipKey, long articleKey, String state, Instant publishedAt, String headline) {
@@ -971,7 +1046,8 @@ public class ClusterStore {
             String confirmed,
             long memberVersion,
             String approvedHash,
-            Instant publishedAt) {
+            Instant publishedAt,
+            String titleOverride) {
     }
 
     private record Confirmed(Set<String> people, Set<String> organizations, Set<String> places) {

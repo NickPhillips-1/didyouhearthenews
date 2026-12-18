@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
  * The bar is that one outlet, catalog lean first and then a non-abstain proposal.
  * An approved member of a published event points at that clustered briefing.
  * A headline still on the review queue stays in the list and does not.
+ * A headline on a story an administrator hid is left out, so a click cannot paste it back.
  */
 @Service
 public class IngestFeedService {
@@ -109,6 +110,22 @@ public class IngestFeedService {
                         AND s.is_current = TRUE
                         AND s.approved = TRUE
                         AND s.enabled = TRUE
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM PUBLIC.fact_article hidden_article
+                      JOIN PUBLIC.dim_story hidden_story ON hidden_story.story_key = hidden_article.story_key
+                      WHERE hidden_article.url = a.canonical_url
+                        AND hidden_story.hidden_at IS NOT NULL
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM cluster.fact_membership hidden_member
+                      JOIN cluster.dim_event hidden_event ON hidden_event.event_key = hidden_member.event_key
+                      JOIN PUBLIC.dim_story hidden_story ON hidden_story.story_key = hidden_event.story_key
+                      WHERE hidden_member.article_key = f.article_key
+                        AND hidden_member.state = 'APPROVED'
+                        AND hidden_story.hidden_at IS NOT NULL
                   )
                 ORDER BY f.published_at DESC
                 FETCH FIRST 8 ROWS ONLY

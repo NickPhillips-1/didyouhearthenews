@@ -50,6 +50,11 @@ public class Story {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
+    /** Set when an administrator hides the story. Readers cannot list, open, or search it. */
+    private Instant hiddenAt;
+
+    private String hiddenBy;
+
     @OneToMany(mappedBy = "story", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<Article> articles = new ArrayList<>();
@@ -109,6 +114,28 @@ public class Story {
 
     public Integer getCreatedDateKey() {
         return createdDateKey;
+    }
+
+    public Instant getHiddenAt() {
+        return hiddenAt;
+    }
+
+    public String getHiddenBy() {
+        return hiddenBy;
+    }
+
+    public boolean isHidden() {
+        return hiddenAt != null;
+    }
+
+    public void hide(Instant at, String by) {
+        this.hiddenAt = at;
+        this.hiddenBy = by;
+    }
+
+    public void show() {
+        this.hiddenAt = null;
+        this.hiddenBy = null;
     }
 
     public List<Article> getArticles() {

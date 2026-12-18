@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 /**
  * Lag and assignment drift, recomputed on each call. Alert flags are remembered
  * only so the process logs the transition in and the clear line on the way out.
+ * Drift counts grouping corrections from {@code cluster.fact_correction}; answering a held
+ * article is a review, not a correction.
  */
 @Service
 public class ClusterWatchService {
@@ -100,6 +102,19 @@ public class ClusterWatchService {
                 recent,
                 runs,
                 series);
+    }
+
+    /** Rows still due for grouping, the oldest wait, and whether it is past the lag alert. Zero while the flag is off. */
+    public Lag lag() {
+        if (!flags.isCluster()) {
+            return new Lag(0, 0L, false);
+        }
+        List<ClusterStore.Incoming> waiting = waiting();
+        long oldest = oldestLagMs(waiting, Instant.now());
+        return new Lag(waiting.size(), oldest, oldest > settings.getLagAlert().toMillis());
+    }
+
+    public record Lag(int unlabeled, long oldestLagMs, boolean alert) {
     }
 
     private static ClusterWatchRunDto runDto(ClusterStore.WatchRun row) {

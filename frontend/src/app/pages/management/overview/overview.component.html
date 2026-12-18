@@ -1,0 +1,148 @@
+<div class="mgmt-page">
+  <app-mgmt-page-header title="Overview" description="See what's on the website and what needs your attention." />
+
+  @if (dashboard(); as d) {
+    <section class="m-section" aria-labelledby="ov-site">
+      <div class="m-section-head">
+        <h2 class="m-section-title" id="ov-site">What's on the website?</h2>
+      </div>
+      <ul class="ov-metrics">
+        @for (metric of metrics(); track metric.label) {
+          <li>
+            <a class="ov-metric" [routerLink]="metric.link" [queryParams]="metric.query">
+              <span class="ov-metric-label">{{ metric.label }}</span>&ngsp;<strong class="ov-metric-value">{{ metric.value }}</strong>
+              @if (metric.detail) {
+                &ngsp;<span class="ov-metric-detail">{{ metric.detail }}</span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+      <div class="ov-funnel">
+        <h3 class="m-subtitle" id="ov-funnel">How articles reach the website</h3>
+        <ol aria-labelledby="ov-funnel">
+          @for (step of funnel(); track step.label) {
+            <li [attr.title]="step.meaning">
+              <span class="ov-step-label">{{ step.label }}</span>&ngsp;<strong class="m-num">{{ step.value }}</strong>
+            </li>
+          }
+        </ol>
+        <ul class="ov-story-facts" aria-label="Stories">
+          @for (fact of storyFacts(); track fact) {
+            <li>{{ fact }}</li>
+          }
+        </ul>
+      </div>
+    </section>
+
+    <section class="m-section" aria-labelledby="ov-attention">
+      <div class="m-section-head">
+        <h2 class="m-section-title" id="ov-attention">Needs your attention</h2>
+      </div>
+      @if (attention().length === 0) {
+        <p class="ov-all-clear" role="status">
+          <app-mgmt-status [label]="nothingNeedsAttention" tone="ok" />
+        </p>
+      } @else {
+        <ul class="m-list">
+          @for (row of attention(); track row.item.code) {
+            <li class="ov-issue">
+              <app-mgmt-status [label]="row.severity" [tone]="row.tone" />
+              <div class="ov-issue-copy">
+                <p class="ov-issue-title">{{ row.title }}</p>
+                <p>{{ row.what }}</p>
+                <p class="m-muted m-small">{{ row.why }}</p>
+                @if (row.item.since) {
+                  <p class="m-faint m-xs">
+                    Since <time [attr.datetime]="row.item.since" [attr.title]="row.item.since | exactTime">{{ row.item.since | ago: live.now() }}</time>
+                  </p>
+                }
+              </div>
+              <a class="m-button" [routerLink]="row.link" [queryParams]="row.query">{{ row.action }}</a>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <div class="ov-pair">
+      <section class="m-section" aria-labelledby="ov-coverage">
+        <div class="m-section-head">
+          <h2 class="m-section-title" id="ov-coverage">Political coverage</h2>
+          <a class="m-link m-small" routerLink="/management/political-coverage">See the full breakdown</a>
+        </div>
+        <p class="m-muted m-small">{{ coverageUpdates }}</p>
+        <app-mgmt-coverage-bar [coverage]="d.coverage" scope="site" />
+        <p class="m-muted m-small">
+          {{ d.coverage.ratedArticles | plural: 'published article' }} with a rated news source, out of {{ d.coverage.articles | plural: 'published article' }}.
+        </p>
+      </section>
+
+      <section class="m-section" aria-labelledby="ov-algorithm">
+        <div class="m-section-head">
+          <h2 class="m-section-title" id="ov-algorithm">Algorithm performance</h2>
+          <app-mgmt-status [label]="groupingStatus().label" [tone]="groupingStatus().tone" />
+        </div>
+        @if (accuracy(); as facts) {
+          <dl class="m-facts">
+            @for (fact of facts; track fact.label) {
+              <div [attr.title]="fact.explanation">
+                <dt>{{ fact.label }}</dt>&ngsp;<dd>{{ fact.value }}</dd>&ngsp;<dd class="ov-fact-note">{{ fact.sample }}@if (fact.interval) {<span> · {{ fact.interval }}</span>}</dd>
+              </div>
+            }
+          </dl>
+        } @else {
+          <div class="ov-reviews">
+            <p>{{ moreReviewsNeeded }}</p>
+            <p class="m-muted m-small">{{ reviewsDone() }}</p>
+            <a class="m-button m-button--primary" routerLink="/management/needs-review" [queryParams]="{ category: 'daily' }">{{ reviewArticles }}</a>
+          </div>
+        }
+        <dl class="m-facts">
+          @for (fact of behavior(); track fact.label) {
+            <div [attr.title]="fact.explanation">
+              <dt>{{ fact.label }}</dt>&ngsp;<dd>{{ fact.value }}</dd>
+              @if (fact.sample) {
+                &ngsp;<dd class="ov-fact-note">{{ fact.sample }}</dd>
+              }
+              @if (fact.previous) {
+                &ngsp;<dd class="ov-fact-note">Before: {{ fact.previous }}@if (fact.change) {<span> · {{ fact.change }}</span>}</dd>
+              }
+            </div>
+          }
+        </dl>
+        <p class="m-small">
+          @if (comparedWith(); as compared) {
+            <span class="m-muted">{{ compared }} · </span>
+          }
+          <a class="m-link" routerLink="/management/algorithm-performance">See algorithm performance</a>
+        </p>
+      </section>
+    </div>
+
+    <section class="m-section" aria-labelledby="ov-activity">
+      <div class="m-section-head">
+        <h2 class="m-section-title" id="ov-activity">Recent activity</h2>
+        <a class="m-link m-small" routerLink="/management/recent-activity">See all activity</a>
+      </div>
+      @if (activity().length === 0) {
+        <p class="m-muted" role="status">Nothing has happened yet. Activity appears here as articles are collected and grouped.</p>
+      } @else {
+        <ol class="m-list" aria-live="polite">
+          @for (row of activity(); track row.item.id) {
+            <li class="ov-event">
+              <time class="m-faint m-xs" [attr.datetime]="row.item.at" [attr.title]="row.item.at | exactTime">{{ row.item.at | ago: live.now() }}</time>&ngsp;<p>{{ row.sentence }}</p>&ngsp;<span class="m-tag">{{ row.item.automatic ? 'Automatic' : 'Manual' }}</span>
+              @if (row.item.storyRef) {
+                &ngsp;<a class="m-link m-small" [routerLink]="['/management/stories', row.item.storyRef]">Open story</a>
+              }
+            </li>
+          }
+        </ol>
+      }
+    </section>
+  } @else if (error()) {
+    <app-mgmt-error [error]="error()" (retry)="load()" />
+  } @else {
+    <app-mgmt-skeleton [rows]="8" />
+  }
+</div>

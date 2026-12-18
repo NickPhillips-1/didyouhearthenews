@@ -50,6 +50,8 @@ public class ManagementService {
 
     private final AdminGate gate;
 
+    private final CorrectionStats corrections;
+
     private final boolean schedulingEnabled;
 
     private final long pollDelayMs;
@@ -58,11 +60,13 @@ public class ManagementService {
             ManagementStore store,
             FeatureFlags flags,
             AdminGate gate,
+            CorrectionStats corrections,
             @Value("${spring.task.scheduling.enabled:true}") boolean schedulingEnabled,
             @Value("${news-rater.ingest.poll-delay:60000}") long pollDelayMs) {
         this.store = store;
         this.flags = flags;
         this.gate = gate;
+        this.corrections = corrections;
         this.schedulingEnabled = schedulingEnabled;
         this.pollDelayMs = pollDelayMs;
     }
@@ -331,10 +335,8 @@ public class ManagementService {
         }
         long started = System.nanoTime();
         long assigned = store.auditCountIn(from, to, "ASSIGN", "CREATE");
-        long corrections = store.auditCountIn(from, to, "REJECT", "SPLIT", "REASSIGN");
         long dedupes = store.auditCount("DEDUPE", from, to);
-        long automatic = assigned + dedupes;
-        Double correctionRate = automatic == 0 ? null : corrections / (double) automatic;
+        Double correctionRate = corrections.storiesCorrected(from, to).ratio();
         Double duplicateRate = (assigned + dedupes) == 0 ? null : dedupes / (double) (assigned + dedupes);
         long verified = store.count(
                 "SELECT COUNT(*) FROM ingest.dim_source WHERE is_current = TRUE AND approved = TRUE");

@@ -1,0 +1,316 @@
+/* The shell is unencapsulated so the shared Management styles reach every page. Every rule is scoped by .mgmt. */
+
+.mgmt {
+  display: grid;
+  grid-template-columns: 14.5rem minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--color-bg-page);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--m-text);
+  line-height: 1.45;
+}
+
+.mgmt.mgmt--collapsed {
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+
+.mgmt-skip {
+  position: absolute;
+  left: 0.75rem;
+  top: -3rem;
+  z-index: 40;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--m-radius);
+  background: var(--color-text);
+  color: var(--color-bg-page);
+  text-decoration: none;
+}
+
+.mgmt-skip:focus {
+  top: 0.75rem;
+}
+
+.mgmt-rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100vh;
+  min-width: 0;
+  padding: 0.75rem 0.625rem;
+  overflow-y: auto;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-page);
+}
+
+.mgmt-rail-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+
+.mgmt-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border-radius: var(--m-radius);
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mgmt-brand-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mgmt-icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--m-radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.mgmt-icon-button:hover {
+  color: var(--color-text);
+}
+
+.mgmt svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mgmt-icon-button svg,
+.mgmt-nav svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+}
+
+.mgmt-nav ul {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mgmt-nav-section {
+  margin: 0.875rem 0 0.25rem;
+  padding: 0 0.5rem;
+  color: var(--color-text-faint);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mgmt-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2rem;
+  padding: 0.3125rem 0.5rem;
+  border-radius: var(--m-radius);
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* Hover changes only the text color. Selected adds the fill and the inset bar, so the two never look alike. */
+.mgmt-nav a:hover {
+  color: var(--color-text);
+}
+
+.mgmt-nav a.is-active {
+  background: var(--m-selected-bg);
+  box-shadow: inset 2px 0 0 var(--color-text);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.mgmt-badge {
+  min-width: 1.25rem;
+  margin-left: auto;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--color-text);
+  color: var(--color-bg-page);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mgmt-rail-foot {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--m-text-xs);
+}
+
+.mgmt-rail-foot p {
+  margin: 0;
+}
+
+.mgmt-live-state {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  color: var(--color-text);
+  font-size: var(--m-text-sm);
+  font-weight: 600;
+}
+
+.mgmt-live-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--m-tone);
+}
+
+.mgmt-live-detail {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.mgmt-live-updated.is-stale {
+  color: var(--m-warn);
+}
+
+.mgmt-live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.mgmt-live-actions svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.mgmt-read-only-tag {
+  justify-self: start;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.mgmt-main {
+  min-width: 0;
+  padding: 1.25rem 1.75rem 2.5rem;
+  outline: none;
+}
+
+/* Collapsed: icons only. Labels stay in the accessibility tree. */
+.mgmt--collapsed .mgmt-fold {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.mgmt--collapsed .mgmt-rail-head {
+  flex-direction: column;
+}
+
+.mgmt--collapsed .mgmt-icon-button {
+  margin-left: 0;
+}
+
+.mgmt--collapsed .mgmt-nav a {
+  justify-content: center;
+}
+
+.mgmt--collapsed .mgmt-badge {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  min-width: 0;
+  padding: 0 0.25rem;
+  font-size: 0.625rem;
+  line-height: 0.875rem;
+}
+
+.mgmt--collapsed .mgmt-live-state,
+.mgmt--collapsed .mgmt-live-actions {
+  justify-content: center;
+}
+
+.mgmt--narrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mgmt--narrow .mgmt-rail {
+  z-index: 20;
+  height: auto;
+  max-height: 100vh;
+  padding: 0.5rem 0.875rem;
+  border-right: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mgmt-menu-button {
+  margin-left: auto;
+}
+
+.mgmt--narrow .mgmt-nav {
+  display: none;
+}
+
+.mgmt--narrow.mgmt--menu-open .mgmt-nav {
+  display: block;
+}
+
+.mgmt--narrow .mgmt-rail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0;
+  padding-top: 0.375rem;
+}
+
+.mgmt--narrow .mgmt-live-actions {
+  margin-left: auto;
+}
+
+.mgmt--narrow .mgmt-main {
+  padding: 1rem 0.875rem 2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mgmt * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

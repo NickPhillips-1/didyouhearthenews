@@ -121,13 +121,13 @@ public class IngestPipeline {
             }
             writer.close(runKey, "SUCCEEDED");
         } catch (StaleFenceException ex) {
-            closeFailed(runKey);
+            closeFailed(runKey, "stale-fence");
         } catch (RuntimeException ex) {
             if (runKey != null) {
                 log.warn("ingest.fetch.fail run_key={} source_code={} code={}",
                         runKey, sourceCode, failCode(ex));
             }
-            closeFailed(runKey);
+            closeFailed(runKey, failCode(ex));
         } finally {
             leases.release(ticket);
         }
@@ -182,7 +182,7 @@ public class IngestPipeline {
                 log.warn("ingest.fetch.fail run_key={} source_code={} code={}",
                         runKey, document.sourceCode(), failCode(ex));
             }
-            closeFailed(runKey);
+            closeFailed(runKey, failCode(ex));
         } finally {
             leases.release(ticket);
         }
@@ -421,12 +421,12 @@ public class IngestPipeline {
         return headers;
     }
 
-    private void closeFailed(Long runKey) {
+    private void closeFailed(Long runKey, String failureCode) {
         if (runKey == null) {
             return;
         }
         try {
-            writer.close(runKey, "FAILED");
+            writer.close(runKey, "FAILED", failureCode);
         } catch (RuntimeException ignored) {
             // The acquire path may already have closed this run.
         }

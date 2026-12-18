@@ -18,6 +18,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class ClusterEngine {
 
+    /** The decision rule. A change to the rule or its thresholds is a new version. */
+    public static final String VERSION = "object-rule-1";
+
     static final Duration NEAR = Duration.ofHours(48);
     static final Duration FAR = Duration.ofDays(7);
     static final int MAX_CANDIDATES = 25;

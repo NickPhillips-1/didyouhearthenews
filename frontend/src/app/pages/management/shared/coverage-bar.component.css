@@ -1,0 +1,96 @@
+:host {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.cov-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-bias-track);
+}
+
+.cov-bar--compact {
+  height: 0.375rem;
+}
+
+.cov-seg {
+  min-width: 2px;
+}
+
+[data-lean='left'],
+[data-lean='lean_left'] {
+  background: var(--color-bias-left);
+}
+
+[data-lean='center'] {
+  background: var(--color-bias-center);
+}
+
+[data-lean='right'],
+[data-lean='lean_right'] {
+  background: var(--color-bias-right);
+}
+
+/* Five categories: the outer leans are a deeper shade of their side. */
+:host(.is-five) [data-lean='left'] {
+  background: color-mix(in srgb, var(--color-bias-left-text) 40%, var(--color-bias-left));
+}
+
+:host(.is-five) [data-lean='right'] {
+  background: color-mix(in srgb, var(--color-bias-right-text) 40%, var(--color-bias-right));
+}
+
+.cov-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--m-text-sm, 0.8125rem);
+}
+
+.cov-legend li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem;
+}
+
+.cov-swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex: none;
+  align-self: center;
+  border-radius: 2px;
+}
+
+.cov-name {
+  color: var(--color-text-secondary);
+}
+
+.cov-pct {
+  font-variant-numeric: tabular-nums;
+}
+
+.cov-count,
+.cov-sources {
+  color: var(--color-text-muted);
+}
+
+.cov-sources {
+  flex-basis: 100%;
+  padding-left: 1rem;
+  font-size: var(--m-text-xs, 0.75rem);
+}
+
+.cov-unrated,
+.cov-message {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--m-text-sm, 0.8125rem);
+}

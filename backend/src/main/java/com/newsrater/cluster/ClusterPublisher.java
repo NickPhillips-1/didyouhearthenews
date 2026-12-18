@@ -82,7 +82,33 @@ public class ClusterPublisher {
         distributions.record(eventKey, reason, articleKey);
     }
 
+    /**
+     * Sets the public headline from the administrator's override, or back to the core headline
+     * when the override is cleared. Membership and the briefing stay as they are.
+     */
+    public void retitle(long eventKey) {
+        ClusterStore.PublishSnapshot snapshot = store.loadPublish(eventKey);
+        if (snapshot == null || snapshot.header().storyKey() == null) {
+            return;
+        }
+        List<ClusterStore.PublishArticle> counted = new ArrayList<>();
+        for (ClusterStore.PublishArticle article : snapshot.articles()) {
+            if (article.headline() != null && !article.headline().isBlank()
+                    && article.url() != null && !article.url().isBlank()
+                    && article.duplicateOf() == null && store.granted(article.publisherCode())) {
+                counted.add(article);
+            }
+        }
+        if (counted.isEmpty()) {
+            return;
+        }
+        stories.setTitle(snapshot.header().storyKey(), title(snapshot.header(), counted));
+    }
+
     private static String title(ClusterStore.EventHeader header, List<ClusterStore.PublishArticle> counted) {
+        if (header.titleOverride() != null && !header.titleOverride().isBlank()) {
+            return header.titleOverride();
+        }
         for (ClusterStore.PublishArticle article : counted) {
             if (article.articleKey() == header.coreArticleKey()) {
                 return article.headline();

@@ -5,6 +5,8 @@ import com.newsrater.ingest.IngestPageApplied;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -13,9 +15,16 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** One transaction per unlabeled headline. Does not call {@code openHeadline}. */
+/**
+ * One transaction per unlabeled headline. Does not call {@code openHeadline}.
+ * Passes never overlap in this process: a trigger that arrives during a pass makes that pass go
+ * once more instead of starting a second one over the same unlabeled rows.
+ */
 @Service
 public class ClusterPipeline {
+
+    /** The actor of every automatic decision. */
+    public static final String ACTOR = "cluster";
 
     private static final Logger log = LoggerFactory.getLogger(ClusterPipeline.class);
 
@@ -24,7 +33,10 @@ public class ClusterPipeline {
     private final ClusterEngine engine;
     private final ClusterPublisher publisher;
     private final ClusterWatchService watch;
+    private final JobRecorder jobs;
     private final ClusterPipeline self;
+    private final ReentrantLock passLock = new ReentrantLock();
+    private final AtomicBoolean again = new AtomicBoolean();
 
     public ClusterPipeline(
             FeatureFlags flags,
@@ -32,26 +44,61 @@ public class ClusterPipeline {
             ClusterEngine engine,
             ClusterPublisher publisher,
             ClusterWatchService watch,
+            JobRecorder jobs,
             @org.springframework.context.annotation.Lazy ClusterPipeline self) {
         this.flags = flags;
         this.store = store;
         this.engine = engine;
         this.publisher = publisher;
         this.watch = watch;
+        this.jobs = jobs;
         this.self = self;
     }
 
-    /** Same engine as the poll. Returns immediately while the cluster flag is off. */
+    /**
+     * Same engine as the poll. Returns immediately while the cluster flag is off. A failed pass is
+     * recorded as a failed grouping task and never reaches the collection run that committed the page.
+     */
     @EventListener
     public void afterIngestCommit(IngestPageApplied applied) {
         if (!flags.isCluster()) {
             return;
         }
         log.debug("cluster.hook source={}", applied.sourceCode());
-        run();
+        Instant started = Instant.now();
+        try {
+            run();
+        } catch (RuntimeException ex) {
+            log.warn("cluster.hook.fail source_code={} code={}", applied.sourceCode(), JobRecorder.code(ex));
+            jobs.failed(JobRecorder.GROUPING, started, ex);
+        }
     }
 
+    /** Runs a pass, or asks the pass already running to go once more. */
     public void run() {
+        while (true) {
+            if (!passLock.tryLock()) {
+                again.set(true);
+                if (passLock.isLocked()) {
+                    return;
+                }
+                continue;
+            }
+            try {
+                do {
+                    again.set(false);
+                    pass();
+                } while (again.get());
+            } finally {
+                passLock.unlock();
+            }
+            if (!again.get()) {
+                return;
+            }
+        }
+    }
+
+    private void pass() {
         long started = System.nanoTime();
         int[] counts = new int[6];
         for (ClusterStore.Incoming row : store.unlabeled()) {
@@ -69,7 +116,11 @@ public class ClusterPipeline {
         log.info(
                 "cluster.run seen={} cacheHits={} scored={} assigned={} created={} reviewed={} ms={}",
                 counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], elapsed);
-        watch.snapshot();
+        try {
+            watch.snapshot();
+        } catch (RuntimeException ex) {
+            log.warn("cluster.watch.fail code={}", JobRecorder.code(ex));
+        }
     }
 
     @Transactional
@@ -79,8 +130,8 @@ public class ClusterPipeline {
 
     @Transactional
     public void revoke(ClusterStore.Revoked revoked) {
-        store.markState(revoked.articleKey(), "UNPUBLISHABLE", "cluster");
-        store.audit("PURGE", revoked.eventKey(), revoked.articleKey(), "cluster", "headline revoked");
+        store.markState(revoked.articleKey(), "UNPUBLISHABLE", ACTOR);
+        store.audit("PURGE", revoked.eventKey(), revoked.articleKey(), ACTOR, "headline revoked");
         publisher.publish(revoked.eventKey());
     }
 
@@ -110,7 +161,7 @@ public class ClusterPipeline {
         long started = System.nanoTime();
         if (row.headline() == null || row.headline().isBlank() || row.url() == null || row.url().isBlank()) {
             store.insertMembership(
-                    row.articleKey(), null, "UNPUBLISHABLE", ClusterScores.zeros(), null, "cluster", null, List.of());
+                    row.articleKey(), null, "UNPUBLISHABLE", ClusterScores.zeros(), null, ACTOR, null, List.of());
             return;
         }
         if (store.publicUrlExists(row.url())) {
@@ -151,10 +202,10 @@ public class ClusterPipeline {
             long elapsed) {
         long eventKey = store.insertEvent(row.articleKey(), row.headline(), published);
         store.insertMembership(
-                row.articleKey(), eventKey, "APPROVED", ClusterScores.zeros(), null, "cluster", null, List.of());
+                row.articleKey(), eventKey, "APPROVED", ClusterScores.zeros(), null, ACTOR, null, List.of());
         store.insertTraces(row.articleKey(), eventKey, traced, elapsed);
         store.replacePostings(eventKey);
-        store.audit("CREATE", eventKey, row.articleKey(), "cluster", features.normalized());
+        store.audit("CREATE", eventKey, row.articleKey(), ACTOR, features.normalized());
         counts[4]++;
         publisher.publish(eventKey);
     }
@@ -176,15 +227,15 @@ public class ClusterPipeline {
                 "APPROVED",
                 decision.scores(),
                 null,
-                "cluster",
+                ACTOR,
                 duplicateOf,
                 decision.sharedEntities());
         store.insertTraces(row.articleKey(), eventKey, traced, elapsed);
         if (duplicateOf == null) {
             store.addConfirmed(eventKey, features);
-            store.audit("ASSIGN", eventKey, row.articleKey(), "cluster", features.normalized());
+            store.audit("ASSIGN", eventKey, row.articleKey(), ACTOR, features.normalized());
         } else {
-            store.audit("DEDUPE", eventKey, row.articleKey(), "cluster", "duplicate of " + duplicateOf);
+            store.audit("DEDUPE", eventKey, row.articleKey(), ACTOR, "duplicate of " + duplicateOf);
         }
         store.replacePostings(eventKey);
         counts[3]++;
@@ -199,11 +250,11 @@ public class ClusterPipeline {
                 "PENDING",
                 decision.scores(),
                 decision.veto(),
-                "cluster",
+                ACTOR,
                 null,
                 decision.sharedEntities());
         store.insertTraces(row.articleKey(), decision.eventKey(), traced, elapsed);
-        store.audit("REVIEW", decision.eventKey(), row.articleKey(), "cluster", decision.veto());
+        store.audit("REVIEW", decision.eventKey(), row.articleKey(), ACTOR, decision.veto());
         counts[5]++;
     }
 }

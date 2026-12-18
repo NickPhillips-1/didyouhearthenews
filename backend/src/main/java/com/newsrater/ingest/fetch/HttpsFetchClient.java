@@ -5,8 +5,10 @@ import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -92,6 +94,10 @@ public class HttpsFetchClient {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IngestFetchException("fetch-failed");
+        } catch (HttpConnectTimeoutException e) {
+            throw new IngestFetchException("connect-timeout");
+        } catch (HttpTimeoutException e) {
+            throw new IngestFetchException("timeout");
         } catch (IOException e) {
             throw new IngestFetchException("fetch-failed");
         }

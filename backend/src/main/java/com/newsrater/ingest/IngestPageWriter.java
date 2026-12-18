@@ -89,10 +89,19 @@ public class IngestPageWriter {
         return runKey;
     }
 
-    /** Commits the page, then publishes. Clustering runs only after that commit has released its resources. */
+    /**
+     * Commits the page, then publishes. Clustering runs only after that commit has released its resources.
+     * Once the page has committed this method does not throw: a failing listener is logged, and the
+     * caller's retry never applies a committed page a second time.
+     */
     public void apply(PreparedPage incoming) {
         transactions.executeWithoutResult(status -> write(incoming));
-        events.publishEvent(new IngestPageApplied(incoming.sourceCode()));
+        try {
+            events.publishEvent(new IngestPageApplied(incoming.sourceCode()));
+        } catch (RuntimeException ex) {
+            log.warn("ingest.page.listener.fail run_key={} source_code={} code={}",
+                    incoming.runKey(), incoming.sourceCode(), ex.getClass().getSimpleName());
+        }
     }
 
     private void write(PreparedPage incoming) {
@@ -114,6 +123,12 @@ public class IngestPageWriter {
 
     @Transactional
     public void close(long runKey, String status) {
+        close(runKey, status, null);
+    }
+
+    /** Closes an open run. {@code failureCode} is stored for a failed run and is null otherwise. */
+    @Transactional
+    public void close(long runKey, String status, String failureCode) {
         Instant now = Instant.now();
         String source = jdbc.queryForObject(
                 "SELECT source_code FROM ingest.fact_ingestion_run WHERE run_key = ?",
@@ -128,14 +143,19 @@ public class IngestPageWriter {
                     updated_count = ?,
                     unchanged_count = ?,
                     reject_count = ?,
+                    failure_code = ?,
                     updated_at = ?,
                     updated_by = 'ingest',
                     record_version = record_version + 1
                 WHERE run_key = ? AND status = 'OPEN'
                 """,
-                status, SqlTime.ts(now), updated, unchanged, rejected, SqlTime.ts(now), runKey);
+                status, SqlTime.ts(now), updated, unchanged, rejected, failureCode, SqlTime.ts(now), runKey);
         if (rows == 1) {
             log.info("ingest.run run_key={} source_code={}", runKey, source);
+            Integer inserted = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM ingest.dim_article WHERE run_key = ?", Integer.class, runKey);
+            events.publishEvent(new IngestRunClosed(
+                    runKey, source, status, inserted == null ? 0 : inserted, failureCode, now));
         }
     }
 
