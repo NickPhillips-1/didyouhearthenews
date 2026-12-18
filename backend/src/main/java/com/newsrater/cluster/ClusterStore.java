@@ -444,6 +444,7 @@ public class ClusterStore {
     }
 
     public void deleteEvent(long eventKey) {
+        jdbc.update("DELETE FROM cluster.fact_lesson WHERE event_key = ?", eventKey);
         jdbc.update("DELETE FROM cluster.fact_posting WHERE event_key = ?", eventKey);
         jdbc.update("DELETE FROM cluster.fact_briefing WHERE event_key = ?", eventKey);
         jdbc.update("UPDATE cluster.dim_event SET story_key = NULL WHERE event_key = ?", eventKey);
@@ -475,6 +476,42 @@ public class ClusterStore {
                 rs.getString("actor"),
                 rs.getString("veto")), key);
         return rows.stream().findFirst();
+    }
+
+    /** Waiting articles, so a stricter rule can let the weak ones open their own stories. */
+    public List<PendingHold> pendingHolds() {
+        return jdbc.query("""
+                SELECT article_key, event_key
+                FROM cluster.fact_membership
+                WHERE state = 'PENDING' AND event_key IS NOT NULL
+                """, (rs, row) -> new PendingHold(rs.getLong("article_key"), nullableLong(rs, "event_key")));
+    }
+
+    /** True when a reviewer already answered this article and that answer has not been undone. */
+    public boolean hasOpenReviewVerdict(long articleKey) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM cluster.fact_correction
+                WHERE article_key = ? AND review_verdict = TRUE AND reversed_at IS NULL
+                """, Integer.class, articleKey);
+        return count != null && count > 0;
+    }
+
+    /**
+     * Removes a waiting membership so the headline can be scored again. Leaves an answered row alone.
+     * Returns true when a waiting row was removed.
+     */
+    public boolean releaseHold(long articleKey) {
+        int removed = jdbc.update("""
+                DELETE FROM cluster.fact_membership
+                WHERE article_key = ? AND state = 'PENDING'
+                """, articleKey);
+        if (removed == 0) {
+            return false;
+        }
+        jdbc.update("DELETE FROM cluster.fact_lesson WHERE article_key = ?", articleKey);
+        jdbc.update("DELETE FROM cluster.fact_trace WHERE article_key = ?", articleKey);
+        jdbc.update("DELETE FROM cluster.fact_feature WHERE article_key = ?", articleKey);
+        return true;
     }
 
     public List<com.newsrater.dto.ClusterReviewDto> pending() {
@@ -747,7 +784,54 @@ public class ClusterStore {
                 confirmed.people(),
                 confirmed.organizations(),
                 confirmed.places(),
-                Set.copyOf(headlines));
+                Set.copyOf(headlines),
+                lessons(eventKey));
+    }
+
+    /**
+     * Remembers the subject of a held article on its story. A reversed row is ignored on the next score.
+     */
+    public void insertLesson(
+            long eventKey, long articleKey, String polarity, String lemma, Set<String> objectTokens, Long actionKey) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_lesson (
+                    event_key, article_key, polarity, object_tokens, action_lemma, action_key)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                eventKey,
+                articleKey,
+                polarity,
+                objectTokens == null || objectTokens.isEmpty() ? null : String.join(" ", objectTokens),
+                lemma,
+                new SqlParameterValue(Types.BIGINT, actionKey));
+    }
+
+    /** Drops every active lesson for this article on this story. Used when the hold is restored. */
+    public void reverseLessonsForArticle(long articleKey, long eventKey) {
+        jdbc.update("""
+                UPDATE cluster.fact_lesson SET reversed_at = ?
+                WHERE article_key = ? AND event_key = ? AND reversed_at IS NULL
+                """, ts(Instant.now()), articleKey, eventKey);
+    }
+
+    /** Drops the lesson written for one Management change. */
+    public void reverseLessonsForAction(long actionKey) {
+        jdbc.update("""
+                UPDATE cluster.fact_lesson SET reversed_at = ?
+                WHERE action_key = ? AND reversed_at IS NULL
+                """, ts(Instant.now()), actionKey);
+    }
+
+    private List<ObjectLesson> lessons(long eventKey) {
+        return jdbc.query("""
+                SELECT polarity, action_lemma, object_tokens
+                FROM cluster.fact_lesson
+                WHERE event_key = ? AND reversed_at IS NULL
+                ORDER BY lesson_key
+                """, (rs, row) -> new ObjectLesson(
+                rs.getString("polarity"),
+                rs.getString("action_lemma"),
+                tokens(rs.getString("object_tokens"))), eventKey);
     }
 
     public HeadlineFeatures loadFeatures(long articleKey) {
@@ -1008,6 +1092,9 @@ public class ClusterStore {
     }
 
     public record Revoked(long articleKey, long eventKey) {
+    }
+
+    public record PendingHold(long articleKey, Long eventKey) {
     }
 
     public record Membership(

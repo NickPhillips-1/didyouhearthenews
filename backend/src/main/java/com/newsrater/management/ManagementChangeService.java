@@ -311,6 +311,7 @@ public class ManagementChangeService {
         }
         log.markReversed(changeId);
         corrections.reverse(changeId);
+        clusters.reverseLessonsForAction(changeId);
         long undoKey = log.insert(new ChangeLog.Entry(actor, "UNDO", row.updated(), row.previous(),
                 "Undo " + changeId, keysOf(row.articleKeys()), keysOf(row.storyKeys()), keysOf(row.eventKeys()),
                 false, row.origin(), Map.of(), changeId));

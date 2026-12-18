@@ -66,6 +66,7 @@ public class ClusterReviewService {
                 actor,
                 membership.duplicateOf(),
                 List.of());
+        rememberHeld(membership, ObjectLesson.ACCEPT, context);
         long audit = store.audit("APPROVE", membership.eventKey(), membership.articleKey(), actor, null,
                 membership.state(), membership.eventKey());
         record(context, audit, "APPROVE_ARTICLE", false, membership.articleKey(), membership.eventKey(),
@@ -113,6 +114,9 @@ public class ClusterReviewService {
                 actor,
                 membership.duplicateOf(),
                 List.of());
+        if (!placed) {
+            rememberHeld(membership, ObjectLesson.REJECT, context);
+        }
         long audit = store.audit("REJECT", membership.eventKey(), membership.articleKey(), actor, null,
                 membership.state(), membership.eventKey());
         record(context, audit, placed ? "REMOVE_ARTICLE" : "REJECT_ARTICLE",
@@ -138,6 +142,9 @@ public class ClusterReviewService {
         Long previous = membership.eventKey();
         store.updateMembership(membershipId, eventKey, state, ClusterScores.zeros(),
                 "PENDING".equals(state) ? veto : null, actor, "APPROVED".equals(state) ? duplicateOf : null, List.of());
+        if ("PENDING".equals(state)) {
+            store.reverseLessonsForArticle(membership.articleKey(), eventKey);
+        }
         String action = switch (state) {
             case "PENDING" -> "REVIEW";
             case "REJECTED" -> "REJECT";
@@ -400,5 +407,26 @@ public class ClusterReviewService {
                 ctx.origin(),
                 actor,
                 ctx.note()));
+    }
+
+    /**
+     * Writes a lesson only when this row was waiting. The in-memory state is the state before the
+     * update. An approval that leaves the row waiting, because the source is not approved, writes none.
+     */
+    private void rememberHeld(ClusterStore.Membership membership, String polarity, ReviewContext context) {
+        if (!"PENDING".equals(membership.state()) || membership.eventKey() == null) {
+            return;
+        }
+        HeadlineFeatures features = store.loadFeatures(membership.articleKey());
+        if (features == null || features.objectTokens().isEmpty()) {
+            return;
+        }
+        store.insertLesson(
+                membership.eventKey(),
+                membership.articleKey(),
+                polarity,
+                features.lemma(),
+                features.objectTokens(),
+                context == null ? null : context.actionKey());
     }
 }

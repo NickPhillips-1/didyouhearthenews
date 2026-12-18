@@ -9,7 +9,7 @@ Who serves lists the people who hold federal office today, in three branches: Ex
 ## How to get to it (user POV)
 
 - Open the site root. The header brand is "Did you hear the news".
-- Who serves is in the sidebar.
+- Who serves is in the sidebar under Resources, below Trending. Opening it lists Judicial, Executive, and Legislative.
 - Last updated is at the top, with the time.
 - Overview shows Executive, Legislative, and Judicial as equals. The President is not drawn above Congress or the Court.
 - Executive lists the President, the Vice President, and the Cabinet.

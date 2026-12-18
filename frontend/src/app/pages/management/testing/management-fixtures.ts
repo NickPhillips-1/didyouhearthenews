@@ -543,8 +543,8 @@ export function pointDetail(partial: Partial<ManagementPointDetail> = {}): Manag
 
 export function version(partial: Partial<ManagementVersion> = {}): ManagementVersion {
   return {
-    versionId: 'object-rule-1+hashing-v1',
-    engineVersion: 'object-rule-1',
+    versionId: 'object-rule-3+hashing-v1',
+    engineVersion: 'object-rule-3',
     embedderVersion: 'hashing-v1',
     configHash: 'abc123',
     thresholds: [],

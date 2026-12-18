@@ -44,6 +44,12 @@ class ClusterEvaluationTest {
     private ClusterPipeline pipeline;
 
     @Autowired
+    private ClusterEngine engine;
+
+    @Autowired
+    private ClusterStore store;
+
+    @Autowired
     private ClusterReviewService reviews;
 
     @Autowired
@@ -57,6 +63,7 @@ class ClusterEvaluationTest {
         jdbc.update("DELETE FROM cluster.fact_posting");
         jdbc.update("DELETE FROM cluster.fact_feature");
         jdbc.update("DELETE FROM cluster.fact_run");
+        jdbc.update("DELETE FROM cluster.fact_lesson");
         jdbc.update("DELETE FROM cluster.dim_event");
         jdbc.update("DELETE FROM PUBLIC.fact_article");
         jdbc.update("DELETE FROM PUBLIC.dim_story");
@@ -262,6 +269,55 @@ class ClusterEvaluationTest {
                 """)).isEqualTo("REJECTED");
         assertThat(countWhere("PUBLIC.dim_story", "title = 'Senate passes the aviation safety bill'")).isEqualTo(1);
         assertThat(countWhere("PUBLIC.fact_article", "title = 'Senate passes a social-media bill'")).isZero();
+    }
+
+    @Test
+    void aCountryNameAloneDoesNotWaitForReview() {
+        grant("cluster-examiner", "Washington Examiner", "https://www.washingtonexaminer.com/cluster/vance");
+        grant("cluster-times", "The New York Times", "https://www.nytimes.com/cluster/nvidia-china");
+        insertArticle("cluster-times", "https://www.nytimes.com/cluster/nvidia-china",
+                "The Nvidia scandal and AI are disrupting Trump's detente with China",
+                Instant.parse("2026-03-02T12:00:00Z"));
+        insertArticle("cluster-examiner", "https://www.washingtonexaminer.com/cluster/vance",
+                "Vance accuses Rand Paul of doing the bidding of communist China",
+                Instant.parse("2026-03-02T18:00:00Z"));
+        pipeline.run();
+        assertThat(reviews.queue()).isEmpty();
+        assertThat(count("cluster.dim_event")).isEqualTo(2);
+        assertThat(text("""
+                SELECT m.state FROM cluster.fact_membership m
+                JOIN ingest.fact_article f ON f.article_key = m.article_key
+                WHERE f.headline LIKE 'Vance accuses%'
+                """)).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void aWeakHoldAlreadyWaitingOpensItsOwnStory() {
+        grant("cluster-examiner", "Washington Examiner", "https://www.washingtonexaminer.com/cluster/vance-held");
+        grant("cluster-times", "The New York Times", "https://www.nytimes.com/cluster/nvidia-held");
+        insertArticle("cluster-times", "https://www.nytimes.com/cluster/nvidia-held",
+                "The Nvidia scandal and AI are disrupting Trump's detente with China",
+                Instant.parse("2026-03-02T12:00:00Z"));
+        pipeline.run();
+        long nvidia = jdbc.queryForObject("""
+                SELECT event_key FROM cluster.dim_event
+                WHERE core_headline LIKE 'The Nvidia scandal%'
+                """, Long.class);
+        long vance = insertArticle("cluster-examiner", "https://www.washingtonexaminer.com/cluster/vance-held",
+                "Vance accuses Rand Paul of doing the bidding of communist China",
+                Instant.parse("2026-03-02T18:00:00Z"));
+        HeadlineFeatures features = engine.analyze("Vance accuses Rand Paul of doing the bidding of communist China");
+        store.insertFeature(vance, features.withVector(engine.embed(features.normalized())),
+                "cluster-examiner", Instant.parse("2026-03-02T18:00:00Z"));
+        store.insertMembership(vance, nvidia, "PENDING", ClusterScores.zeros(), "DIFFERENT_OBJECT",
+                "cluster", null, List.of("china"));
+        pipeline.run();
+        assertThat(reviews.queue()).isEmpty();
+        assertThat(text("SELECT state FROM cluster.fact_membership WHERE article_key = " + vance))
+                .isEqualTo("APPROVED");
+        assertThat(jdbc.queryForObject(
+                "SELECT event_key FROM cluster.fact_membership WHERE article_key = ?", Long.class, vance))
+                .isNotEqualTo(nvidia);
     }
 
     @Test

@@ -215,7 +215,7 @@ class ManagementPerformanceEndpointsTest {
         mvc.perform(get("/api/management/performance/versions").session(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].versionId").isNotEmpty())
-                .andExpect(jsonPath("$[0].engineVersion").value("object-rule-1"))
+                .andExpect(jsonPath("$[0].engineVersion").value("object-rule-3"))
                 .andExpect(jsonPath("$[0].embedderVersion").value("hashing-v1"))
                 .andExpect(jsonPath("$[0].current").value(true))
                 .andExpect(jsonPath("$[0].backfilled").value(false))

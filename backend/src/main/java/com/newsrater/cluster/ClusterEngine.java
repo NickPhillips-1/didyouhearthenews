@@ -12,19 +12,25 @@ import org.springframework.stereotype.Component;
 
 /**
  * Scores a headline against a posting list. Object agreement assigns.
- * A different object, a place conflict, or a person as the only shared
- * entity waits when any candidate remains. Cosine is not the cutoff.
+ * A near miss waits: the same action with a shared subject word, two shared
+ * subject words, a subject overlap of {@link #HOLD_OBJECT}, a place conflict,
+ * or a person as the only shared name. One shared word, such as a country
+ * name, opens a new story. Cosine is not the cutoff.
  */
 @Component
 public class ClusterEngine {
 
     /** The decision rule. A change to the rule or its thresholds is a new version. */
-    public static final String VERSION = "object-rule-1";
+    public static final String VERSION = "object-rule-3";
 
     static final Duration NEAR = Duration.ofHours(48);
     static final Duration FAR = Duration.ofDays(7);
     static final int MAX_CANDIDATES = 25;
     static final double OBJECT_AGREE = 0.8;
+    /** Subject overlap that waits for review without being strong enough to assign. */
+    static final double HOLD_OBJECT = 0.5;
+    /** Shared subject words that wait even when the actions differ. */
+    static final int HOLD_OBJECTS = 2;
     static final int CONTENT_FLOOR = 2;
     static final double MIN_TIME = 0.5;
 
@@ -171,22 +177,35 @@ public class ClusterEngine {
                 && sharedPlaces.isEmpty()
                 && intersect(incoming.objectTokens(), core.objectTokens()).isEmpty()
                 && !identical;
+        LessonMatch remembered = lessons(incoming, event);
+        if (remembered.accepted()) {
+            objectAgrees = true;
+        }
         boolean lemmaOk = identical
                 || (lemmaScore == 1 && (incoming.lemma() != null || core.lemma() != null))
-                || (objectScore == 1 && !incoming.objectTokens().isEmpty());
-        boolean assign = (identical || (objectAgrees && lemmaOk))
+                || (objectScore == 1 && !incoming.objectTokens().isEmpty())
+                || remembered.lemmaOk();
+        boolean assign = !remembered.rejected()
+                && (identical || (objectAgrees && lemmaOk))
                 && placeOk
                 && !personOnly
                 && timeScore >= MIN_TIME;
-        boolean hold = sharesObject(incoming, core)
-                || sharedCount(incoming.contentTokens(), core.contentTokens()) >= CONTENT_FLOOR;
+        int sharedObjects = sharedCount(incoming.objectTokens(), core.objectTokens());
+        int contentOverlap = sharedCount(incoming.contentTokens(), core.contentTokens());
+        boolean sameLemma = incoming.lemma() != null && incoming.lemma().equals(core.lemma());
+        boolean hold = !remembered.rejected() && (
+                personOnly
+                || (!placeOk && sharedObjects > 0)
+                || sharedObjects >= HOLD_OBJECTS
+                || (!incoming.objectTokens().isEmpty() && objectScore >= HOLD_OBJECT)
+                || (sameLemma && (sharedObjects > 0 || contentOverlap >= CONTENT_FLOOR)));
         String veto = null;
         if (!assign) {
             if (!placeOk) {
                 veto = ClusterDecision.PLACE;
             } else if (personOnly) {
                 veto = ClusterDecision.PERSON;
-            } else if (!objectAgrees) {
+            } else if (remembered.rejected() || !objectAgrees) {
                 veto = ClusterDecision.DIFFERENT_OBJECT;
             } else if (!lemmaOk) {
                 veto = ClusterDecision.ACTION;
@@ -198,7 +217,6 @@ public class ClusterEngine {
         shared.addAll(sharedPlaces);
         boolean duplicate = identical && event.headlines() != null && event.headlines().contains(incoming.normalized());
         ClusterScores scores = new ClusterScores(objectScore, cosine, entityScore, timeScore, lemmaScore, placeScore);
-        int contentOverlap = sharedCount(incoming.contentTokens(), core.contentTokens());
         return new Scored(
                 event.eventKey(), veto, scores, duplicate, List.copyOf(shared),
                 assign, hold || identical, contentOverlap, identical);
@@ -231,6 +249,42 @@ public class ClusterEngine {
 
     private static boolean sharesObject(HeadlineFeatures incoming, HeadlineFeatures core) {
         return !intersect(incoming.objectTokens(), core.objectTokens()).isEmpty();
+    }
+
+    /**
+     * An accepted subject uses the same object bar as the core. An exact object match, or the same
+     * action, can assign. A rejected subject is not assigned and is not held on this story.
+     * A reject wins when the headline agrees with both.
+     */
+    private static LessonMatch lessons(HeadlineFeatures incoming, EventView event) {
+        if (incoming.objectTokens().isEmpty() || event.lessons() == null || event.lessons().isEmpty()) {
+            return LessonMatch.NONE;
+        }
+        boolean accepted = false;
+        boolean lemmaOk = false;
+        boolean rejected = false;
+        for (ObjectLesson lesson : event.lessons()) {
+            if (lesson.objectTokens().isEmpty()) {
+                continue;
+            }
+            double score = jaccard(incoming.objectTokens(), lesson.objectTokens());
+            if (score < OBJECT_AGREE) {
+                continue;
+            }
+            if (lesson.rejected()) {
+                rejected = true;
+                continue;
+            }
+            accepted = true;
+            if (score == 1.0 || (lesson.lemma() != null && lesson.lemma().equals(incoming.lemma()))) {
+                lemmaOk = true;
+            }
+        }
+        return new LessonMatch(accepted && !rejected, lemmaOk && !rejected, rejected);
+    }
+
+    private record LessonMatch(boolean accepted, boolean lemmaOk, boolean rejected) {
+        private static final LessonMatch NONE = new LessonMatch(false, false, false);
     }
 
     private Set<String> sharedPlaces(Set<String> left, Set<String> right) {

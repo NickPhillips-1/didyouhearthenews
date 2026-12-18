@@ -90,6 +90,8 @@ public class AlgorithmVersion {
     private static Map<String, String> thresholds() {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("ClusterEngine.OBJECT_AGREE", Double.toString(ClusterEngine.OBJECT_AGREE));
+        values.put("ClusterEngine.HOLD_OBJECT", Double.toString(ClusterEngine.HOLD_OBJECT));
+        values.put("ClusterEngine.HOLD_OBJECTS", Integer.toString(ClusterEngine.HOLD_OBJECTS));
         values.put("ClusterEngine.CONTENT_FLOOR", Integer.toString(ClusterEngine.CONTENT_FLOOR));
         values.put("ClusterEngine.MIN_TIME", Double.toString(ClusterEngine.MIN_TIME));
         values.put("ClusterEngine.NEAR", ClusterEngine.NEAR.toString());

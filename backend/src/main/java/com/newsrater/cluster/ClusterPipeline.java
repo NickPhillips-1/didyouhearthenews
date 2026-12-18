@@ -106,6 +106,10 @@ public class ClusterPipeline {
     private void pass() {
         long started = System.nanoTime();
         int[] counts = new int[6];
+        int released = self.releaseWeakHolds();
+        if (released > 0) {
+            log.info("cluster.release holds={}", released);
+        }
         for (ClusterStore.Incoming row : store.unlabeled()) {
             self.accept(row, counts);
         }
@@ -126,6 +130,36 @@ public class ClusterPipeline {
         } catch (RuntimeException ex) {
             log.warn("cluster.watch.fail code={}", JobRecorder.code(ex));
         }
+    }
+
+    /**
+     * Drops a waiting article the current rule would not hold, so the same pass can open its own
+     * story. An article a reviewer already answered stays waiting.
+     */
+    @Transactional
+    public int releaseWeakHolds() {
+        int released = 0;
+        for (ClusterStore.PendingHold hold : store.pendingHolds()) {
+            if (store.hasOpenReviewVerdict(hold.articleKey())) {
+                continue;
+            }
+            HeadlineFeatures features = store.loadFeatures(hold.articleKey());
+            EventView event = hold.eventKey() == null ? null : store.loadEvent(hold.eventKey());
+            if (features == null || event == null || !stillHeld(features, event)) {
+                if (store.releaseHold(hold.articleKey())) {
+                    released++;
+                }
+            }
+        }
+        return released;
+    }
+
+    private boolean stillHeld(HeadlineFeatures features, EventView event) {
+        Instant published = event.publishedAt() == null ? Instant.now() : event.publishedAt();
+        HeadlineFeatures scored = features.vector() == null
+                ? features.withVector(engine.embed(features.normalized()))
+                : features;
+        return engine.decide(scored, List.of(event), published).kind() == ClusterDecision.Kind.REVIEW;
     }
 
     @Transactional

@@ -111,7 +111,7 @@ function decision(partial: Partial<ManagementDecision> = {}): ManagementDecision
     identical: false,
     elapsedMs: 12,
     candidates: 3,
-    algorithmVersion: 'object-rule-1',
+    algorithmVersion: 'object-rule-3',
     evidenceSource: 'TRACE',
     ...partial,
   };
@@ -321,7 +321,7 @@ describe('StoryDetailComponent', () => {
           sharedPeople: ['Chuck Grassley'],
           technical: technical({
             eventId: 77,
-            algorithmVersion: 'object-rule-1',
+            algorithmVersion: 'object-rule-3',
             embedderVersion: 'hashing-v1',
             thresholds: [{ name: 'news-rater.cluster.object-threshold', value: '0.8' }],
             decisions: [decision()],

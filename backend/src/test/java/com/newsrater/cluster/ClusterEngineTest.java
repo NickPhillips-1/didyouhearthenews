@@ -94,6 +94,59 @@ class ClusterEngineTest {
         assertThat(trace.candidates().size()).isLessThanOrEqualTo(ClusterEngine.MAX_CANDIDATES);
     }
 
+    @Test
+    void aRememberedSubjectAssignsAndARejectedSubjectDoesNotWait() {
+        Instant now = Instant.parse("2026-03-02T12:00:00Z");
+        HeadlineFeatures core = withVector(engine.analyze("Senate passes the aviation safety bill"));
+        HeadlineFeatures accepted = withVector(engine.analyze("Senate passes the social media bill"));
+        HeadlineFeatures later = withVector(engine.analyze("Senate approves the social media bill"));
+        EventView event = view(core, now);
+
+        assertThat(engine.decide(later, List.of(event), now).kind()).isEqualTo(ClusterDecision.Kind.REVIEW);
+
+        EventView learned = event.withLessons(List.of(
+                new ObjectLesson(ObjectLesson.ACCEPT, accepted.lemma(), accepted.objectTokens())));
+        assertThat(engine.decide(later, List.of(learned), now).kind()).isEqualTo(ClusterDecision.Kind.ASSIGN);
+
+        EventView blocked = event.withLessons(List.of(
+                new ObjectLesson(ObjectLesson.REJECT, accepted.lemma(), accepted.objectTokens())));
+        assertThat(engine.decide(later, List.of(blocked), now).kind()).isEqualTo(ClusterDecision.Kind.CREATE);
+    }
+
+    @Test
+    void aPlaceConflictStillWaitsAfterAnAcceptedSubject() {
+        Instant now = Instant.parse("2026-03-02T12:00:00Z");
+        HeadlineFeatures texas = withVector(engine.analyze("Senate passes the aviation safety bill in Texas"));
+        HeadlineFeatures ohio = withVector(engine.analyze("Senate approves the social media bill in Ohio"));
+        EventView event = view(texas, now).withLessons(List.of(
+                new ObjectLesson(ObjectLesson.ACCEPT, ohio.lemma(), ohio.objectTokens())));
+
+        ClusterDecision decision = engine.decide(ohio, List.of(event), now);
+        assertThat(decision.kind()).isEqualTo(ClusterDecision.Kind.REVIEW);
+        assertThat(decision.veto()).isEqualTo(ClusterDecision.PLACE);
+    }
+
+    @Test
+    void oneSharedWordOpensANewStoryAndTheSameActionStillWaits() {
+        Instant now = Instant.parse("2026-03-02T12:00:00Z");
+        HeadlineFeatures nvidia = withVector(engine.analyze(
+                "The Nvidia scandal and AI are disrupting Trump's detente with China"));
+        HeadlineFeatures vance = withVector(engine.analyze(
+                "Vance accuses Rand Paul of doing the bidding of communist China"));
+        assertThat(engine.decide(vance, List.of(view(nvidia, now)), now).kind())
+                .isEqualTo(ClusterDecision.Kind.CREATE);
+
+        HeadlineFeatures aviation = withVector(engine.analyze("Senate passes the aviation safety bill"));
+        HeadlineFeatures social = withVector(engine.analyze("Senate passes a social media bill"));
+        assertThat(engine.decide(social, List.of(view(aviation, now)), now).kind())
+                .isEqualTo(ClusterDecision.Kind.REVIEW);
+    }
+
+    private EventView view(HeadlineFeatures features, Instant at) {
+        return new EventView(
+                1, 10, features.headline(), at, features, Set.of(), Set.of(), Set.of(), Set.of(features.normalized()));
+    }
+
     private HeadlineFeatures withVector(HeadlineFeatures features) {
         return features.withVector(engine.embed(features.normalized()));
     }

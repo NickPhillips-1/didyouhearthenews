@@ -38,7 +38,8 @@ public final class ManagementFixtures {
                 "cluster.fact_monitor_alert", "cluster.fact_monitor_point", "cluster.fact_job_run",
                 "cluster.fact_correction", "cluster.fact_admin_action", "cluster.fact_distribution",
                 "cluster.fact_trace", "cluster.fact_membership", "cluster.fact_briefing", "cluster.fact_audit",
-                "cluster.fact_posting", "cluster.fact_feature", "cluster.fact_run", "cluster.dim_event",
+                "cluster.fact_posting", "cluster.fact_feature", "cluster.fact_run", "cluster.fact_lesson",
+                "cluster.dim_event",
                 "PUBLIC.fact_article", "PUBLIC.dim_story", "lean.proposal", "lean.sample_article", "lean.sample",
                 "ingest.fact_article_observation", "ingest.bridge_article_source", "ingest.fact_row_audit",
                 "ingest.fact_article", "ingest.dim_article"}) {

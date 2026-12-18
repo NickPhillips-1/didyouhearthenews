@@ -95,6 +95,9 @@
         <a class="m-button" [routerLink]="item.sourceLink">Open this news source</a>
       }
 
+      @if (item.item.category === 'MAY_BELONG_TOGETHER') {
+        <p class="m-small m-muted">A yes or no is remembered for this story. A later headline with the same subject follows it.</p>
+      }
       @if (item.answers.length > 0) {
         <div class="nr-actions" role="group" aria-label="Your answer">
           @for (choice of item.answers; track choice.answer) {

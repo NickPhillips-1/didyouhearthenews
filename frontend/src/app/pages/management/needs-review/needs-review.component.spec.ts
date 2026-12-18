@@ -67,6 +67,7 @@ describe('NeedsReviewComponent', () => {
     expect(textOf(page)).toContain('First bill');
     expect(textOf(page)).toContain('Farm bill heads to the House');
     expect(textOf(page)).toContain('Why it was flagged.');
+    expect(textOf(page)).toContain('A yes or no is remembered for this story. A later headline with the same subject follows it.');
     expect(textOf(page)).toContain('0 of 2 done');
     buttonNamed(page, 'These belong together')!.click();
     harness.detectChanges();
@@ -170,6 +171,7 @@ describe('NeedsReviewComponent', () => {
     expect(getComputedStyle(pair).gridTemplateColumns.split(' ').length).toBe(1);
     const note = page.querySelector('.m-note') as HTMLElement;
     expect(textOf(note)).toContain('demo catalog label');
+    expect(textOf(page)).not.toContain('A yes or no is remembered for this story.');
     expect(getComputedStyle(note).width).not.toBe(getComputedStyle(page.querySelector('.nr-item') as HTMLElement).width);
   });
 

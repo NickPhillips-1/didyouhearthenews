@@ -14,7 +14,9 @@ import {
   effect,
   signal,
 } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter } from 'rxjs';
 import { AccountApiService } from '../account-api.service';
 import { StoryApiService } from '../story-api.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
@@ -141,12 +143,18 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   @ViewChild('searchButton') searchButton?: ElementRef<HTMLButtonElement>;
 
   readonly forYou = TOPICS[0];
+  readonly officeBranches = [
+    { id: 'judicial', label: 'Judicial', path: '/office/judicial' },
+    { id: 'executive', label: 'Executive', path: '/office/executive' },
+    { id: 'legislative', label: 'Legislative', path: '/office/legislative' },
+  ] as const;
   readonly sidebarRail = RAIL;
   readonly followingId = signal<string | null>(null);
   sidebarWidth = readSidebarWidth();
   resizing = false;
   moreTopicsOpen = false;
   appearanceOpen = false;
+  whoServesOpen = false;
 
   private resizePointerId: number | null = null;
   private dragHandle?: HTMLElement;
@@ -282,6 +290,12 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       });
       onCleanup(() => sub.unsubscribe());
     });
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.changeDetector.markForCheck());
   }
 
   ngAfterViewInit(): void {
@@ -321,6 +335,15 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
 
   get sidebarHidden(): boolean {
     return this.collapsedState() && window.innerWidth <= 860;
+  }
+
+  get officeCurrent(): boolean {
+    const path = this.router.url.split('?')[0];
+    return path === '/office' || path.startsWith('/office/');
+  }
+
+  get whoServesExpanded(): boolean {
+    return !this.collapsedNow && (this.whoServesOpen || this.officeCurrent);
   }
 
   focusSearch(): void {
@@ -438,6 +461,16 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     this.appearanceOpen = false;
     this.closeMoreTopics();
     this.closeIfOverlay();
+  }
+
+  toggleWhoServes(event: Event): void {
+    event.stopPropagation();
+    if (this.collapsedState()) {
+      void this.router.navigateByUrl('/office');
+      this.closeIfOverlay();
+      return;
+    }
+    this.whoServesOpen = !(this.whoServesOpen || this.officeCurrent);
   }
 
   toggleMoreTopics(event: Event): void {

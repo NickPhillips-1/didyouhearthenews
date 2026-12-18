@@ -105,17 +105,24 @@ describe('ManagementShellComponent', () => {
     }) as CSSStyleRule[];
     const hover = rules.find((rule) => rule.selectorText === '.mgmt-nav a:hover');
     const selected = rules.find((rule) => rule.selectorText === '.mgmt-nav a.is-active');
+    const selectedLabel = rules.find((rule) => rule.selectorText === '.mgmt-nav a.is-active .mgmt-nav-label');
     expect(hover).toBeDefined();
     expect(selected).toBeDefined();
+    expect(selectedLabel).toBeDefined();
     expect(hover?.style.background).toBe('');
     expect(hover?.style.backgroundColor).toBe('');
     expect(hover?.style.boxShadow).toBe('');
-    expect(selected?.style.background || selected?.style.backgroundColor).not.toBe('');
-    expect(selected?.style.boxShadow).not.toBe('');
+    expect(hover?.style.fontWeight).toBe('');
+    expect(selected?.style.background).toBe('');
+    expect(selected?.style.backgroundColor).toBe('');
+    expect(selected?.style.boxShadow).toBe('');
+    expect(selectedLabel?.style.fontWeight).toBe('700');
     const links = Array.from(root().querySelectorAll('nav a'));
-    const active = getComputedStyle(links[0]).backgroundColor;
-    const other = getComputedStyle(links[1]).backgroundColor;
-    expect(active).not.toBe(other);
+    const activeLabel = links[0].querySelector('.mgmt-nav-label') as HTMLElement;
+    const otherLabel = links[1].querySelector('.mgmt-nav-label') as HTMLElement;
+    expect(Number.parseInt(getComputedStyle(activeLabel).fontWeight, 10)).toBeGreaterThan(
+      Number.parseInt(getComputedStyle(otherLabel).fontWeight, 10),
+    );
   });
 
   it('shows the Needs review count only when items are waiting', async () => {

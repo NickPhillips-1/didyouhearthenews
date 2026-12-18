@@ -68,6 +68,7 @@ class ClusterWatchTest {
         jdbc.update("DELETE FROM cluster.fact_posting");
         jdbc.update("DELETE FROM cluster.fact_feature");
         jdbc.update("DELETE FROM cluster.fact_run");
+        jdbc.update("DELETE FROM cluster.fact_lesson");
         jdbc.update("DELETE FROM cluster.dim_event");
         jdbc.update("DELETE FROM PUBLIC.fact_article");
         jdbc.update("DELETE FROM PUBLIC.dim_story");
