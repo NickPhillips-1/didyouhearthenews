@@ -48,11 +48,7 @@ public class AccountService {
             "health",
             "opinion",
             "science",
-            "climate",
-            "sports",
-            "entertainment",
-            "education",
-            "lifestyle");
+            "climate");
 
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 

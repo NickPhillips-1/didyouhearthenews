@@ -13,7 +13,7 @@
     @if (step === 'choose') {
       <p class="onboarding-kicker">Popular</p>
       <ul class="onboarding-desks">
-        @for (topic of visibleDesks; track topic.id) {
+        @for (topic of popularDesks; track topic.id) {
           <li>
             <button
               type="button"
@@ -29,6 +29,26 @@
           </li>
         }
       </ul>
+      @if (moreDesks.length > 0) {
+        <p class="onboarding-kicker">More desks</p>
+        <ul class="onboarding-desks">
+          @for (topic of moreDesks; track topic.id) {
+            <li>
+              <button
+                type="button"
+                class="desk-toggle"
+                [attr.aria-label]="chooseName(topic.label)"
+                [attr.aria-pressed]="isChosen(topic.id)"
+                [disabled]="busy"
+                (click)="toggle(topic.id)"
+              >
+                <app-topic-mark [id]="topic.id" />
+                <span>{{ topic.label }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
       <p class="onboarding-count" role="status">{{ countLabel }}</p>
       <div class="onboarding-actions">
         <button

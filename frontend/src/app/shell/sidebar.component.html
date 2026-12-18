@@ -155,22 +155,6 @@
         </span>
         <span class="sidebar-label">{{ forYou.label }}</span>
       </button>
-      <a
-        routerLink="/office"
-        routerLinkActive="is-current"
-        ariaCurrentWhenActive="page"
-        class="sidebar-link"
-        data-label="Who serves"
-      >
-        <span class="sidebar-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path d="M4 20h16" />
-            <path d="M6 20V10.5M10 20V10.5M14 20V10.5M18 20V10.5" />
-            <path d="M3.5 10.5 12 4.5l8.5 6" />
-          </svg>
-        </span>
-        <span class="sidebar-label">Who serves</span>
-      </a>
       @if (administrator()) {
         <a
           routerLink="/management"
@@ -311,6 +295,53 @@
         }
       </section>
     }
+
+    <section class="sidebar-section" aria-label="Resources">
+      <h2 class="sidebar-heading">Resources</h2>
+      <button
+        type="button"
+        class="sidebar-link"
+        [class.is-current]="officeCurrent"
+        [attr.aria-expanded]="whoServesExpanded"
+        aria-controls="who-serves-menu"
+        data-label="Who serves"
+        (click)="toggleWhoServes($event)"
+      >
+        <span class="sidebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 20h16" />
+            <path d="M6 20V10.5M10 20V10.5M14 20V10.5M18 20V10.5" />
+            <path d="M3.5 10.5 12 4.5l8.5 6" />
+          </svg>
+        </span>
+        <span class="sidebar-label">Who serves</span>
+        <span class="sidebar-chevron" aria-hidden="true"></span>
+      </button>
+      <div
+        id="who-serves-menu"
+        class="who-serves-panel"
+        [class.open]="whoServesExpanded"
+        [attr.aria-hidden]="!whoServesExpanded"
+      >
+        <div class="who-serves-panel-inner">
+          <div class="sidebar-subnav">
+            @for (branch of officeBranches; track branch.id) {
+              <a
+                [routerLink]="branch.path"
+                routerLinkActive="is-current"
+                ariaCurrentWhenActive="page"
+                class="sidebar-link sidebar-sublink"
+                [attr.data-label]="branch.label"
+                [attr.tabindex]="whoServesExpanded ? null : -1"
+                (click)="closeIfOverlay()"
+              >
+                <span class="sidebar-label">{{ branch.label }}</span>
+              </a>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <div class="sidebar-foot">

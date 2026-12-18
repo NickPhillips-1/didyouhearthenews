@@ -1,5 +1,5 @@
 import { StorySummary } from '../../models';
-import { FOR_YOU_TOPIC_ID, storyMatchesTopic, storySubtopic, storyTopic } from '../../topics';
+import { FOR_YOU_TOPIC_ID, retiredLifeStory, storyMatchesTopic, storySubtopic, storyTopic } from '../../topics';
 
 export type StorySegment =
   | { id: number; kind: 'spread'; lead: StorySummary; side: StorySummary[] }
@@ -50,6 +50,9 @@ const MORE_STORIES_LIMIT = 9;
 export function visibleStories(stories: StorySummary[], view: FrontPageView): StorySummary[] {
   const q = view.query.toLowerCase();
   const matched = stories.filter((story) => {
+    if (retiredLifeStory(story.title)) {
+      return false;
+    }
     if (!storyMatchesTopic(story.title, view.topicId, view.subtopicId)) {
       return false;
     }

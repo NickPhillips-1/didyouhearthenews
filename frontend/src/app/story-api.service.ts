@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import {
   CreateStoryRequest,
   ClusterReview,
@@ -58,6 +58,7 @@ import {
   StorySearchHit,
   StorySummary,
 } from './models';
+import { retiredLifeStory } from './topics';
 
 /** Stories page query. from and to are ISO date-times on last updated. ids narrows to story ids. */
 export interface ManagementStoryQuery {
@@ -146,15 +147,24 @@ export class StoryApiService {
   constructor(private http: HttpClient) {}
 
   list(): Observable<StorySummary[]> {
-    return this.http.get<StorySummary[]>(this.base);
+    return this.http.get<StorySummary[]>(this.base).pipe(
+      map((stories) => stories.filter((story) => !retiredLifeStory(story.title)))
+    );
   }
 
   searchIndex(): Observable<StorySearchHit[]> {
-    return this.http.get<StorySearchHit[]>(`${this.base}/index`);
+    return this.http.get<StorySearchHit[]>(`${this.base}/index`).pipe(
+      map((stories) => stories.filter((story) => !retiredLifeStory(story.title)))
+    );
   }
 
   get(id: number): Observable<Story> {
-    return this.http.get<Story>(`${this.base}/${id}`);
+    return this.http.get<Story>(`${this.base}/${id}`).pipe(
+      map((story) => ({
+        ...story,
+        articles: (story.articles ?? []).filter((article) => !retiredLifeStory(article.title ?? ''))
+      }))
+    );
   }
 
   create(request: CreateStoryRequest): Observable<Story> {
@@ -162,7 +172,9 @@ export class StoryApiService {
   }
 
   feed(): Observable<FeedItem[]> {
-    return this.http.get<FeedItem[]>('/api/feed');
+    return this.http.get<FeedItem[]>('/api/feed').pipe(
+      map((items) => items.filter((item) => !retiredLifeStory(item.headline)))
+    );
   }
 
   office(): Observable<OfficeRoster> {

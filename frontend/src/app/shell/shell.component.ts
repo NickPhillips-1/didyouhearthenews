@@ -8,7 +8,7 @@ import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
 import { OnboardingDialogComponent } from '../onboarding-dialog/onboarding-dialog.component';
 import { SearchPanelComponent } from '../search-panel/search-panel.component';
 import { Account, StorySummary } from '../models';
-import { FOR_YOU_TOPIC_ID, findSubtopic, TOPICS, Topic } from '../topics';
+import { FOR_YOU_TOPIC_ID, findSubtopic, footerColumns, TOPICS, Topic } from '../topics';
 import { SidebarComponent, readSidebarCollapsed } from './sidebar.component';
 
 @Component({
@@ -27,11 +27,7 @@ import { SidebarComponent, readSidebarCollapsed } from './sidebar.component';
 })
 export class ShellComponent implements OnInit, OnDestroy {
   today = new Date();
-  readonly footerColumns: { label: string; topics: Topic[] }[] = [
-    { label: 'News', topics: TOPICS.slice(0, 5) },
-    { label: 'Ideas', topics: TOPICS.slice(5, 10) },
-    { label: 'Life', topics: TOPICS.slice(10) }
-  ];
+  readonly footerColumns: { label: string; topics: Topic[] }[] = footerColumns();
   selectedTopicId = FOR_YOU_TOPIC_ID;
   selectedSubtopicId: string | null = null;
   searchOpen = false;

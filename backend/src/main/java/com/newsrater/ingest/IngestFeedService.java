@@ -9,6 +9,7 @@ import com.newsrater.repository.ProposalLean;
 import com.newsrater.service.ArticleFetchService;
 import com.newsrater.service.BiasDistributionService;
 import com.newsrater.service.DomainUtil;
+import com.newsrater.service.LifeDesk;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -19,7 +20,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Recent ingest articles for the home feed: a headline, a canonical URL, and
- * a photo. Published in the last 24 hours, newest first, at most eight. A
+ * a photo. Published in the last 24 hours, newest first, at most eight.
+ * Sports, Entertainment, Education, and Lifestyle headlines are left out. A
  * headline is included only when that publisher has a current source with
  * {@code approved} and {@code enabled} set. The corpus row stays either way.
  * The photo is the opened briefing picture when that URL has one, otherwise
@@ -45,7 +47,7 @@ public class IngestFeedService {
     public List<FeedItemDto> list() {
         Instant cutoff = Instant.now().minus(Duration.ofHours(24));
         Map<String, Bias> proposed = lean.latestNonAbstain();
-        return jdbc.query("""
+        List<FeedItemDto> recent = jdbc.query("""
                 SELECT p.name AS publisher_name,
                        f.headline,
                        f.published_at,
@@ -128,7 +130,7 @@ public class IngestFeedService {
                         AND hidden_story.hidden_at IS NOT NULL
                   )
                 ORDER BY f.published_at DESC
-                FETCH FIRST 8 ROWS ONLY
+                FETCH FIRST 64 ROWS ONLY
                 """,
                 (rs, rowNum) -> new FeedItemDto(
                         rs.getString("publisher_name"),
@@ -140,6 +142,10 @@ public class IngestFeedService {
                         rs.getObject("story_id", Long.class),
                         rs.getBoolean("awaiting_review")),
                 SqlTime.ts(cutoff));
+        return recent.stream()
+                .filter(item -> !LifeDesk.excluded(item.headline()))
+                .limit(8)
+                .toList();
     }
 
     /**

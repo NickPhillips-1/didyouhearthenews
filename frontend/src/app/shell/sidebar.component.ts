@@ -183,8 +183,8 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     const wanted = new Set(reader.topicIds);
     return TOPICS.filter((topic) => wanted.has(topic.id));
   });
-  readonly railTopics = computed(() => this.deskTopics().slice(0, 5));
-  readonly overflowTopics = computed(() => this.deskTopics().slice(5));
+  readonly railTopics = computed(() => this.deskTopics());
+  readonly overflowTopics = computed((): Topic[] => []);
   readonly hasMoreTopics = computed(() => this.overflowTopics().length > 0);
   readonly moreTopicCurrent = computed(() =>
     this.overflowTopics().some(
@@ -471,6 +471,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.whoServesOpen = !(this.whoServesOpen || this.officeCurrent);
+    this.changeDetector.markForCheck();
   }
 
   toggleMoreTopics(event: Event): void {

@@ -141,7 +141,7 @@
 
 .footer-top {
   display: grid;
-  grid-template-columns: minmax(200px, 240px) repeat(3, minmax(120px, 1fr));
+  grid-template-columns: minmax(200px, 240px) repeat(2, minmax(120px, 1fr));
   gap: 40px 56px;
   align-items: start;
 }
@@ -221,7 +221,7 @@
 
 @container shell (max-width: 960px) {
   .footer-top {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 32px 32px;
   }
 

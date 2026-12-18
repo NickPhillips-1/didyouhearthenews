@@ -10,6 +10,7 @@ import java.util.Set;
  * Drops items outside U.S. national straight news before validation.
  * A miss is not stored and is not a REJECT. Opinion, the path denylist, and sports words
  * still apply when a section feed skips the positive signal or a politics path is required.
+ * Spanish desk paths ({@code es}, {@code espanol}, {@code spanish}) are on that denylist.
  */
 final class UsPoliticsScope {
 
@@ -18,7 +19,8 @@ final class UsPoliticsScope {
     private static final Set<String> DENIED_SEGMENTS = Set.of(
             "sports", "entertainment", "lifestyle", "science", "technology", "tech",
             "food", "travel", "style", "games", "weather", "fashion", "horoscope",
-            "crossword", "cooking");
+            "crossword", "cooking", "local",
+            "es", "espanol", "español", "spanish");
     private static final String[] SPORTS_WORDS = {
             "nfl", "nba", "mlb", "nhl", "quarterback", "touchdown", "playoff"
     };

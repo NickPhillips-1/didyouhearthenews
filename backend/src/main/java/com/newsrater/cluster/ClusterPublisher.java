@@ -2,6 +2,8 @@ package com.newsrater.cluster;
 
 import com.newsrater.ingest.ContentHash;
 import com.newsrater.service.ClusteredHeadline;
+import com.newsrater.service.LifeDesk;
+import com.newsrater.service.LocalDesk;
 import com.newsrater.service.StoryService;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -41,6 +43,9 @@ public class ClusterPublisher {
             if (!store.granted(article.publisherCode())) {
                 continue;
             }
+            if (LifeDesk.excluded(article.headline()) || LocalDesk.excludedUrl(article.url())) {
+                continue;
+            }
             if (article.duplicateOf() == null) {
                 counted.add(article);
             } else {
@@ -72,6 +77,16 @@ public class ClusterPublisher {
             overview = snapshot.overview();
         }
         String title = title(header, counted);
+        if (LifeDesk.excluded(title)) {
+            if (header.storyKey() != null) {
+                Long storyKey = header.storyKey();
+                store.clearStory(eventKey);
+                stories.syncClustered(storyKey, header.coreHeadline(), null, List.of());
+                store.audit("UNPUBLISH", eventKey, header.coreArticleKey(), "cluster", "life desk");
+                distributions.recordStory(storyKey, eventKey, reason, articleKey, null);
+            }
+            return;
+        }
         List<ClusteredHeadline> headlines = new ArrayList<>();
         for (ClusterStore.PublishArticle article : counted) {
             headlines.add(new ClusteredHeadline(
@@ -95,14 +110,24 @@ public class ClusterPublisher {
         for (ClusterStore.PublishArticle article : snapshot.articles()) {
             if (article.headline() != null && !article.headline().isBlank()
                     && article.url() != null && !article.url().isBlank()
+                    && !LifeDesk.excluded(article.headline())
+                    && !LocalDesk.excludedUrl(article.url())
                     && article.duplicateOf() == null && store.granted(article.publisherCode())) {
                 counted.add(article);
             }
         }
         if (counted.isEmpty()) {
+            store.clearStory(eventKey);
+            stories.syncClustered(snapshot.header().storyKey(), snapshot.header().coreHeadline(), null, List.of());
             return;
         }
-        stories.setTitle(snapshot.header().storyKey(), title(snapshot.header(), counted));
+        String next = title(snapshot.header(), counted);
+        if (LifeDesk.excluded(next)) {
+            store.clearStory(eventKey);
+            stories.syncClustered(snapshot.header().storyKey(), next, null, List.of());
+            return;
+        }
+        stories.setTitle(snapshot.header().storyKey(), next);
     }
 
     private static String title(ClusterStore.EventHeader header, List<ClusterStore.PublishArticle> counted) {

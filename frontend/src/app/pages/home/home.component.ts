@@ -51,7 +51,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   query = '';
   railAtStart = true;
   railAtEnd = true;
-  readonly similarTopics = onboardingDesks().slice(0, 7);
+  readonly similarTopics = onboardingDesks();
   followingId: string | null = null;
   followError = '';
   private hiddenImages = new Set<number>();
