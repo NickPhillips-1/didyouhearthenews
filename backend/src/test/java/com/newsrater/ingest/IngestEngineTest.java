@@ -588,6 +588,34 @@ class IngestEngineTest {
     }
 
     @Test
+    void sectionFeedDropsAnAxiosLocalDeskPath() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        box.writer.apply(scoped(ticket, run, List.of(
+                story("axios-local",
+                        "https://www.axios.com/local/salt-lake-city/2026/12/17/salt-lake-median-mortgage-doubles-interest-rates",
+                        "Salt Lake mortgage rates likely to stay high in 2027"),
+                story("kept", "https://www.axios.com/2026/12/16/politics/senate-vote",
+                        "Senate passes the bill")), true, false));
+        assertThat(headlines()).containsExactly("Senate passes the bill");
+        assertThat(observationsFor("axios-local")).isZero();
+    }
+
+    @Test
+    void sectionFeedDropsASpanishDeskPath() {
+        LeaseTicket ticket = acquire("worker-a");
+        long run = box.writer.openRun(ticket);
+        box.writer.apply(scoped(ticket, run, List.of(
+                story("spanish",
+                        "https://www.nytimes.com/es/2026/12/16/espanol/negocios/estreno-avengers-dune.html",
+                        "Los estrenos de Avengers y Dune ilusionan a la economia de Hollywood"),
+                story("kept", "https://www.nytimes.com/2026/12/16/us/politics/senate-vote.html",
+                        "Senate passes the bill")), true, false));
+        assertThat(headlines()).containsExactly("Senate passes the bill");
+        assertThat(observationsFor("spanish")).isZero();
+    }
+
+    @Test
     void sectionFeedSkipsTheSignalAndStillDropsSportsAndOpinion() {
         LeaseTicket ticket = acquire("worker-a");
         long run = box.writer.openRun(ticket);

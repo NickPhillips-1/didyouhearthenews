@@ -1,0 +1,154 @@
+@if (loading() && !detail()) {
+  <app-mgmt-skeleton [rows]="6" />
+} @else if (missing()) {
+  <app-mgmt-empty title="We couldn't find that news source." message="It may have been removed.">
+    <a class="m-button" routerLink="/management/news-sources" [queryParamsHandling]="'preserve'">Back to news sources</a>
+  </app-mgmt-empty>
+} @else if (error()) {
+  <app-mgmt-error title="This news source couldn't load." (retry)="retry()" />
+} @else if (source(); as source) {
+  <article class="ns-detail" aria-labelledby="ns-detail-title">
+    <header class="ns-detail-head">
+      <h2 class="m-headline" id="ns-detail-title">{{ source.name.trim() || 'Untitled news source' }}</h2>
+      <div class="ns-detail-actions">
+        <app-mgmt-status [label]="healthLabels[source.health]" [tone]="healthTones[source.health]" />
+        @if (source.approval !== 'APPROVED') {
+          <button
+            type="button"
+            class="m-button m-button--primary"
+            [disabled]="saving() || readOnly()"
+            [attr.title]="readOnly() ? readOnlyTitle : null"
+            (click)="approve()"
+          >
+            Approve this news source
+          </button>
+        }
+      </div>
+    </header>
+    @if (notice(); as notice) {
+      <p class="m-note" role="status">{{ notice }}</p>
+    }
+    <ul class="ns-facts m-small">
+      <li>{{ source.collecting ? 'Collecting articles' : 'Not collecting' }}</li>
+      <li>{{ source.approval === 'APPROVED' ? 'Approved' : 'Waiting for approval' }}</li>
+      <li>{{ source.lean ? leanOf(source.lean) : 'Unrated' }}</li>
+      <li>{{ source.failuresLast24h > 0 ? failures(source.failuresLast24h) : 'No failed collections in the last 24 hours' }}</li>
+    </ul>
+
+    <section aria-labelledby="ns-ratings">
+      <h3 class="m-subtitle" id="ns-ratings">Political leaning</h3>
+      @if (ratings().length === 0) {
+        <p class="m-small m-muted">No websites are recorded for this news source.</p>
+      } @else {
+        <ul class="m-list">
+          @for (rating of ratings(); track rating.domain) {
+            <li>
+              <p>{{ rating.domain }}</p>
+              <p class="m-small m-muted">
+                {{ rating.lean }}
+                @if (rating.source) {
+                  <span> · {{ rating.source }}</span>
+                }
+                @if (rating.outlet) {
+                  <span> · {{ rating.outlet }}</span>
+                }
+              </p>
+              @if (rating.proposed) {
+                <p class="m-xs m-muted">Suggested label (not a measurement): {{ rating.proposed }}</p>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section aria-labelledby="ns-articles">
+      <h3 class="m-subtitle" id="ns-articles">Recent articles</h3>
+      @if (articles().length === 0) {
+        <p class="m-small m-muted">No articles have been collected yet.</p>
+      } @else {
+        <ul class="m-list">
+          @for (article of articles(); track article.headline) {
+            <li>
+              <p class="m-headline">{{ article.headline }}</p>
+              <p class="m-xs m-muted">
+                {{ article.state }}
+                @if (article.when) {
+                  <span> · <time [attr.datetime]="article.when" [attr.title]="article.when | exactTime">{{ article.when | ago: live.now() }}</time></span>
+                }
+              </p>
+              @if (article.url) {
+                <a class="m-link m-small" [href]="article.url" target="_blank" rel="noopener">Original article</a>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section aria-labelledby="ns-runs">
+      <h3 class="m-subtitle" id="ns-runs">Recent collection</h3>
+      @if (runs().length === 0) {
+        <p class="m-small m-muted">No collection attempts are recorded yet.</p>
+      } @else {
+        <ul class="m-list">
+          @for (run of runs(); track run.started) {
+            <li>
+              <app-mgmt-status [label]="run.status" [tone]="run.tone" />
+              <p class="m-small">
+                <time [attr.datetime]="run.started" [attr.title]="run.started | exactTime">{{ run.started | ago: live.now() }}</time>
+                · {{ run.duration }}
+                @if (run.arrived) {
+                  <span> · {{ run.arrived }}</span>
+                }
+              </p>
+              @if (run.technical) {
+                <app-mgmt-technical>
+                  <p class="m-small">{{ run.technical }}</p>
+                </app-mgmt-technical>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section aria-labelledby="ns-history">
+      <h3 class="m-subtitle" id="ns-history">Approval history</h3>
+      @if (history().length === 0) {
+        <p class="m-small m-muted">No approval history is recorded.</p>
+      } @else {
+        <ul class="m-list">
+          @for (change of history(); track change.label) {
+            <li>
+              <p>{{ change.label }}</p>
+              <p class="m-xs m-muted">
+                <time [attr.datetime]="change.from" [attr.title]="change.from | exactTime">{{ change.from | ago: live.now() }}</time>
+                @if (change.to) {
+                  <span> to <time [attr.datetime]="change.to" [attr.title]="change.to | exactTime">{{ change.to | ago: live.now() }}</time></span>
+                } @else {
+                  <span> · current</span>
+                }
+              </p>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    @if (feeds().length > 0) {
+      <app-mgmt-technical summary="View collection feeds">
+        <ul class="m-list">
+          @for (feed of feeds(); track feed.label) {
+            <li>
+              <p>{{ feed.label }} · {{ feed.approval }} · {{ feed.collecting }} · {{ feed.articles }}</p>
+              @if (feed.endpoint) {
+                <p class="m-xs m-muted">{{ feed.endpoint }}</p>
+              }
+            </li>
+          }
+        </ul>
+      </app-mgmt-technical>
+    }
+  </article>
+}

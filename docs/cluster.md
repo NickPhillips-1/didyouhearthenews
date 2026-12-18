@@ -20,7 +20,9 @@ The action is a lemma. `passes`, `passed`, `approves`, and `approved` are one le
 
 Place conflict is containment. Tokyo against Japan is the same place. Texas against Ohio conflicts. Names are case-folded. A span is a person only when it is in the people list. Person overlap alone cannot assign. Identical normalized headlines assign, including Title Case against sentence case.
 
-A candidate that is not strong enough to assign waits on that event. A new event is opened only when no candidate shares an object token or the content-token floor. Cosine is recorded and is not the cutoff. On `hashing-v1`, "senate passes an aviation bill" against "senate passes a social media bill" scores `0.30`, and "fed raises interest rates" against "central bank lifts borrowing costs" scores `0.00`.
+A candidate waits when it is a near miss: the same action and a shared subject word, at least two shared subject words, a subject overlap of 0.5, a place conflict, or a person as the only shared name. One shared word, such as a country name, is not a near miss. That headline opens its own story. Waiting articles that are no longer near misses are released on the next pass and scored again. Cosine is recorded and is not the cutoff. On `hashing-v1`, "senate passes an aviation bill" against "senate passes a social media bill" scores `0.30` and waits, because both are the action `pass` and both name a bill. "fed raises interest rates" against "central bank lifts borrowing costs" scores `0.00`.
+
+An answer on a held article is remembered on that story only, in `cluster.fact_lesson`. "These belong together" stores that article's subject and action. A later headline that agrees with the accepted subject, at the same 0.8 object bar, can join the story. Place conflict, a person-only overlap, and the 7-day window still keep it out. "These are different stories" stores that subject as a block: a later headline that agrees with it does not join this story and is not held against it. The answered article itself is not scored again. "I'm not sure" and "Review later" store nothing. Undoing the answer sets `reversed_at`. The thresholds and `hashing-v1` do not change. The rule version is `object-rule-3`.
 
 ## Fixture
 
@@ -34,6 +36,25 @@ One local hash per new headline. The vector is cached on the content hash. There
 
 `news-rater.flags.cluster` stays off on the flag class and in the canary profile. The main file turns it on. Nothing is published until a source is approved.
 
+## Watch
+
+After `IngestPageWriter.apply` commits, it publishes `IngestPageApplied`. Ingest does not import `com.newsrater.cluster`. `ClusterPipeline` listens after that commit and calls `run()` when `news-rater.flags.cluster` is on. The 60-second poll stays as catch-up. `run()` skips a row that already has a membership.
+
+An administrator watches clustering on Algorithm performance and on the Article grouping row of System health. `/management?tab=clustering` redirects to Stories. It is not on the home page. An anonymous visit goes to login. A reader who is not an administrator sees "Administrators only." `GET /api/cluster/watch` still returns the lag and drift snapshot for the log.
+
+Lag is the oldest ingest row the pipeline is still supposed to cluster. Age uses `ingest.fact_article.updated_at`. A URL already on a pasted story stays unlabeled and is left out of that wait, as is a blank headline or URL. The alert is `news-rater.cluster.lag-alert` (default 2 minutes) while the flag is on.
+
+Assignment drift over `news-rater.cluster.drift-window` (default 24 hours) counts `cluster.fact_correction` rows with `grouping_correction = TRUE` and no `reversed_at`, divided by automatic `ASSIGN` and `CREATE`. It alerts above `news-rater.cluster.drift-rate` (default 0.15) once there are at least `news-rater.cluster.drift-min-decisions` (default 20). Approving or rejecting a held article stays out of the numerator. The review rate from `cluster.fact_run` is on the snapshot and does not alert. The longer comparison, with baselines and verified accuracy, is the monitoring job in [cluster-watch.md](cluster-watch.md).
+
+The process logs a warning when an alert starts and a clear line when it ends:
+
+- `cluster.lag oldestMs=... unlabeled=...`
+- `cluster.drift rate=... corrections=... decisions=... reviewRate=...`
+- `cluster.lag clear`
+- `cluster.drift clear`
+
+`/actuator/health` stays up. The doctor uses that endpoint for "the process is serving."
+
 ## Limits
 
-Headline grants only, so names, places, and actions come from the checked-in lists, not a general entity model. `hashing-v1` is a cached local vector, not a transformer. Sources that are still unapproved are clustered and held. Manual paste is not reclustered. Review at `/review` is local and unauthenticated; the actor is the `X-Reviewer-Id` header, defaulting to `local`. Cross-outlet wire copies stay in the cluster audit and are named in the overview. The clustered bar counts every article, the same list the paste bar counts. `ArticleImageBackfill` skips `CLUSTERED` rows, so those pages are not fetched. The granted feed image is copied onto the article when the cluster publishes, and again when a photo arrives on a briefing that was stored without one. A logo, pixel, or share default stays off the card. A stronger embedder can replace `Embedder` under a new version when there is permitted text worth the cost.
+Headline grants only, so names, places, and actions come from the checked-in lists, not a general entity model. `hashing-v1` is a cached local vector, not a transformer. Sources that are still unapproved are clustered and held. Manual paste is not reclustered. Review is the Review queue tab on `/management`. `/review` opens that tab. It requires an administrator session. The actor is the account email. Production edits stay off until `news-rater.flags.management-writes` is true. `/management` uses that session. Cross-outlet wire copies stay in the cluster audit and are named in the overview. The clustered bar counts every article, the same list the paste bar counts. `ArticleImageBackfill` skips `CLUSTERED` rows, so those pages are not fetched. The granted feed image is copied onto the article when the cluster publishes, and again when a photo arrives on a briefing that was stored without one. A logo, pixel, or share default stays off the card. A stronger embedder can replace `Embedder` under a new version when there is permitted text worth the cost.

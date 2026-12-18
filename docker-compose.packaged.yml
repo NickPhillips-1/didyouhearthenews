@@ -1,0 +1,31 @@
+# Packaged images: a Spring jar and an nginx site. A source edit shows up only
+# after a rebuild. For reload while editing, use docker-compose.yml.
+
+name: news-rater
+
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:h2:file:/data/newsrater
+      NEWS_RATER_CONGRESS_API_KEY: ${NEWS_RATER_CONGRESS_API_KEY:-}
+      NEWS_RATER_ADMIN_EMAILS: admin@localhost.test
+    volumes:
+      - backend-data:/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  backend-data:

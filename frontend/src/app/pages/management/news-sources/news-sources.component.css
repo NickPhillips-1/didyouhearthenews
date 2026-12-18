@@ -1,0 +1,70 @@
+.ns-list {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.ns-list > * {
+  min-width: 0;
+}
+
+.ns-search {
+  flex: 1 1 16rem;
+}
+
+.ns-list .m-table-wrap {
+  max-width: 100%;
+}
+
+.ns-list .m-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.ns-list .m-table td {
+  white-space: nowrap;
+}
+
+.ns-list .m-table td p {
+  white-space: normal;
+  max-width: 22rem;
+}
+
+.ns-paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.ns-paging p {
+  flex: 1 1 auto;
+}
+
+tr.is-duplicate {
+  background: color-mix(in srgb, var(--m-warn) 8%, transparent);
+}
+
+tr.is-selected td {
+  background: var(--m-selected-bg);
+}
+
+.ns-list .m-table tr.ns-expand td,
+.ns-list .m-table tr.ns-expand td p {
+  white-space: normal;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+
+.ns-expand td {
+  padding: 0.875rem 1rem 1.125rem;
+  background: var(--color-bg-surface);
+  box-shadow: inset 3px 0 0 var(--color-border-strong);
+}
+
+.ns-detail-slot {
+  min-width: 0;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--color-border);
+}

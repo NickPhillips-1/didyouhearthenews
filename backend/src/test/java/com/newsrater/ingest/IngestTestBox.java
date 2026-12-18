@@ -8,6 +8,7 @@ import com.newsrater.ingest.fetch.RssFeedParser;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -100,8 +101,9 @@ public final class IngestTestBox implements AutoCloseable {
         }
 
         @Bean
-        IngestPageWriter ingestPageWriter(JdbcTemplate jdbc) {
-            return new IngestPageWriter(jdbc);
+        IngestPageWriter ingestPageWriter(
+                JdbcTemplate jdbc, ApplicationEventPublisher events, PlatformTransactionManager transactions) {
+            return new IngestPageWriter(jdbc, events, transactions);
         }
 
         @Bean

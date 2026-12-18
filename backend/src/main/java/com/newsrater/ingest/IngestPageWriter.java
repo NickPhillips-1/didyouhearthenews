@@ -13,11 +13,15 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * {@link #apply} is the one transaction for a fetched document: items, observations,
@@ -31,11 +35,17 @@ public class IngestPageWriter {
 
     private final JdbcTemplate jdbc;
     private final IngestAudit audit;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate transactions;
     private final AtomicBoolean failNextCheckpoint = new AtomicBoolean();
 
-    public IngestPageWriter(JdbcTemplate jdbc) {
+    public IngestPageWriter(
+            JdbcTemplate jdbc, ApplicationEventPublisher events, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.audit = new IngestAudit(jdbc);
+        this.events = events;
+        this.transactions = new TransactionTemplate(transactions);
+        this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /** Test seam. The next apply writes the checkpoint, then rolls the transaction back. */
@@ -79,8 +89,22 @@ public class IngestPageWriter {
         return runKey;
     }
 
-    @Transactional
+    /**
+     * Commits the page, then publishes. Clustering runs only after that commit has released its resources.
+     * Once the page has committed this method does not throw: a failing listener is logged, and the
+     * caller's retry never applies a committed page a second time.
+     */
     public void apply(PreparedPage incoming) {
+        transactions.executeWithoutResult(status -> write(incoming));
+        try {
+            events.publishEvent(new IngestPageApplied(incoming.sourceCode()));
+        } catch (RuntimeException ex) {
+            log.warn("ingest.page.listener.fail run_key={} source_code={} code={}",
+                    incoming.runKey(), incoming.sourceCode(), ex.getClass().getSimpleName());
+        }
+    }
+
+    private void write(PreparedPage incoming) {
         PreparedPage page = PageValidator.validate(dropOutOfScope(incoming));
         Instant now = Instant.now();
         Set<String> domains = domains(page.publisherCode());
@@ -99,6 +123,12 @@ public class IngestPageWriter {
 
     @Transactional
     public void close(long runKey, String status) {
+        close(runKey, status, null);
+    }
+
+    /** Closes an open run. {@code failureCode} is stored for a failed run and is null otherwise. */
+    @Transactional
+    public void close(long runKey, String status, String failureCode) {
         Instant now = Instant.now();
         String source = jdbc.queryForObject(
                 "SELECT source_code FROM ingest.fact_ingestion_run WHERE run_key = ?",
@@ -113,14 +143,19 @@ public class IngestPageWriter {
                     updated_count = ?,
                     unchanged_count = ?,
                     reject_count = ?,
+                    failure_code = ?,
                     updated_at = ?,
                     updated_by = 'ingest',
                     record_version = record_version + 1
                 WHERE run_key = ? AND status = 'OPEN'
                 """,
-                status, SqlTime.ts(now), updated, unchanged, rejected, SqlTime.ts(now), runKey);
+                status, SqlTime.ts(now), updated, unchanged, rejected, failureCode, SqlTime.ts(now), runKey);
         if (rows == 1) {
             log.info("ingest.run run_key={} source_code={}", runKey, source);
+            Integer inserted = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM ingest.dim_article WHERE run_key = ?", Integer.class, runKey);
+            events.publishEvent(new IngestRunClosed(
+                    runKey, source, status, inserted == null ? 0 : inserted, failureCode, now));
         }
     }
 

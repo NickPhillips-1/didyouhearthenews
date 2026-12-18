@@ -22,6 +22,14 @@ export const FOR_YOU_TOPIC_ID = 'all';
 /** Popular desks in the onboarding choose step. */
 export const POPULAR_DESK_IDS = ['technology', 'world', 'science', 'climate', 'business', 'health'];
 
+/** Footer columns for the desks still on the list. */
+export function footerColumns(): { label: string; topics: Topic[] }[] {
+  return [
+    { label: 'News', topics: topicsIn(['all', 'us', 'politics', 'world', 'business']) },
+    { label: 'Ideas', topics: topicsIn(['technology', 'health', 'opinion', 'science', 'climate']) }
+  ];
+}
+
 export const TOPICS: Topic[] = [
   { id: FOR_YOU_TOPIC_ID, label: 'For you', keywords: [], groups: [] },
   topic('us', 'U.S.', [
@@ -137,7 +145,15 @@ export const TOPICS: Topic[] = [
       sub('pollution', 'Pollution', ['pollution']),
       sub('emissions', 'Emissions', ['emission'])
     ])
-  ]),
+  ])
+];
+
+/**
+ * Sports, Entertainment, Education, and Lifestyle left the catalog.
+ * A headline belongs to one of them when its longest keyword beats every desk still on the list.
+ * The same rule lives in `LifeDesk` on the API.
+ */
+const RETIRED_LIFE_DESKS: Topic[] = [
   topic('sports', 'Sports', [
     group('Leagues', [
       sub('nfl', 'NFL', ['nfl']),
@@ -203,6 +219,11 @@ export const TOPICS: Topic[] = [
     ])
   ])
 ];
+
+/** True when this headline is filed under a desk that is no longer on the list. */
+export function retiredLifeStory(title: string): boolean {
+  return longestKeyword(title, RETIRED_LIFE_DESKS) > longestKeyword(title, TOPICS);
+}
 
 /** Every desk a reader can choose. Popular desks lead, then the rest of the catalog. */
 export function onboardingDesks(): Topic[] {
@@ -293,6 +314,12 @@ export function findSubtopic(topicId: string, subtopicId?: string | null): Subto
   return undefined;
 }
 
+function topicsIn(ids: string[]): Topic[] {
+  return ids
+    .map((id) => TOPICS.find((item) => item.id === id))
+    .filter((item): item is Topic => item != null);
+}
+
 function topic(id: string, label: string, groups: TopicGroup[]): Topic {
   const keywords = [...new Set(groups.flatMap((column) => column.subtopics.flatMap((item) => item.keywords)))];
   return { id, label, keywords, groups };
@@ -321,6 +348,20 @@ function bestKeywordMatch<T extends { keywords: string[] }>(title: string, items
     }
   }
   return best?.item;
+}
+
+function longestKeyword(title: string, items: { keywords: string[] }[]): number {
+  const haystack = title.toLowerCase();
+  let best = 0;
+  for (const item of items) {
+    for (const keyword of item.keywords) {
+      const word = keyword.toLowerCase();
+      if (containsKeyword(haystack, word) && word.length > best) {
+        best = word.length;
+      }
+    }
+  }
+  return best;
 }
 
 function containsKeyword(haystack: string, keyword: string): boolean {

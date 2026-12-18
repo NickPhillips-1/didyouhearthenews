@@ -2,7 +2,7 @@
 
 Ingest stays on the existing star. This catalog narrows it to U.S. national straight news. A national desk with a stored document is approved so the same event can cluster across outlets. Associated Press, Reuters, the Wall Street Journal, USA Today, and National Review stay unapproved because no document was stored. There is no article-framing model and no full-text fetch. Headline clustering is the job in [cluster.md](cluster.md). It does not publish while `approved` is false. A public RSS response is not a grant.
 
-`section-feed` is on for a politics desk, so a headline from that desk is kept when it does not use the signal list. A general feed, a US-news feed, the Los Angeles Times politics feed, and the New York Times politics feed stay on the signal list. `permitted-fields` is `headline` and `image_url`. Excerpt, byline, and body stay null. `grant-expires-at` is unset, so raw payloads are not retained. `politics-scope` is on where an endpoint was stored for this corpus. A miss is dropped before validation. The log line is `ingest.scope.drop`. The item is not stored and it is not a `REJECT`. Opinion paths, the path denylist, and sports words still apply. CNN also requires a `politics` path segment.
+`section-feed` is on for a politics desk, so a headline from that desk is kept when it does not use the signal list. A general feed, a US-news feed, the Los Angeles Times politics feed, and the New York Times politics feed stay on the signal list. `permitted-fields` is `headline` and `image_url`. Excerpt, byline, and body stay null. `grant-expires-at` is unset, so raw payloads are not retained. `politics-scope` is on where an endpoint was stored for this corpus. A miss is dropped before validation. The log line is `ingest.scope.drop`. The item is not stored and it is not a `REJECT`. Opinion paths, the path denylist (including Axios city desks under `/local/`), and sports words still apply. CNN also requires a `politics` path segment.
 
 A signal is one of `politics`, `congress`, `senate`, `white house`, `election`, `elections`, `supreme court`, `scotus`, `immigration`, `deportation`, `justice department`, `pentagon`, or `homeland security`, matched as a whole word or a hyphen-normalized slug phrase. Bare `president`, `party`, `court`, and `us` are not signals. `/us-news` is not a signal.
 
@@ -67,13 +67,12 @@ These sources are `approved=false`. Excerpt, byline, and body stay null. `politi
 
 ## Endpoints kept, outside this scope
 
-NASA, PublicSource, Spotlight PA, WESA, and The Conversation keep their previous endpoints and stay approved, because those rows were already enabled in the operator database. `politics-scope` is off. This pass did not replace those URLs and did not record a new HTTP status for them.
+NASA, PublicSource, WESA, and The Conversation keep their previous endpoints and stay approved, because those rows were already enabled in the operator database. `politics-scope` is off. This pass did not replace those URLs and did not record a new HTTP status for them.
 
 | Publication | Method | Endpoint stored | HTTP | Terms gap |
 | --- | --- | --- | --- | --- |
 | NASA | RSS news releases. | `https://www.nasa.gov/news-release/feed/` | Not rechecked for this corpus. | Approval still needs a NASA page or written confirmation that covers retaining and showing news-release titles. The brand page is not that grant. |
 | PublicSource | RSS. | `https://www.publicsource.org/feed/` | Not rechecked for this corpus. | No wholesale or automatic republication. |
-| Spotlight PA | RSS. | `https://www.spotlightpa.org/feeds/full.xml` | Not rechecked for this corpus. | Terms forbid robots and offline readers. Needs a signed partner agreement. |
 | WESA | RSS. | `https://www.wesanews.org/index.rss` | Not rechecked for this corpus. | The 2013 PDF is not a readable grant. |
 | The Conversation | Atom, U.S. articles. | `https://theconversation.com/us/articles.atom` | Not rechecked for this corpus. | No systematic republication, and the engine does not send their page counter. |
 

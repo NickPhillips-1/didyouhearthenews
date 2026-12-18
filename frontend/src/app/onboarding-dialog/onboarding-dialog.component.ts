@@ -13,7 +13,7 @@ import { Router } from '@angular/router';
 import { AccountApiService } from '../account-api.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
 import { TopicMarkComponent } from '../topic-mark/topic-mark.component';
-import { FOR_YOU_TOPIC_ID, POPULAR_DESK_IDS, TOPICS, Topic } from '../topics';
+import { FOR_YOU_TOPIC_ID, onboardingDesks, POPULAR_DESK_IDS, TOPICS, Topic } from '../topics';
 
 @Component({
   selector: 'app-onboarding-dialog',
@@ -102,11 +102,14 @@ export class OnboardingDialogComponent implements OnInit, AfterViewInit, OnChang
       : 'For you will keep the standard story order.';
   }
 
-  get visibleDesks(): Topic[] {
-    const desks = TOPICS.filter((topic) => topic.id !== FOR_YOU_TOPIC_ID);
-    return POPULAR_DESK_IDS
-      .map((id) => desks.find((topic) => topic.id === id))
-      .filter((topic): topic is Topic => topic != null);
+  get popularDesks(): Topic[] {
+    const popular = new Set<string>(POPULAR_DESK_IDS);
+    return onboardingDesks().filter((topic) => popular.has(topic.id));
+  }
+
+  get moreDesks(): Topic[] {
+    const popular = new Set<string>(POPULAR_DESK_IDS);
+    return onboardingDesks().filter((topic) => !popular.has(topic.id));
   }
 
   get countLabel(): string {

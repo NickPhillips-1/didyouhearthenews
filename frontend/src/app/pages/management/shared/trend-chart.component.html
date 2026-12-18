@@ -1,0 +1,104 @@
+<div class="chart" #frame>
+  @if (!hasData()) {
+    <p class="chart-empty">No measurements in this period.</p>
+  } @else {
+    <svg
+      class="chart-svg"
+      [attr.width]="width()"
+      [attr.height]="height"
+      [attr.viewBox]="'0 0 ' + width() + ' ' + height"
+      role="group"
+      aria-roledescription="chart"
+      tabindex="0"
+      [attr.aria-label]="summary() + ' Use the arrow keys to move between points and Enter to inspect one.'"
+      (pointermove)="onPointer($event)"
+      (pointerleave)="onLeave()"
+      (click)="onClick($event)"
+      (keydown)="onKey($event)"
+      (focus)="onFocus()"
+      (blur)="onLeave()"
+    >
+      @for (tick of yTicks(); track tick.label) {
+        <line class="grid" [attr.x1]="plotLeft" [attr.x2]="plotRight()" [attr.y1]="tick.position" [attr.y2]="tick.position" />
+        <text class="axis" [attr.x]="plotLeft - 8" [attr.y]="tick.position + 4" text-anchor="end">{{ tick.label }}</text>
+      }
+      @for (tick of xTicks(); track tick.position) {
+        <text class="axis" [attr.x]="tick.position" [attr.y]="height - 8" text-anchor="middle">{{ tick.label }}</text>
+      }
+      @if (baselineY(); as y) {
+        <line class="baseline" [attr.x1]="plotLeft" [attr.x2]="plotRight()" [attr.y1]="y" [attr.y2]="y" />
+        <text class="baseline-label" [attr.x]="plotRight()" [attr.y]="y - 4" text-anchor="end">Usual</text>
+      }
+      @for (marker of markerLines(); track marker.x) {
+        <g class="marker">
+          <title>{{ marker.title }}</title>
+          <line [attr.x1]="marker.x" [attr.x2]="marker.x" [attr.y1]="plotTop" [attr.y2]="plotBottom" />
+          <text [attr.x]="marker.x + 4" [attr.y]="plotTop + 10">{{ marker.label }}</text>
+        </g>
+      }
+      @for (segment of segments(); track $index) {
+        <line
+          class="line"
+          [class.dashed]="segment.dashed"
+          [attr.x1]="segment.x1"
+          [attr.y1]="segment.y1"
+          [attr.x2]="segment.x2"
+          [attr.y2]="segment.y2"
+        />
+      }
+      @for (entry of plot(); track entry.index) {
+        <circle class="dot" [class.is-active]="entry.index === active()" [attr.cx]="entry.x" [attr.cy]="entry.y" [attr.r]="entry.index === active() ? 4.5 : 2.5" />
+      }
+    </svg>
+    @if (tooltip(); as text) {
+      <p
+        class="chart-tip"
+        [class.is-start]="tooltipAlign() === 'start'"
+        [class.is-end]="tooltipAlign() === 'end'"
+        [style.left.%]="tooltipLeft()"
+        aria-hidden="true"
+      >
+        {{ text }}
+        @if (inspectable()) {
+          <span class="chart-hint">Click to see the stories behind this point</span>
+        }
+      </p>
+    }
+    <p class="sr-only" aria-live="polite">{{ tooltip() ?? '' }}</p>
+  }
+</div>
+
+@if (hasData()) {
+  <app-mgmt-technical summary="View the numbers">
+    <p>{{ summary() }}</p>
+    <table class="m-table">
+      <caption class="sr-only">{{ label() }} over time</caption>
+      <thead>
+        <tr>
+          <th scope="col">Time</th>
+          <th scope="col" class="m-num">Value</th>
+          <th scope="col" class="m-num">Based on</th>
+          @if (inspectable()) {
+            <th scope="col"><span class="sr-only">Inspect</span></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.at; let index = $index) {
+          <tr>
+            <td>{{ row.time }}@if (row.backfilled) {<span class="m-faint"> · worked out later</span>}</td>
+            <td class="m-num">{{ row.value }}</td>
+            <td class="m-num">{{ row.sample }}</td>
+            @if (inspectable()) {
+              <td>
+                <button type="button" class="m-button m-button--small m-button--quiet" (click)="select(points()[index])">
+                  Inspect<span class="sr-only"> {{ row.time }}</span>
+                </button>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </app-mgmt-technical>
+}

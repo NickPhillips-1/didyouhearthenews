@@ -116,6 +116,8 @@ async function up() {
     'news-rater.flags.cluster=false',
     'news-rater.flags.office=false',
     'news-rater.flags.office-seed=true',
+    'news-rater.flags.management-writes=false',
+    'news-rater.admin.emails=admin@example.test',
     ''
   ].join('\n'));
   // Forward Origin so Spring CORS sees the verification UI port, not only 4200.

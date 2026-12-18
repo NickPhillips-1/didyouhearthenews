@@ -58,6 +58,27 @@ class IngestFeedServiceTest {
     }
 
     @Test
+    void leavesOutALifeDeskHeadline() {
+        Instant now = Instant.now();
+        insertPublisher("example", "Example");
+        insertSource("example", "example-wire", true, true, true);
+        insertArticle(
+                "example",
+                "https://example.com/game",
+                "Frisco Football Classic tips off tonight",
+                now.minus(Duration.ofMinutes(1)));
+        insertArticle(
+                "example",
+                "https://example.com/senate",
+                "Senate passes the farm bill",
+                now.minus(Duration.ofMinutes(2)));
+
+        assertThat(feeds.list())
+                .extracting(FeedItemDto::headline)
+                .containsExactly("Senate passes the farm bill");
+    }
+
+    @Test
     void returnsOnlyArticlesPublishedInTheLastDay() {
         Instant now = Instant.now();
         insertPublisher("example", "Example");

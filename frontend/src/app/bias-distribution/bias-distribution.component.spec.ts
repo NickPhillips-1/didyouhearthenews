@@ -16,22 +16,22 @@ describe('BiasDistributionComponent', () => {
     fixture.destroy();
   });
 
-  it('shows the Spotlight PA logo instead of generated initials', () => {
+  it('shows the PublicSource logo instead of generated initials', () => {
     fixture.componentInstance.articles = [article({
       id: 1,
-      domain: 'spotlightpa.org',
-      outletName: 'spotlightpa.org',
+      domain: 'publicsource.org',
+      outletName: 'publicsource.org',
       displayBias: 'LEFT'
     })];
     fixture.detectChanges();
     openDialog();
 
-    const link = circle('spotlightpa.org, Left');
+    const link = circle('publicsource.org, Left');
     const img = link.querySelector('img');
-    expect(link.getAttribute('href')).toBe('https://spotlightpa.org/story');
-    expect(img?.getAttribute('src')).toBe('logos/spotlightpa.org.png');
+    expect(link.getAttribute('href')).toBe('https://publicsource.org/story');
+    expect(img?.getAttribute('src')).toBe('logos/publicsource.org.png');
     expect(link.textContent?.trim()).toBe('');
-    expect(link.textContent).not.toContain('SPO');
+    expect(link.textContent).not.toContain('PUB');
   });
 
   it('shows the outlet initial when the domain has no logo file', () => {

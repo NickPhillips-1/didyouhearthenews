@@ -1,0 +1,314 @@
+/* Shared Management styles: data display. Loaded unencapsulated by the shell; every rule is under .mgmt. */
+
+/* Compact tables */
+.m-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--m-radius);
+}
+
+.m-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--m-text-sm);
+}
+
+.m-table th {
+  padding: 0.4375rem 0.625rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--m-subtle-bg);
+  color: var(--color-text-muted);
+  font-size: var(--m-text-xs);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.m-table td {
+  padding: 0.5rem 0.625rem;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.m-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.m-table tbody tr:hover {
+  background: var(--m-subtle-bg);
+}
+
+.m-table .m-num,
+.m-table th.m-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.m-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Lists with hairline rows */
+.m-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-list > li {
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.m-list > li:last-child {
+  border-bottom: 0;
+}
+
+/* Label and value pairs */
+.m-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.75rem 1.25rem;
+}
+
+.m-facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--m-text-xs);
+}
+
+.m-facts dd {
+  margin-top: 0.125rem;
+  font-size: var(--m-text-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  font-size: var(--m-text-sm);
+}
+
+.m-kv dt {
+  color: var(--color-text-muted);
+}
+
+/* Status pill: icon dot plus label, never color alone. */
+.m-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.0625rem 0.5rem 0.0625rem 0.4375rem;
+  border: 1px solid color-mix(in srgb, var(--m-tone) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--m-tone) 8%, transparent);
+  color: var(--color-text);
+  font-size: var(--m-text-xs);
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.m-pill svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+  stroke: var(--m-tone);
+  stroke-width: 2.2;
+}
+
+.m-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.375rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  font-size: var(--m-text-xs);
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+
+/* Notes */
+.m-note {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(42rem, 100%);
+  padding: 0.5rem 0.75rem;
+  border-left: 2px solid var(--color-text-faint);
+  background: var(--m-subtle-bg);
+  color: var(--color-text-secondary);
+  font-size: var(--m-text-sm);
+}
+
+.m-note strong {
+  color: var(--color-text);
+}
+
+.m-note[data-tone] {
+  border-left-color: var(--m-tone);
+}
+
+/* Loading, empty, and error states */
+.m-skeleton {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.m-skeleton-line {
+  height: 0.875rem;
+  border-radius: 4px;
+  background: var(--m-selected-bg);
+  animation: m-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes m-pulse {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-skeleton-line {
+    animation: none;
+  }
+}
+
+.m-empty,
+.m-error {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 1rem 0;
+  color: var(--color-text-secondary);
+}
+
+.m-empty-title,
+.m-error-title {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.m-error-title {
+  color: var(--m-bad);
+}
+
+/* Technical details */
+.m-details > summary {
+  width: fit-content;
+  color: var(--color-text-muted);
+  font-size: var(--m-text-sm);
+  cursor: pointer;
+}
+
+.m-details > summary:hover {
+  color: var(--color-text);
+}
+
+.m-details[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.m-details-body {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--m-radius);
+  color: var(--color-text-secondary);
+  font-size: var(--m-text-sm);
+  overflow-x: auto;
+}
+
+.m-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--m-text-xs);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Master and detail. The list column is narrow on purpose (story titles wrap).
+   A wide child must scroll inside that column instead of painting over the detail. */
+.m-split {
+  display: grid;
+  grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.m-split > * {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.m-panel {
+  min-width: 0;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--color-border);
+}
+
+@media (max-width: 1080px) {
+  .m-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .m-panel {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* Dialog */
+.m-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, #000 35%, transparent);
+}
+
+.m-dialog {
+  display: grid;
+  gap: 1rem;
+  width: min(44rem, 100%);
+  max-height: calc(100vh - 2rem);
+  padding: 1.25rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--m-radius);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-menu);
+}
+
+/* Short confirmation after an action */
+.m-toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--m-radius);
+  background: var(--color-bg-surface);
+  font-size: var(--m-text-sm);
+}
+
+.m-progress {
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--m-selected-bg);
+}
+
+.m-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--color-text);
+}

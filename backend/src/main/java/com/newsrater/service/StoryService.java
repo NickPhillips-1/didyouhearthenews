@@ -152,16 +152,65 @@ public class StoryService {
         return syncClustered(null, title, overview, headlines);
     }
 
+    /**
+     * Hides or shows a story for readers. A hidden story is left out of the list, search, and Latest,
+     * and opening it is a 404. Its rows stay, and clustering keeps the flag when it syncs the story.
+     */
+    @Transactional
+    public boolean setHidden(Long id, boolean hidden, String by) {
+        Story story = id == null ? null : stories.findById(id).orElse(null);
+        if (story == null || story.isHidden() == hidden) {
+            return false;
+        }
+        if (hidden) {
+            story.hide(java.time.Instant.now(), by);
+        } else {
+            story.show();
+        }
+        stories.saveAndFlush(story);
+        return true;
+    }
+
+    /** Sets the headline readers see. Clustering keeps an administrator's headline through its override. */
+    @Transactional
+    public boolean setTitle(Long id, String title) {
+        Story story = id == null || isBlank(title) ? null : stories.findById(id).orElse(null);
+        if (story == null) {
+            return false;
+        }
+        story.setTitle(title.trim());
+        stories.saveAndFlush(story);
+        return true;
+    }
+
+    /** Readers can open this story: it has an article (or was pasted) and is not hidden. */
+    public static boolean visible(Story story) {
+        if (story.isHidden() || LifeDesk.excluded(story.getTitle())) {
+            return false;
+        }
+        if (story.getOrigin() == Story.Origin.CLUSTERED) {
+            return story.getArticles().stream().anyMatch(article -> !LifeDesk.excluded(article.getTitle()));
+        }
+        return true;
+    }
+
+    /** Articles a reader still sees. Life-desk headlines stay off the briefing. */
+    private static List<Article> readerArticles(Story story) {
+        return story.getArticles().stream()
+                .filter(article -> !LifeDesk.excluded(article.getTitle()))
+                .toList();
+    }
+
     @Transactional
     public List<StorySummaryDto> list() {
         Map<String, Bias> proposed = proposals.latestNonAbstain();
         List<Story> ordered = stories.findAllByOrderByCreatedAtDesc().stream()
-                .filter(story -> story.getOrigin() != Story.Origin.CLUSTERED || !story.getArticles().isEmpty())
+                .filter(StoryService::visible)
                 .toList();
         ensureNewestLeadImage(ordered);
         return ordered.stream()
                 .map(story -> {
-                    List<Article> articles = story.getArticles();
+                    List<Article> articles = readerArticles(story);
                     return StorySummaryDto.from(
                             story,
                             distributionService.compute(articles, proposed),
@@ -181,9 +230,9 @@ public class StoryService {
     @Transactional(readOnly = true)
     public List<StorySearchHitDto> searchIndex() {
         return stories.findAllForSearchIndex().stream()
-                .filter(story -> story.getOrigin() != Story.Origin.CLUSTERED || !story.getArticles().isEmpty())
+                .filter(StoryService::visible)
                 .map(story -> {
-                    List<Article> articles = story.getArticles();
+                    List<Article> articles = readerArticles(story);
                     return new StorySearchHitDto(
                             story.getId(),
                             story.getTitle(),
@@ -242,12 +291,12 @@ public class StoryService {
     public Optional<StoryDto> get(Long id) {
         Map<String, Bias> proposed = proposals.latestNonAbstain();
         return stories.findById(id)
-                .filter(story -> story.getOrigin() != Story.Origin.CLUSTERED || !story.getArticles().isEmpty())
+                .filter(StoryService::visible)
                 .map(story -> toDto(story, proposed));
     }
 
     private StoryDto toDto(Story story, Map<String, Bias> proposed) {
-        List<Article> storyArticles = story.getArticles();
+        List<Article> storyArticles = readerArticles(story);
         List<ArticleDto> articles = storyArticles.stream()
                 .map(article -> ArticleDto.from(article, distributionService.countedBias(article, proposed)))
                 .toList();

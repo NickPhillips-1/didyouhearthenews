@@ -1,0 +1,333 @@
+<div class="mgmt-page">
+  <app-mgmt-page-header
+    title="Algorithm performance"
+    description="See how well articles are being grouped and whether performance is changing over time."
+  >
+    <div class="m-field">
+      <label for="ap-range">Time range</label>
+      <select id="ap-range" class="m-select" (change)="setRange($event)">
+        @for (range of ranges; track range) {
+          <option [value]="range" [selected]="range === query().range">{{ rangeLabels[range] }}</option>
+        }
+      </select>
+    </div>
+  </app-mgmt-page-header>
+
+  @if (query().range === 'custom') {
+    <div class="m-toolbar">
+      <div class="m-field">
+        <label for="ap-from">From</label>
+        <input id="ap-from" class="m-input" type="date" [value]="query().from" (change)="setDate('from', $event)" />
+      </div>
+      <div class="m-field">
+        <label for="ap-to">To</label>
+        <input id="ap-to" class="m-input" type="date" [value]="query().to" (change)="setDate('to', $event)" />
+      </div>
+    </div>
+  }
+
+  <div class="m-tabs" role="tablist" aria-label="Algorithm performance">
+    @for (tab of tabs; track tab.id) {
+      <button type="button" class="m-tab" role="tab" [attr.aria-selected]="query().tab === tab.id" (click)="setTab(tab.id)">{{ tab.label }}</button>
+    }
+  </div>
+
+  @if (problem(); as problem) {
+    <p class="m-note" role="status">{{ problem }}</p>
+  } @else if (error() && !page()) {
+    <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+  } @else if (!page()) {
+    <app-mgmt-skeleton [rows]="6" />
+  } @else if (page(); as page) {
+    @if (window(); as window) {
+      <p class="m-small m-muted">
+        @if (window.compared) {
+          <span>{{ window.compared }}. </span>
+        }
+        {{ window.history }}
+      </p>
+    }
+
+    @switch (query().tab) {
+      @case ('overview') {
+        <section class="m-section" aria-labelledby="ap-status">
+          <div class="m-section-head">
+            <h2 class="m-section-title" id="ap-status">How grouping is doing</h2>
+            @if (status(); as status) {
+              <app-mgmt-status [label]="status.label" [tone]="status.tone" />
+            }
+          </div>
+          @if (statusSentence(); as sentence) {
+            <p>{{ sentence }}</p>
+          }
+          <p class="m-small m-muted">A change in how articles are grouped is not proof that accuracy changed. Accuracy comes only from reviews.</p>
+          @if (alerts().length === 0) {
+            <p class="m-small">No unexpected changes in this period.</p>
+          } @else {
+            @for (group of alerts(); track group.category) {
+              <section aria-labelledby="ap-alert-{{ group.category }}">
+                <h3 class="m-subtitle" [id]="'ap-alert-' + group.category">{{ group.title }}</h3>
+                <p class="m-small m-muted">{{ group.explanation }} {{ group.count }}.</p>
+                <ul class="m-list">
+                  @for (alert of group.alerts; track alert.alert.id) {
+                    <li>
+                      <div class="ap-alert-head">
+                        <p>{{ alert.what }}</p>
+                        <app-mgmt-status [label]="alert.status.label" [tone]="alert.status.tone" />
+                      </div>
+                      <p class="m-small m-muted">Was {{ alert.before.value }}. Now {{ alert.now.value }}.@if (alert.affected) { {{ alert.affected }} affected. }</p>
+                      @for (factor of alert.factors; track factor) {
+                        <p class="m-small">{{ factor }}</p>
+                      }
+                      <p class="m-small">{{ alert.version }}</p>
+                      @if (alert.examples.length > 0) {
+                        <a class="m-button m-button--small" [routerLink]="['/management/stories', alert.examples[0].ref]">View affected stories</a>
+                        <ul class="m-small">
+                          @for (example of alert.examples; track example.ref) {
+                            <li><a class="m-link" [routerLink]="['/management/stories', example.ref]">{{ example.label }}</a></li>
+                          }
+                        </ul>
+                      }
+                      @if (alert.next.link) {
+                        <a class="m-link m-small" [routerLink]="alert.next.link">{{ alert.next.label }}</a>
+                      } @else if (alert.next.tab) {
+                        <button type="button" class="m-button m-button--small" (click)="setTab(alert.next.tab)">{{ alert.next.label }}</button>
+                      }
+                      <app-mgmt-technical>
+                        <p class="m-small">{{ alert.definition }}</p>
+                      </app-mgmt-technical>
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+          }
+        </section>
+
+        <section class="m-section" aria-labelledby="ap-accuracy">
+          <h2 class="m-section-title" id="ap-accuracy">Verified accuracy</h2>
+          @if (needsReviews()) {
+            <p>{{ moreReviews }}</p>
+            <p class="m-small m-muted">{{ reviews() }}</p>
+            <button type="button" class="m-button m-button--primary" (click)="setTab('reviews')">{{ reviewArticles }}</button>
+          }
+          <dl class="m-facts">
+            @for (fact of facts(); track fact.label) {
+              <div [attr.title]="fact.explanation">
+                <dt>{{ fact.label }}</dt>
+                <dd>{{ fact.now }}</dd>
+                @if (fact.sample) {
+                  <dd class="m-small m-muted">{{ fact.sample }}</dd>
+                }
+                @if (fact.usual) {
+                  <dd class="m-small m-muted">Usual: {{ fact.usual }}@if (fact.change) { · {{ fact.change }} }</dd>
+                }
+              </div>
+            }
+          </dl>
+          @if (corrected(); as corrected) {
+            <p>{{ corrected.text }}</p>
+          }
+        </section>
+      }
+      @case ('changes') {
+        @for (group of groups(); track group.category) {
+          <section class="m-section" [attr.aria-labelledby]="'ap-group-' + group.category">
+            <h2 class="m-section-title" [id]="'ap-group-' + group.category">{{ group.title }}</h2>
+            <p class="m-small m-muted">{{ group.explanation }}</p>
+            @if (group.metrics.length === 0) {
+              <p class="m-small">No measurements for this period yet.</p>
+            }
+            @for (metric of group.metrics; track metric.code) {
+              <article class="ap-metric">
+                <h3 class="m-subtitle">{{ metric.label }}</h3>
+                @if (metric.explanation) {
+                  <p class="m-small">{{ metric.explanation }}</p>
+                }
+                @if (!metric.available) {
+                  <p>{{ metric.unavailable }}</p>
+                  @if (metric.substitute) {
+                    <p class="m-small m-muted">{{ metric.substitute }}</p>
+                  }
+                } @else {
+                  <p class="m-num"><strong>{{ metric.now }}</strong> @if (metric.nowSample) { <span class="m-small m-muted">{{ metric.nowSample }}</span> }</p>
+                  <p class="m-small m-muted">Usual: {{ metric.usual }}@if (metric.usualSample) { ({{ metric.usualSample }}) }@if (metric.change) { · {{ metric.change }} }</p>
+                  @if (metric.status) {
+                    <app-mgmt-status [label]="metric.status.label" [tone]="metric.status.tone" />
+                  }
+                  @if (metric.metric.series.length > 0) {
+                    <app-mgmt-trend-chart
+                      [points]="metric.metric.series"
+                      [unit]="metric.metric.unit"
+                      [label]="metric.label"
+                      [bucket]="page.bucket"
+                      [markers]="page.markers"
+                      [baseline]="metric.baseline"
+                      [sampleNoun]="metric.noun"
+                      (pointSelected)="openPoint(metric.code, metric.metric.unit, metric.label, $event)"
+                    />
+                  } @else {
+                    <p class="m-small m-muted">No history for this period yet.</p>
+                  }
+                }
+                <app-mgmt-technical>
+                  <p class="m-small">{{ metric.definition }}</p>
+                </app-mgmt-technical>
+              </article>
+            }
+          </section>
+        }
+        @if (point(); as point) {
+          <section class="ap-point" aria-labelledby="ap-point-title">
+            <div class="m-section-head">
+              <h2 class="m-section-title" id="ap-point-title">{{ pointLabel() }} · {{ point.time }}</h2>
+              <button type="button" class="m-button m-button--small" (click)="closePoint()">Close</button>
+            </div>
+            <p>{{ point.value }}@if (point.sample) { <span class="m-small m-muted"> · {{ point.sample }}</span> }</p>
+            <p class="m-small">{{ point.count }}</p>
+            <ul class="m-list">
+              @for (story of point.stories; track story.ref) {
+                <li>
+                  <a class="m-link m-headline" [routerLink]="['/management/stories', story.ref]">{{ story.headline }}</a>
+                  <p class="m-xs m-muted">{{ story.status }} · {{ story.facts }}</p>
+                </li>
+              }
+            </ul>
+            @if (point.more) {
+              <button type="button" class="m-button" [disabled]="pointLoading()" (click)="moreStories()">Load more stories</button>
+            }
+          </section>
+        }
+      }
+      @case ('reviews') {
+        <section class="m-section" aria-labelledby="ap-reviews">
+          <h2 class="m-section-title" id="ap-reviews">Verified accuracy</h2>
+          <div class="m-chips" role="group" aria-label="Which reviews to count">
+            <button type="button" class="m-chip" [attr.aria-pressed]="query().dataset === 'ROLLING'" (click)="setDataset('ROLLING')">{{ datasetLabels.ROLLING }}</button>
+            <button type="button" class="m-chip" [attr.aria-pressed]="query().dataset === 'BENCHMARK'" (click)="setDataset('BENCHMARK')">{{ datasetLabels.BENCHMARK }}</button>
+          </div>
+          <p class="m-small m-muted">{{ datasetExplanations[query().dataset] }}</p>
+          @if (needsReviews()) {
+            <p>{{ moreReviews }}</p>
+          }
+          <p class="m-small m-muted">{{ reviews() }}</p>
+          <ul class="m-list">
+            @for (estimate of estimates(); track estimate.code) {
+              <li>
+                <p><strong>{{ estimate.label }}</strong> {{ estimate.value }}</p>
+                <p class="m-small m-muted">{{ estimate.explanation }}</p>
+                <p class="m-xs m-muted">{{ estimate.sample }}@if (estimate.interval) { · {{ estimate.interval }} }@if (estimate.found) { · {{ estimate.found }} }</p>
+                <app-mgmt-technical>
+                  <p class="m-small">{{ estimate.definition }}</p>
+                </app-mgmt-technical>
+              </li>
+            }
+          </ul>
+          @if (corrected(); as corrected) {
+            <p>{{ corrected.text }}</p>
+          }
+          @if (actions(); as actions) {
+            <p class="m-small m-muted">{{ actions }}</p>
+          }
+          @if (aside(); as aside) {
+            <p class="m-small">{{ aside }}</p>
+          }
+        </section>
+        <app-mgmt-pair-review [showSettings]="true" />
+      }
+      @case ('versions') {
+        <section class="m-section" aria-labelledby="ap-versions">
+          <h2 class="m-section-title" id="ap-versions">Model versions</h2>
+          @if (versionsUnavailable()) {
+            <app-mgmt-empty title="Algorithm versions aren't available yet." message="History starts the first time the grouping algorithm starts after this update." />
+          } @else if (!versions()) {
+            <app-mgmt-skeleton [rows]="3" />
+          } @else if (versionRows().length === 0) {
+            <app-mgmt-empty title="No algorithm versions are recorded yet." message="History starts the first time the grouping algorithm starts after this update." />
+          } @else {
+            <ul class="m-list">
+              @for (version of versionRows(); track version.id) {
+                <li>
+                  <p>
+                    <strong>{{ version.version.current ? 'Current version' : 'Earlier version' }}</strong>
+                    @if (version.version.backfilled) {
+                      <span class="m-tag">Reconstructed</span>
+                    }
+                  </p>
+                  @if (version.started) {
+                    <p class="m-small m-muted">Started {{ version.started.text }}@if (version.started.exact) { <span [attr.title]="version.started.exact"></span> }</p>
+                  }
+                  <p class="m-small">{{ version.decisions }} · Decision time {{ version.decisionTime }} · Pass time {{ version.passTime }}</p>
+                  <p class="m-small">{{ version.benchmark }}</p>
+                  @if (version.changed) {
+                    <p class="m-small">{{ version.changed }}</p>
+                  }
+                  <app-mgmt-technical>
+                    <p class="m-small">Version {{ version.id }}</p>
+                    @if (version.changedNames) {
+                      <p class="m-small">{{ version.changedNames }}</p>
+                    }
+                    @if (version.version.thresholds.length === 0) {
+                      <p class="m-small">No threshold list was recorded.</p>
+                    } @else {
+                      <ul>
+                        @for (threshold of version.version.thresholds; track threshold.name) {
+                          <li>{{ threshold.name }}: {{ threshold.value }}</li>
+                        }
+                      </ul>
+                    }
+                  </app-mgmt-technical>
+                </li>
+              }
+            </ul>
+            <form class="ap-compare" (submit)="$event.preventDefault(); compare()">
+              <div class="m-field">
+                <label for="ap-first">First version</label>
+                <select id="ap-first" class="m-select" (change)="chooseVersion('first', $event)">
+                  <option value="">Choose</option>
+                  @for (version of versionRows(); track version.id) {
+                    <option [value]="version.id">{{ version.version.current ? 'Current version' : version.started?.text || 'Earlier version' }}</option>
+                  }
+                </select>
+              </div>
+              <div class="m-field">
+                <label for="ap-second">Second version</label>
+                <select id="ap-second" class="m-select" (change)="chooseVersion('second', $event)">
+                  <option value="">Choose</option>
+                  @for (version of versionRows(); track version.id) {
+                    <option [value]="version.id">{{ version.version.current ? 'Current version' : version.started?.text || 'Earlier version' }}</option>
+                  }
+                </select>
+              </div>
+              <button type="submit" class="m-button" [disabled]="!compareFirst() || !compareSecond() || compareFirst() === compareSecond()">Compare</button>
+            </form>
+            @if (compared(); as compared) {
+              <section aria-labelledby="ap-compare">
+                <h3 class="m-subtitle" id="ap-compare">Same reviewed pairs</h3>
+                <p class="m-small">{{ compared.facts[0] }} · {{ compared.facts[1] }} · {{ compared.facts[2] }}</p>
+                @if (compared.scores) {
+                  <table class="m-table">
+                    <thead>
+                      <tr><th>Measure</th><th>First</th><th>Second</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (row of compared.scores; track row.label) {
+                        <tr>
+                          <td>{{ row.label }}</td>
+                          <td>{{ row.first }}</td>
+                          <td>{{ row.second }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                } @else {
+                  <p>More reviews are needed before these versions can be compared.</p>
+                }
+              </section>
+            }
+          }
+        </section>
+      }
+    }
+  }
+</div>

@@ -9,6 +9,7 @@ import com.newsrater.repository.ProposalLean;
 import com.newsrater.service.ArticleFetchService;
 import com.newsrater.service.BiasDistributionService;
 import com.newsrater.service.DomainUtil;
+import com.newsrater.service.LifeDesk;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -19,7 +20,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Recent ingest articles for the home feed: a headline, a canonical URL, and
- * a photo. Published in the last 24 hours, newest first, at most eight. A
+ * a photo. Published in the last 24 hours, newest first, at most eight.
+ * Sports, Entertainment, Education, and Lifestyle headlines are left out. A
  * headline is included only when that publisher has a current source with
  * {@code approved} and {@code enabled} set. The corpus row stays either way.
  * The photo is the opened briefing picture when that URL has one, otherwise
@@ -27,6 +29,7 @@ import org.springframework.stereotype.Service;
  * The bar is that one outlet, catalog lean first and then a non-abstain proposal.
  * An approved member of a published event points at that clustered briefing.
  * A headline still on the review queue stays in the list and does not.
+ * A headline on a story an administrator hid is left out, so a click cannot paste it back.
  */
 @Service
 public class IngestFeedService {
@@ -44,7 +47,7 @@ public class IngestFeedService {
     public List<FeedItemDto> list() {
         Instant cutoff = Instant.now().minus(Duration.ofHours(24));
         Map<String, Bias> proposed = lean.latestNonAbstain();
-        return jdbc.query("""
+        List<FeedItemDto> recent = jdbc.query("""
                 SELECT p.name AS publisher_name,
                        f.headline,
                        f.published_at,
@@ -110,8 +113,24 @@ public class IngestFeedService {
                         AND s.approved = TRUE
                         AND s.enabled = TRUE
                   )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM PUBLIC.fact_article hidden_article
+                      JOIN PUBLIC.dim_story hidden_story ON hidden_story.story_key = hidden_article.story_key
+                      WHERE hidden_article.url = a.canonical_url
+                        AND hidden_story.hidden_at IS NOT NULL
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM cluster.fact_membership hidden_member
+                      JOIN cluster.dim_event hidden_event ON hidden_event.event_key = hidden_member.event_key
+                      JOIN PUBLIC.dim_story hidden_story ON hidden_story.story_key = hidden_event.story_key
+                      WHERE hidden_member.article_key = f.article_key
+                        AND hidden_member.state = 'APPROVED'
+                        AND hidden_story.hidden_at IS NOT NULL
+                  )
                 ORDER BY f.published_at DESC
-                FETCH FIRST 8 ROWS ONLY
+                FETCH FIRST 64 ROWS ONLY
                 """,
                 (rs, rowNum) -> new FeedItemDto(
                         rs.getString("publisher_name"),
@@ -123,6 +142,10 @@ public class IngestFeedService {
                         rs.getObject("story_id", Long.class),
                         rs.getBoolean("awaiting_review")),
                 SqlTime.ts(cutoff));
+        return recent.stream()
+                .filter(item -> !LifeDesk.excluded(item.headline()))
+                .limit(8)
+                .toList();
     }
 
     /**

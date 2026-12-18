@@ -50,6 +50,8 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.PUT, "/api/account/onboarding").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/account/finish").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/management/access").permitAll()
+                .requestMatchers("/api/cluster/**", "/api/management/**").authenticated()
                 .requestMatchers("/error", "/actuator/health").permitAll()
                 .anyRequest().permitAll());
         return http.build();

@@ -1,0 +1,74 @@
+@if (evidence()) {
+  @if (reasons().length > 0) {
+    <ul class="se-reasons">
+      @for (reason of reasons(); track reason.code) {
+        <li>
+          {{ reason.sentence }}
+          @if (reason.detail) {
+            &ngsp;<span class="se-detail">{{ reason.detail }}</span>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="m-muted">No grouping reasons were recorded for this story.</p>
+  }
+  @if (source(); as origin) {
+    <p class="m-small m-muted">Where this comes from:&ngsp;{{ origin }}</p>
+  }
+} @else {
+  <p class="m-muted">No grouping evidence was recorded for this story.</p>
+}
+
+<app-mgmt-technical>
+  <dl class="m-kv">
+    @for (fact of facts(); track fact.label) {
+      <dt>{{ fact.label }}</dt>&ngsp;<dd>{{ fact.value }}</dd>
+    }
+  </dl>
+
+  <p class="m-subtitle">Settings</p>
+  @if (thresholds().length > 0) {
+    <div class="m-table-wrap">
+      <table class="m-table">
+        <thead>
+          <tr><th scope="col">Name</th><th scope="col">Value</th></tr>
+        </thead>
+        <tbody>
+          @for (threshold of thresholds(); track threshold.key) {
+            <tr><td class="m-code">{{ threshold.name }}</td><td class="m-code">{{ threshold.value }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p>No settings were recorded.</p>
+  }
+
+  <p class="m-subtitle">Decisions</p>
+  <p class="m-xs">Word overlap is recorded, but it is not the cutoff.</p>
+  @if (decisions().length > 0) {
+    <div class="m-table-wrap">
+      <table class="m-table se-decisions">
+        <thead>
+          <tr>
+            @for (column of columns; track column) {
+              <th scope="col">{{ column }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of decisions(); track row.key) {
+            <tr>
+              @for (cell of row.cells; track $index) {
+                <td>{{ cell }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p>No decisions were recorded.</p>
+  }
+</app-mgmt-technical>

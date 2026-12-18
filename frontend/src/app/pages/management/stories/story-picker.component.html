@@ -1,0 +1,36 @@
+<div class="sp">
+  <div class="m-field">
+    <label [for]="id">{{ label() }}</label>
+    <input
+      #field
+      class="m-input"
+      type="search"
+      autocomplete="off"
+      [id]="id"
+      [value]="text()"
+      [disabled]="disabled()"
+      (input)="onInput($event)"
+      (keydown.escape)="clear()"
+    />
+  </div>
+  <p class="sr-only" aria-live="polite">{{ status() }}</p>
+  @if (problem(); as message) {
+    <p class="m-xs" role="alert">{{ message }}</p>
+  } @else if (searching()) {
+    <p class="m-xs m-muted">Searching…</p>
+  } @else if (results(); as list) {
+    @if (list.length === 0) {
+      <p class="m-xs m-muted">No other story matches.</p>
+    } @else {
+      <ul class="sp-results">
+        @for (result of list; track result.row.ref) {
+          <li>
+            <button type="button" class="sp-result" (click)="pick(result.row)">
+              <span class="m-headline">{{ result.headline }}</span>&ngsp;<span class="m-xs m-muted">{{ result.facts }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

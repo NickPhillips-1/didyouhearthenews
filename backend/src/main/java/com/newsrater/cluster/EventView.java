@@ -2,6 +2,7 @@ package com.newsrater.cluster;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /** A private event scored as a candidate. Postings are the core plus confirmed tokens. */
@@ -14,8 +15,33 @@ public record EventView(
         Set<String> confirmedPeople,
         Set<String> confirmedOrganizations,
         Set<String> confirmedPlaces,
-        Set<String> headlines
+        Set<String> headlines,
+        List<ObjectLesson> lessons
 ) {
+    public EventView(
+            long eventKey,
+            long coreArticleKey,
+            String coreHeadline,
+            Instant publishedAt,
+            HeadlineFeatures core,
+            Set<String> confirmedPeople,
+            Set<String> confirmedOrganizations,
+            Set<String> confirmedPlaces,
+            Set<String> headlines) {
+        this(eventKey, coreArticleKey, coreHeadline, publishedAt, core,
+                confirmedPeople, confirmedOrganizations, confirmedPlaces, headlines, List.of());
+    }
+
+    public EventView {
+        lessons = lessons == null ? List.of() : List.copyOf(lessons);
+    }
+
+    public EventView withLessons(List<ObjectLesson> remembered) {
+        return new EventView(
+                eventKey, coreArticleKey, coreHeadline, publishedAt, core,
+                confirmedPeople, confirmedOrganizations, confirmedPlaces, headlines, remembered);
+    }
+
     public Set<String> people() {
         return union(core.people(), confirmedPeople);
     }

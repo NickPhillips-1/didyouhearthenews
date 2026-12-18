@@ -29,6 +29,23 @@ public class FeatureFlags {
     /** Insert the checked-in roster when the table is empty. */
     private boolean officeSeed = false;
 
+    /** Production edits from Management and the review queue. Off until an operator turns it on. */
+    private boolean managementWrites = false;
+
+    /**
+     * Background measurement for Management: monitoring snapshots, drift checks, the daily review sample,
+     * and benchmark replays. The field default stays off. The main file turns it on. Canary keeps it off.
+     */
+    private boolean monitoring = false;
+
+    public boolean isMonitoring() {
+        return monitoring;
+    }
+
+    public void setMonitoring(boolean monitoring) {
+        this.monitoring = monitoring;
+    }
+
     public boolean isImageBackfill() {
         return imageBackfill;
     }
@@ -75,5 +92,13 @@ public class FeatureFlags {
 
     public void setOfficeSeed(boolean officeSeed) {
         this.officeSeed = officeSeed;
+    }
+
+    public boolean isManagementWrites() {
+        return managementWrites;
+    }
+
+    public void setManagementWrites(boolean managementWrites) {
+        this.managementWrites = managementWrites;
     }
 }
