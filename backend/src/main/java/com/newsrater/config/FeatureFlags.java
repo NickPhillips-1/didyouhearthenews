@@ -29,6 +29,9 @@ public class FeatureFlags {
     /** Insert the checked-in roster when the table is empty. */
     private boolean officeSeed = false;
 
+    /** Production edits from Management and the review queue. Off until an operator turns it on. */
+    private boolean managementWrites = false;
+
     public boolean isImageBackfill() {
         return imageBackfill;
     }
@@ -75,5 +78,13 @@ public class FeatureFlags {
 
     public void setOfficeSeed(boolean officeSeed) {
         this.officeSeed = officeSeed;
+    }
+
+    public boolean isManagementWrites() {
+        return managementWrites;
+    }
+
+    public void setManagementWrites(boolean managementWrites) {
+        this.managementWrites = managementWrites;
     }
 }

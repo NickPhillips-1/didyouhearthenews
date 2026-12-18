@@ -1,5 +1,5 @@
 <section class="review" aria-label="Review">
-  <h1>Review</h1>
+  <p class="review-link"><a routerLink="/management" [queryParams]="{ tab: 'clustering' }">Watch clustering</a></p>
   @if (loading) {
     <p class="muted">Loading…</p>
   } @else if (error && items.length === 0) {
@@ -14,7 +14,7 @@
       <p class="error" role="alert">{{ error }}</p>
     }
     <div class="review-actions">
-      <button type="button" (click)="reviewAll()" [disabled]="reviewing" [attr.aria-busy]="reviewing">
+      <button type="button" (click)="reviewAll()" [disabled]="reviewing || !writesEnabled" [attr.aria-busy]="reviewing">
         Review all
       </button>
     </div>
@@ -27,7 +27,7 @@
         Absorbed event
         <input type="number" name="absorbed" [(ngModel)]="absorbedEventId" />
       </label>
-      <button type="button" (click)="merge()">Merge</button>
+      <button type="button" (click)="merge()" [disabled]="!writesEnabled">Merge</button>
       <label>
         Split event
         <input type="number" name="splitEvent" [(ngModel)]="splitEventId" />
@@ -36,7 +36,7 @@
         Article keys
         <input type="text" name="articleKeys" [(ngModel)]="splitArticleKeys" />
       </label>
-      <button type="button" (click)="split()">Split</button>
+      <button type="button" (click)="split()" [disabled]="!writesEnabled">Split</button>
     </form>
     <ol class="review-list">
       @for (item of items; track item.membershipId) {
@@ -52,13 +52,13 @@
           }
           <p class="scores">{{ score(item) }}</p>
           <div class="review-buttons">
-            <button type="button" (click)="approve(item)" [disabled]="reviewing">Approve</button>
-            <button type="button" (click)="reject(item)" [disabled]="reviewing">Reject</button>
+            <button type="button" (click)="approve(item)" [disabled]="reviewing || !writesEnabled">Approve</button>
+            <button type="button" (click)="reject(item)" [disabled]="reviewing || !writesEnabled">Reject</button>
             <label>
               Reassign to
               <input type="number" [name]="'reassign-' + item.membershipId" #destination />
             </label>
-            <button type="button" (click)="reassign(item, destination.value)" [disabled]="reviewing">Reassign</button>
+            <button type="button" (click)="reassign(item, destination.value)" [disabled]="reviewing || !writesEnabled">Reassign</button>
           </div>
         </li>
       }

@@ -13,11 +13,15 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * {@link #apply} is the one transaction for a fetched document: items, observations,
@@ -31,11 +35,17 @@ public class IngestPageWriter {
 
     private final JdbcTemplate jdbc;
     private final IngestAudit audit;
+    private final ApplicationEventPublisher events;
+    private final TransactionTemplate transactions;
     private final AtomicBoolean failNextCheckpoint = new AtomicBoolean();
 
-    public IngestPageWriter(JdbcTemplate jdbc) {
+    public IngestPageWriter(
+            JdbcTemplate jdbc, ApplicationEventPublisher events, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.audit = new IngestAudit(jdbc);
+        this.events = events;
+        this.transactions = new TransactionTemplate(transactions);
+        this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /** Test seam. The next apply writes the checkpoint, then rolls the transaction back. */
@@ -79,8 +89,13 @@ public class IngestPageWriter {
         return runKey;
     }
 
-    @Transactional
+    /** Commits the page, then publishes. Clustering runs only after that commit has released its resources. */
     public void apply(PreparedPage incoming) {
+        transactions.executeWithoutResult(status -> write(incoming));
+        events.publishEvent(new IngestPageApplied(incoming.sourceCode()));
+    }
+
+    private void write(PreparedPage incoming) {
         PreparedPage page = PageValidator.validate(dropOutOfScope(incoming));
         Instant now = Instant.now();
         Set<String> domains = domains(page.publisherCode());

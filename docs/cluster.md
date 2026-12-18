@@ -34,6 +34,25 @@ One local hash per new headline. The vector is cached on the content hash. There
 
 `news-rater.flags.cluster` stays off on the flag class and in the canary profile. The main file turns it on. Nothing is published until a source is approved.
 
+## Watch
+
+After `IngestPageWriter.apply` commits, it publishes `IngestPageApplied`. Ingest does not import `com.newsrater.cluster`. `ClusterPipeline` listens after that commit and calls `run()` when `news-rater.flags.cluster` is on. The 60-second poll stays as catch-up. `run()` skips a row that already has a membership.
+
+`/management?tab=clustering` is where an administrator watches clustering. It polls the management snapshot. It is not on the home page. An anonymous visit goes to login. A reader who is not an administrator sees "Administrators only."
+
+Lag is the oldest ingest row the pipeline is still supposed to cluster. Age uses `ingest.fact_article.updated_at`. A URL already on a pasted story stays unlabeled and is left out of that wait, as is a blank headline or URL. The alert is `news-rater.cluster.lag-alert` (default 2 minutes) while the flag is on.
+
+Assignment drift over `news-rater.cluster.drift-window` (default 24 hours) counts `REJECT`, `SPLIT`, and `REASSIGN` by an actor other than `cluster`, divided by automatic `ASSIGN` and `CREATE`. It alerts above `news-rater.cluster.drift-rate` (default 0.15) once there are at least `news-rater.cluster.drift-min-decisions` (default 20). Approve and merge stay out of the numerator. The review rate from `cluster.fact_run` is on the snapshot and does not alert.
+
+The process logs a warning when an alert starts and a clear line when it ends:
+
+- `cluster.lag oldestMs=... unlabeled=...`
+- `cluster.drift rate=... corrections=... decisions=... reviewRate=...`
+- `cluster.lag clear`
+- `cluster.drift clear`
+
+`/actuator/health` stays up. The doctor uses that endpoint for "the process is serving."
+
 ## Limits
 
-Headline grants only, so names, places, and actions come from the checked-in lists, not a general entity model. `hashing-v1` is a cached local vector, not a transformer. Sources that are still unapproved are clustered and held. Manual paste is not reclustered. Review at `/review` is local and unauthenticated; the actor is the `X-Reviewer-Id` header, defaulting to `local`. Cross-outlet wire copies stay in the cluster audit and are named in the overview. The clustered bar counts every article, the same list the paste bar counts. `ArticleImageBackfill` skips `CLUSTERED` rows, so those pages are not fetched. The granted feed image is copied onto the article when the cluster publishes, and again when a photo arrives on a briefing that was stored without one. A logo, pixel, or share default stays off the card. A stronger embedder can replace `Embedder` under a new version when there is permitted text worth the cost.
+Headline grants only, so names, places, and actions come from the checked-in lists, not a general entity model. `hashing-v1` is a cached local vector, not a transformer. Sources that are still unapproved are clustered and held. Manual paste is not reclustered. Review is the Review queue tab on `/management`. `/review` opens that tab. It requires an administrator session. The actor is the account email. Production edits stay off until `news-rater.flags.management-writes` is true. `/management` uses that session. Cross-outlet wire copies stay in the cluster audit and are named in the overview. The clustered bar counts every article, the same list the paste bar counts. `ArticleImageBackfill` skips `CLUSTERED` rows, so those pages are not fetched. The granted feed image is copied onto the article when the cluster publishes, and again when a photo arrives on a briefing that was stored without one. A logo, pixel, or share default stays off the card. A stronger embedder can replace `Embedder` under a new version when there is permitted text worth the cost.

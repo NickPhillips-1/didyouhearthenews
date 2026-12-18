@@ -40,6 +40,10 @@ public class ReaderAccount {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    /** Server-side administrator. A reader session is not enough. */
+    @Column(nullable = false)
+    private boolean admin = false;
+
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "reader_interest", joinColumns = @JoinColumn(name = "account_key", nullable = false))
     @Column(name = "topic_id", nullable = false, length = 64)
@@ -85,6 +89,14 @@ public class ReaderAccount {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isAdmin() {
+        return admin;
+    }
+
+    public void setAdmin(boolean admin) {
+        this.admin = admin;
     }
 
     public Set<String> getTopicIds() {

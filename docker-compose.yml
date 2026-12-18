@@ -1,23 +1,50 @@
+# Local app with reload. Saving a UI file refreshes the browser. Saving an API
+# file recompiles and restarts Spring inside the running container.
+# Packaged jar + nginx images: docker compose -f docker-compose.packaged.yml up --build
+
 name: news-rater
 
 services:
   backend:
-    build:
-      context: ./backend
+    image: maven:3.9-eclipse-temurin-21
+    init: true
+    working_dir: /src
+    command: ["sh", "/opt/dev-backend.sh"]
     ports:
       - "8080:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:h2:file:/data/newsrater
       NEWS_RATER_CONGRESS_API_KEY: ${NEWS_RATER_CONGRESS_API_KEY:-}
+      NEWS_RATER_ADMIN_EMAILS: admin@localhost.test
     volumes:
+      - ./backend:/src
+      - backend-target:/src/target
+      - maven-cache:/root/.m2
+      - ./docker/dev-backend.sh:/opt/dev-backend.sh:ro
       - backend-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo >/dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 90s
     restart: unless-stopped
 
   frontend:
-    build:
-      context: ./frontend
+    image: node:22-alpine
+    init: true
+    working_dir: /src
+    command: ["sh", "/opt/dev-frontend.sh"]
     ports:
-      - "4200:80"
+      - "4200:4200"
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "500"
+    volumes:
+      - ./frontend:/src
+      - frontend-modules:/src/node_modules
+      - frontend-cache:/src/.angular
+      - ./docker/dev-frontend.sh:/opt/dev-frontend.sh:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -25,3 +52,7 @@ services:
 
 volumes:
   backend-data:
+  backend-target:
+  maven-cache:
+  frontend-modules:
+  frontend-cache:

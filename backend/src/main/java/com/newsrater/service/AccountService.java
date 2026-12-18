@@ -74,15 +74,19 @@ public class AccountService {
 
     private final AuthenticationManager authenticationManager;
 
+    private final AdminGate adminGate;
+
     private final SecurityContextRepository securityContexts = new HttpSessionSecurityContextRepository();
 
     public AccountService(
             ReaderAccountRepository accounts,
             PasswordEncoder passwordEncoder,
-            AuthenticationManager authenticationManager) {
+            AuthenticationManager authenticationManager,
+            AdminGate adminGate) {
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
+        this.adminGate = adminGate;
     }
 
     @Transactional
@@ -94,6 +98,7 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, DUPLICATE);
         }
         ReaderAccount account = new ReaderAccount(email, passwordEncoder.encode(request.password()));
+        adminGate.apply(account);
         try {
             accounts.saveAndFlush(account);
         } catch (DataIntegrityViolationException ex) {

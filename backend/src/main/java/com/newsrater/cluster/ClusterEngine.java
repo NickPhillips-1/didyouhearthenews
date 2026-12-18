@@ -103,30 +103,49 @@ public class ClusterEngine {
     }
 
     public ClusterDecision decide(HeadlineFeatures incoming, List<EventView> candidates, Instant publishedAt) {
+        return trace(incoming, candidates, publishedAt).decision();
+    }
+
+    /** Same loop as {@link #decide}. The candidate list is what that loop already scored. */
+    public ClusterTrace trace(HeadlineFeatures incoming, List<EventView> candidates, Instant publishedAt) {
         String objectText = String.join(" ", incoming.objectTokens());
         if (candidates == null || candidates.isEmpty()) {
-            return new ClusterDecision(
-                    ClusterDecision.Kind.CREATE, null, null, ClusterScores.zeros(), false, List.of(), objectText);
+            return new ClusterTrace(new ClusterDecision(
+                    ClusterDecision.Kind.CREATE, null, null, ClusterScores.zeros(), false, List.of(), objectText),
+                    List.of());
         }
+        List<Scored> scored = new ArrayList<>();
         Scored bestAssign = null;
         Scored bestHold = null;
         for (EventView candidate : candidates) {
-            Scored scored = score(incoming, candidate, publishedAt);
-            if (scored.assign && (bestAssign == null || better(scored, bestAssign))) {
-                bestAssign = scored;
+            Scored row = score(incoming, candidate, publishedAt);
+            scored.add(row);
+            if (row.assign && (bestAssign == null || better(row, bestAssign))) {
+                bestAssign = row;
             }
-            if (scored.hold && (bestHold == null || better(scored, bestHold))) {
-                bestHold = scored;
+            if (row.hold && (bestHold == null || better(row, bestHold))) {
+                bestHold = row;
             }
         }
+        ClusterDecision decision;
+        Long chosen = null;
         if (bestAssign != null) {
-            return bestAssign.toDecision(ClusterDecision.Kind.ASSIGN, objectText);
+            decision = bestAssign.toDecision(ClusterDecision.Kind.ASSIGN, objectText);
+            chosen = bestAssign.eventKey();
+        } else if (bestHold != null) {
+            decision = bestHold.toDecision(ClusterDecision.Kind.REVIEW, objectText);
+            chosen = bestHold.eventKey();
+        } else {
+            decision = new ClusterDecision(
+                    ClusterDecision.Kind.CREATE, null, null, ClusterScores.zeros(), false, List.of(), objectText);
         }
-        if (bestHold != null) {
-            return bestHold.toDecision(ClusterDecision.Kind.REVIEW, objectText);
+        List<ClusterCandidate> rows = new ArrayList<>();
+        int rank = 1;
+        for (Scored row : scored) {
+            boolean isChosen = chosen != null && chosen == row.eventKey();
+            rows.add(row.toCandidate(rank++, isChosen));
         }
-        return new ClusterDecision(
-                ClusterDecision.Kind.CREATE, null, null, ClusterScores.zeros(), false, List.of(), objectText);
+        return new ClusterTrace(decision, List.copyOf(rows));
     }
 
     private Scored score(HeadlineFeatures incoming, EventView event, Instant publishedAt) {
@@ -176,7 +195,10 @@ public class ClusterEngine {
         shared.addAll(sharedPlaces);
         boolean duplicate = identical && event.headlines() != null && event.headlines().contains(incoming.normalized());
         ClusterScores scores = new ClusterScores(objectScore, cosine, entityScore, timeScore, lemmaScore, placeScore);
-        return new Scored(event.eventKey(), veto, scores, duplicate, List.copyOf(shared), assign, hold || identical);
+        int contentOverlap = sharedCount(incoming.contentTokens(), core.contentTokens());
+        return new Scored(
+                event.eventKey(), veto, scores, duplicate, List.copyOf(shared),
+                assign, hold || identical, contentOverlap, identical);
     }
 
     private boolean inWindow(EventView event, HeadlineFeatures incoming, Instant publishedAt) {
@@ -317,10 +339,17 @@ public class ClusterEngine {
             boolean duplicate,
             List<String> shared,
             boolean assign,
-            boolean hold
+            boolean hold,
+            int contentOverlap,
+            boolean identical
     ) {
         private ClusterDecision toDecision(ClusterDecision.Kind kind, String objectText) {
             return new ClusterDecision(kind, eventKey, veto, scores, duplicate, shared, objectText);
+        }
+
+        private ClusterCandidate toCandidate(int rank, boolean chosen) {
+            return new ClusterCandidate(
+                    eventKey, rank, chosen, scores, contentOverlap, identical, assign, hold, veto, duplicate);
         }
     }
 }

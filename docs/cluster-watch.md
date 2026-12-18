@@ -4,11 +4,11 @@ Ground News publishes the outcome and withholds the matcher. Their [methodology 
 
 What they publish about change over time is the outlet rating. Bias and factuality are averages of AllSides, Ad Fontes, and Media Bias/Fact Check, and they say those ratings can move as an outlet's coverage changes. That is catalog drift on a left–right scale. Outlet lean in this product stays a demo catalog in the background.
 
-Take the incremental shape. The first headline opens the event. Later coverage joins it, which this job already does with the object rule and the 7-day candidate window in [cluster.md](cluster.md). Watch that join on `/cluster`. Their learned matcher, their summary model, and their bias bar stay on their side of the line.
+Take the incremental shape. The first headline opens the event. Later coverage joins it, which this job already does with the object rule and the 7-day candidate window in [cluster.md](cluster.md). Watch that join on `/management?tab=clustering`. Their learned matcher, their summary model, and their bias bar stay on their side of the line.
 
 `hashing-v1` is a cached local hash plus the checked-in lexicon. The same headline always gets the same vector. Nothing in the job updates weights. The failure worth measuring is a wrong join: a reviewer rejects, splits, or reassigns an automatic decision. A high review rate is the designed hold path. On the fixture, 6 of 19 headlines go to review.
 
-The reader still sees the briefing. `/cluster` sits with `/review`. It stays off the home page and out of the reader sidebar.
+The reader still sees the briefing. Clustering is watched at `/management?tab=clustering`, beside the Review queue tab. `/review` opens that tab. It stays off the home page.
 
 ```mermaid
 sequenceDiagram
@@ -58,9 +58,19 @@ The snapshot includes the review rate from `cluster.fact_run` for context. It do
 
 `ClusterWatchDecision`: `action`, `headline`, `occurredAt`. The list is the newest 20 of `CREATE`, `ASSIGN`, `REVIEW`, `DEDUPE`, `REJECT`, `SPLIT`, and `REASSIGN`. When the flag is off the list is empty and the counts are zero.
 
-`StoryApiService.watch()` is the only HTTP call. The page is [frontend/src/app/pages/cluster/](../frontend/src/app/pages/cluster/), route `cluster` in [app.routes.ts](../frontend/src/app/app.routes.ts). It polls every 2 seconds while open and stops on destroy.
+`GET /api/cluster/watch` still returns the lag and drift snapshot for the log. The page that polled it is gone. An administrator watches clustering at `/management?tab=clustering`. Cosine stays the recorded hashing-v1 value, and the fixture is not a live accuracy score.
 
-- Flag off: "Clustering is off."
+The overview, the clustering tab, and the bias tab say whether that pass is alive. Bias distribution is calculated when clustering publishes a story, so both lines use the same state.
+
+- Flag off: "Clustering is off." and "Bias distribution is off."
+- Flag on, and a pass has landed inside three poll intervals: "Clustering is running." and "Bias distribution is running."
+- Flag on, before the first poll: "Clustering is starting." and "Bias distribution is starting."
+- Flag on, and the pass has gone quiet: "Clustering is not running." and "Bias distribution is not running."
+
+A quiet pass is `role="alert"`. The other lines are `role="status"`.
+
+The watch snapshot still names lag and drift for the log:
+
 - On, neither alert: "Keeping up."
 - Lag: "Headlines are waiting."
 - Drift: "Assignments are drifting."
@@ -68,7 +78,7 @@ The snapshot includes the review rate from `cluster.fact_run` for context. It do
 
 The calm line is `role="status"`. An alert line is `role="alert"`. Under that, the counts in plain language. Empty list: "No headlines have been clustered yet." A failed fetch says so and keeps the last good snapshot.
 
-`/review` links to "Watch clustering." The cluster page links back to Review. Neither link goes in the reader shell.
+The Review queue tab links to "Watch clustering." That link stays off the reader shell.
 
 When this is built, record the route, the log strings, and the three properties in [ops/observability.md](ops/observability.md) and [cluster.md](cluster.md), and add one line in [roadmap.md](roadmap.md) next to Review.
 
@@ -76,5 +86,5 @@ When this is built, record the route, the log strings, and the three properties 
 
 - Flag on: after ingest commits, the new article has a membership row without the scheduler. Flag off: apply writes no membership. A row whose URL is already on a pasted story stays unlabeled and does not trip `cluster.lag`. Audit rows above and below the rate log a warning once, then the clear line. [ClusterEvaluationTest](../backend/src/test/java/com/newsrater/cluster/ClusterEvaluationTest.java) stays green. `cd backend && mvn -q test`.
 - `node scripts/check-dto-contract.mjs`.
-- The page spec: a second `watch()` payload replaces the status and prepends a decision.
-- Feature `cluster-watch`. Verify turns cluster off, so a fresh database shows "Clustering is off." and "Did you hear the news." Evidence: `artifacts/verify/evidence/cluster-watch-off.png`.
+- The page spec lives on `/management?tab=clustering`.
+- Feature `management`. Verify turns cluster off, so a fresh database shows "Clustering is off." and "Did you hear the news." Evidence: `artifacts/verify/evidence/management-empty.png`.

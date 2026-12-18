@@ -8,7 +8,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Editorial actions. The actor is the caller. There is no login wall. */
+/** Editorial actions. The actor is the signed-in administrator. */
 @Service
 public class ClusterReviewService {
 
@@ -51,7 +51,7 @@ public class ClusterReviewService {
                 membership.duplicateOf(),
                 List.of());
         store.audit("APPROVE", membership.eventKey(), membership.articleKey(), actor, null);
-        publisher.publish(membership.eventKey());
+        publisher.publish(membership.eventKey(), "APPROVE", membership.articleKey());
         return true;
     }
 
@@ -84,7 +84,7 @@ public class ClusterReviewService {
                 membership.duplicateOf(),
                 List.of());
         store.audit("REJECT", membership.eventKey(), membership.articleKey(), actor, null);
-        publisher.publish(membership.eventKey());
+        publisher.publish(membership.eventKey(), "REJECT", membership.articleKey());
         return true;
     }
 
@@ -101,10 +101,10 @@ public class ClusterReviewService {
         long core = survivor.coreArticleKey();
         store.moveMemberships(absorbedEventId, survivorEventId);
         store.replacePostings(survivorEventId);
-        publisher.publish(absorbedEventId);
+        publisher.publish(absorbedEventId, "MERGE", null);
         store.deleteEvent(absorbedEventId);
         store.audit("MERGE", survivorEventId, core, actor, "absorbed " + absorbedEventId);
-        publisher.publish(survivorEventId);
+        publisher.publish(survivorEventId, "MERGE", null);
         EventView after = store.loadEvent(survivorEventId);
         return after != null && after.coreArticleKey() == core;
     }
@@ -145,7 +145,7 @@ public class ClusterReviewService {
         store.replacePostings(created);
         List<ClusterStore.MemberRef> remaining = store.members(eventId);
         if (remaining.isEmpty()) {
-            publisher.publish(eventId);
+            publisher.publish(eventId, "SPLIT", core.articleKey());
         } else {
             EventView current = store.loadEvent(eventId);
             long currentCore = current == null ? -1 : current.coreArticleKey();
@@ -162,8 +162,8 @@ public class ClusterReviewService {
             store.replacePostings(eventId);
         }
         store.audit("SPLIT", created, core.articleKey(), actor, "from " + eventId);
-        publisher.publish(eventId);
-        publisher.publish(created);
+        publisher.publish(eventId, "SPLIT", core.articleKey());
+        publisher.publish(created, "SPLIT", core.articleKey());
         return true;
     }
 
@@ -195,9 +195,9 @@ public class ClusterReviewService {
         store.audit("REASSIGN", destinationEventId, membership.articleKey(), actor,
                 assign ? "assigned" : "pending");
         if (previous != null && previous != destinationEventId) {
-            publisher.publish(previous);
+            publisher.publish(previous, "REASSIGN", membership.articleKey());
         }
-        publisher.publish(destinationEventId);
+        publisher.publish(destinationEventId, "REASSIGN", membership.articleKey());
         return true;
     }
 }

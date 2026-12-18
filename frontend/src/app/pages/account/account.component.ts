@@ -69,9 +69,11 @@ export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
       : this.accounts.login(email, password);
     this.inflight?.unsubscribe();
     this.inflight = request.subscribe({
-      next: () => {
+        next: () => {
         this.pending = false;
-        void this.router.navigate(['/']);
+        const next = this.route.snapshot.queryParamMap.get('next');
+        const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+        void this.router.navigateByUrl(target);
       },
       error: (failure: unknown) => {
         this.pending = false;

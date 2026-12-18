@@ -1,5 +1,7 @@
 package com.newsrater.cluster;
 
+import com.newsrater.config.FeatureFlags;
+import com.newsrater.ingest.IngestPageApplied;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -17,20 +19,36 @@ public class ClusterPipeline {
 
     private static final Logger log = LoggerFactory.getLogger(ClusterPipeline.class);
 
+    private final FeatureFlags flags;
     private final ClusterStore store;
     private final ClusterEngine engine;
     private final ClusterPublisher publisher;
+    private final ClusterWatchService watch;
     private final ClusterPipeline self;
 
     public ClusterPipeline(
+            FeatureFlags flags,
             ClusterStore store,
             ClusterEngine engine,
             ClusterPublisher publisher,
+            ClusterWatchService watch,
             @org.springframework.context.annotation.Lazy ClusterPipeline self) {
+        this.flags = flags;
         this.store = store;
         this.engine = engine;
         this.publisher = publisher;
+        this.watch = watch;
         this.self = self;
+    }
+
+    /** Same engine as the poll. Returns immediately while the cluster flag is off. */
+    @EventListener
+    public void afterIngestCommit(IngestPageApplied applied) {
+        if (!flags.isCluster()) {
+            return;
+        }
+        log.debug("cluster.hook source={}", applied.sourceCode());
+        run();
     }
 
     public void run() {
@@ -51,6 +69,7 @@ public class ClusterPipeline {
         log.info(
                 "cluster.run seen={} cacheHits={} scored={} assigned={} created={} reviewed={} ms={}",
                 counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], elapsed);
+        watch.snapshot();
     }
 
     @Transactional
@@ -88,6 +107,7 @@ public class ClusterPipeline {
 
     private void process(ClusterStore.Incoming row, int[] counts) {
         counts[0]++;
+        long started = System.nanoTime();
         if (row.headline() == null || row.headline().isBlank() || row.url() == null || row.url().isBlank()) {
             store.insertMembership(
                     row.articleKey(), null, "UNPUBLISHABLE", ClusterScores.zeros(), null, "cluster", null, List.of());
@@ -113,25 +133,39 @@ public class ClusterPipeline {
                 features,
                 published);
         counts[2] += selected.size();
-        ClusterDecision decision = engine.decide(features, selected, published);
-        switch (decision.kind()) {
-            case CREATE -> create(row, features, published, counts);
-            case ASSIGN -> assign(row, features, decision, counts);
-            case REVIEW -> review(row, decision, counts);
+        ClusterTrace traced = engine.trace(features, selected, published);
+        long elapsed = Math.max(0L, (System.nanoTime() - started) / 1_000_000L);
+        switch (traced.decision().kind()) {
+            case CREATE -> create(row, features, published, counts, traced, elapsed);
+            case ASSIGN -> assign(row, features, traced, counts, elapsed);
+            case REVIEW -> review(row, traced, counts, elapsed);
         }
     }
 
-    private void create(ClusterStore.Incoming row, HeadlineFeatures features, Instant published, int[] counts) {
+    private void create(
+            ClusterStore.Incoming row,
+            HeadlineFeatures features,
+            Instant published,
+            int[] counts,
+            ClusterTrace traced,
+            long elapsed) {
         long eventKey = store.insertEvent(row.articleKey(), row.headline(), published);
         store.insertMembership(
                 row.articleKey(), eventKey, "APPROVED", ClusterScores.zeros(), null, "cluster", null, List.of());
+        store.insertTraces(row.articleKey(), eventKey, traced, elapsed);
         store.replacePostings(eventKey);
         store.audit("CREATE", eventKey, row.articleKey(), "cluster", features.normalized());
         counts[4]++;
         publisher.publish(eventKey);
     }
 
-    private void assign(ClusterStore.Incoming row, HeadlineFeatures features, ClusterDecision decision, int[] counts) {
+    private void assign(
+            ClusterStore.Incoming row,
+            HeadlineFeatures features,
+            ClusterTrace traced,
+            int[] counts,
+            long elapsed) {
+        ClusterDecision decision = traced.decision();
         long eventKey = decision.eventKey();
         Long duplicateOf = decision.duplicate()
                 ? store.duplicateTarget(eventKey, features.normalized(), row.articleKey())
@@ -145,6 +179,7 @@ public class ClusterPipeline {
                 "cluster",
                 duplicateOf,
                 decision.sharedEntities());
+        store.insertTraces(row.articleKey(), eventKey, traced, elapsed);
         if (duplicateOf == null) {
             store.addConfirmed(eventKey, features);
             store.audit("ASSIGN", eventKey, row.articleKey(), "cluster", features.normalized());
@@ -156,7 +191,8 @@ public class ClusterPipeline {
         publisher.publish(eventKey);
     }
 
-    private void review(ClusterStore.Incoming row, ClusterDecision decision, int[] counts) {
+    private void review(ClusterStore.Incoming row, ClusterTrace traced, int[] counts, long elapsed) {
+        ClusterDecision decision = traced.decision();
         store.insertMembership(
                 row.articleKey(),
                 decision.eventKey(),
@@ -166,6 +202,7 @@ public class ClusterPipeline {
                 "cluster",
                 null,
                 decision.sharedEntities());
+        store.insertTraces(row.articleKey(), decision.eventKey(), traced, elapsed);
         store.audit("REVIEW", decision.eventKey(), row.articleKey(), "cluster", decision.veto());
         counts[5]++;
     }

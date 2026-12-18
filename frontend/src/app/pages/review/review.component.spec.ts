@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { StoryApiService } from '../../story-api.service';
 import { ReviewComponent } from './review.component';
@@ -10,9 +11,13 @@ describe('ReviewComponent', () => {
     TestBed.configureTestingModule({
       imports: [ReviewComponent],
       providers: [
+        provideRouter([]),
         {
           provide: StoryApiService,
-          useValue: { reviewQueue: () => of([]) },
+          useValue: {
+            reviewQueue: () => of([]),
+            managementAccess: () => of({ signedIn: true, admin: true, writesEnabled: true }),
+          },
         },
       ],
     });
@@ -38,6 +43,7 @@ describe('ReviewComponent with a waiting article', () => {
     TestBed.configureTestingModule({
       imports: [ReviewComponent],
       providers: [
+        provideRouter([]),
         {
           provide: StoryApiService,
           useValue: {
@@ -62,6 +68,7 @@ describe('ReviewComponent with a waiting article', () => {
               ]),
             reviewAll,
             approveReview,
+            managementAccess: () => of({ signedIn: true, admin: true, writesEnabled: true }),
           },
         },
       ],

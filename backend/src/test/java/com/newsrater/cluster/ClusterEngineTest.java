@@ -74,6 +74,26 @@ class ClusterEngineTest {
         assertThat(selected).anyMatch(event -> event.eventKey() == 99);
     }
 
+    @Test
+    void traceMatchesDecideAndKeepsAtMostTwentyFiveCandidates() {
+        Instant now = Instant.parse("2026-03-02T00:00:00Z");
+        List<EventView> events = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            HeadlineFeatures features = withVector(engine.analyze("Marker note " + i + " stays local"));
+            events.add(new EventView(
+                    i + 1, i + 1, features.headline(), now, features, Set.of(), Set.of(), Set.of(), Set.of(features.normalized())));
+        }
+        HeadlineFeatures best = withVector(engine.analyze("Senate passes the aviation safety bill marker"));
+        events.add(new EventView(99, 99, best.headline(), now.minusSeconds(60), best, Set.of(), Set.of(), Set.of(), Set.of(best.normalized())));
+        HeadlineFeatures incoming = withVector(engine.analyze("Senate approves the aviation safety bill marker"));
+        List<EventView> selected = engine.select(events, incoming, now);
+        ClusterDecision decision = engine.decide(incoming, selected, now);
+        ClusterTrace trace = engine.trace(incoming, selected, now);
+        assertThat(trace.decision()).isEqualTo(decision);
+        assertThat(trace.candidates()).hasSize(selected.size());
+        assertThat(trace.candidates().size()).isLessThanOrEqualTo(ClusterEngine.MAX_CANDIDATES);
+    }
+
     private HeadlineFeatures withVector(HeadlineFeatures features) {
         return features.withVector(engine.embed(features.normalized()));
     }

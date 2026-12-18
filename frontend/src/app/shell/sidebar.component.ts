@@ -11,15 +11,23 @@ import {
   Output,
   ViewChild,
   computed,
-  signal
+  effect,
+  signal,
 } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AccountApiService } from '../account-api.service';
+import { StoryApiService } from '../story-api.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
 import { StorySummary } from '../models';
 import { ThemePreference, ThemeService } from '../theme.service';
 import { TopicMarkComponent } from '../topic-mark/topic-mark.component';
-import { FOR_YOU_TOPIC_ID, TOPICS, Topic, toggleFollowedTopicIds, trendingDesks } from '../topics';
+import {
+  FOR_YOU_TOPIC_ID,
+  TOPICS,
+  Topic,
+  toggleFollowedTopicIds,
+  trendingDesks,
+} from '../topics';
 
 const COLLAPSED_KEY = 'news-rater.sidebar-collapsed';
 const WIDTH_KEY = 'news-rater.sidebar-width';
@@ -78,13 +86,18 @@ function sidebarMaxWidth(): number {
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, BrandMarkComponent, TopicMarkComponent],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    BrandMarkComponent,
+    TopicMarkComponent,
+  ],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    style: 'display: contents'
-  }
+    style: 'display: contents',
+  },
 })
 export class SidebarComponent implements AfterViewInit, OnDestroy {
   private readonly storiesState = signal<StorySummary[]>([]);
@@ -121,8 +134,10 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
 
   @ViewChild('sidebar') sidebarEl?: ElementRef<HTMLElement>;
   @ViewChild('scroll') scrollEl?: ElementRef<HTMLElement>;
-  @ViewChild('moreTopicsButton') moreTopicsButton?: ElementRef<HTMLButtonElement>;
-  @ViewChild('appearanceButton') appearanceButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('moreTopicsButton')
+  moreTopicsButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('appearanceButton')
+  appearanceButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('searchButton') searchButton?: ElementRef<HTMLButtonElement>;
 
   readonly forYou = TOPICS[0];
@@ -141,12 +156,18 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   private removeDocumentClick?: () => void;
 
   readonly reader = computed(() => this.accounts.account());
+  private readonly administratorState = signal(false);
+  readonly administrator = this.administratorState.asReadonly();
   readonly appearance = computed(() => this.theme.preference());
-  readonly deskSectionLabel = computed(() => (this.reader() ? 'Following' : 'Topics'));
+  readonly deskSectionLabel = computed(() =>
+    this.reader() ? 'Following' : 'Topics',
+  );
   readonly deskTopics = computed(() => {
     const reader = this.reader();
     if (!reader) {
-      return TOPICS.filter((topic) => topic.id !== FOR_YOU_TOPIC_ID && topic.id !== 'us');
+      return TOPICS.filter(
+        (topic) => topic.id !== FOR_YOU_TOPIC_ID && topic.id !== 'us',
+      );
     }
     if (reader.topicIds.length === 0) {
       return [];
@@ -158,11 +179,15 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   readonly overflowTopics = computed(() => this.deskTopics().slice(5));
   readonly hasMoreTopics = computed(() => this.overflowTopics().length > 0);
   readonly moreTopicCurrent = computed(() =>
-    this.overflowTopics().some((topic) => topic.id === this.selectedTopicState())
+    this.overflowTopics().some(
+      (topic) => topic.id === this.selectedTopicState(),
+    ),
   );
   readonly trendingTopics = computed(() => {
     const followed = new Set(this.reader()?.topicIds ?? []);
-    return trendingDesks(this.storiesState()).filter((topic) => !followed.has(topic.id));
+    return trendingDesks(this.storiesState()).filter(
+      (topic) => !followed.has(topic.id),
+    );
   });
 
   private readonly onScroll = (): void => {
@@ -177,7 +202,8 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     }
     const button = anchor.getBoundingClientRect();
     const frame = scroller.getBoundingClientRect();
-    const visible = button.bottom > frame.top + 4 && button.top < frame.bottom - 4;
+    const visible =
+      button.bottom > frame.top + 4 && button.top < frame.bottom - 4;
     if (!visible) {
       this.zone.run(() => this.closeMoreTopics());
       return;
@@ -232,8 +258,31 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     private zone: NgZone,
     private changeDetector: ChangeDetectorRef,
     private theme: ThemeService,
-    private accounts: AccountApiService
-  ) {}
+    private accounts: AccountApiService,
+    private storiesApi: StoryApiService,
+  ) {
+    effect((onCleanup) => {
+      const reader = this.accounts.account();
+      if (!reader) {
+        this.administratorState.set(false);
+        return;
+      }
+      const email = reader.email;
+      const sub = this.storiesApi.managementAccess().subscribe({
+        next: (access) => {
+          if (this.accounts.account()?.email === email) {
+            this.administratorState.set(access.signedIn && access.admin);
+          }
+        },
+        error: () => {
+          if (this.accounts.account()?.email === email) {
+            this.administratorState.set(false);
+          }
+        },
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+  }
 
   ngAfterViewInit(): void {
     const scroller = this.scrollEl?.nativeElement;
@@ -336,19 +385,22 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   }
 
   selectTopic(topic: Topic): void {
-    this.sectionChange.emit(topic.id === FOR_YOU_TOPIC_ID ? 'foryou' : 'briefing');
+    this.sectionChange.emit(
+      topic.id === FOR_YOU_TOPIC_ID ? 'foryou' : 'briefing',
+    );
     this.closeIfOverlay();
     if (
-      topic.id !== FOR_YOU_TOPIC_ID
-      && topic.id === this.selectedTopicState()
-      && this.selectedSubtopicState()
+      topic.id !== FOR_YOU_TOPIC_ID &&
+      topic.id === this.selectedTopicState() &&
+      this.selectedSubtopicState()
     ) {
       void this.router.navigate(['/'], { queryParams: { topic: topic.id } });
       return;
     }
-    const clear = topic.id === FOR_YOU_TOPIC_ID || topic.id === this.selectedTopicState();
+    const clear =
+      topic.id === FOR_YOU_TOPIC_ID || topic.id === this.selectedTopicState();
     void this.router.navigate(['/'], {
-      queryParams: clear ? {} : { topic: topic.id }
+      queryParams: clear ? {} : { topic: topic.id },
     });
   }
 
@@ -364,7 +416,10 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       void this.router.navigate(['/signup']);
       return;
     }
-    this.saveFollowedDesks(toggleFollowedTopicIds(reader.topicIds, topic.id), topic.id);
+    this.saveFollowedDesks(
+      toggleFollowedTopicIds(reader.topicIds, topic.id),
+      topic.id,
+    );
   }
 
   unfollowDesk(topic: Topic, event: Event): void {
@@ -373,7 +428,10 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     if (!reader) {
       return;
     }
-    this.saveFollowedDesks(toggleFollowedTopicIds(reader.topicIds, topic.id), topic.id);
+    this.saveFollowedDesks(
+      toggleFollowedTopicIds(reader.topicIds, topic.id),
+      topic.id,
+    );
   }
 
   goToAccount(): void {
@@ -416,7 +474,9 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       return;
     }
     const buttons = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('#more-topics-menu .more-topics-option')
+      document.querySelectorAll<HTMLButtonElement>(
+        '#more-topics-menu .more-topics-option',
+      ),
     );
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (index < 0) {
@@ -471,7 +531,9 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
       return;
     }
-    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.appearance-option'));
+    const buttons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.appearance-option'),
+    );
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (index < 0) {
       return;
@@ -511,7 +573,9 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
         return;
       }
       event.preventDefault();
-      this.sidebarWidth = clampSidebarWidth(Math.max(this.sidebarWidth, EXPANDED_MIN));
+      this.sidebarWidth = clampSidebarWidth(
+        Math.max(this.sidebarWidth, EXPANDED_MIN),
+      );
       this.collapsedChange.emit(false);
       this.persist(false);
       return;
@@ -548,7 +612,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       error: () => {
         this.followingId.set(null);
         this.changeDetector.markForCheck();
-      }
+      },
     });
   }
 
@@ -578,7 +642,9 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     if (!focusEntry) {
       return;
     }
-    const current = menu.querySelector<HTMLButtonElement>('[aria-current="true"]');
+    const current = menu.querySelector<HTMLButtonElement>(
+      '[aria-current="true"]',
+    );
     const first = menu.querySelector<HTMLButtonElement>('.more-topics-option');
     (current ?? first)?.focus();
   }
@@ -712,7 +778,10 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       return;
     }
     setTimeout(() => {
-      if ((!this.moreTopicsOpen && !this.appearanceOpen) || this.removeDocumentClick) {
+      if (
+        (!this.moreTopicsOpen && !this.appearanceOpen) ||
+        this.removeDocumentClick
+      ) {
         return;
       }
       this.zone.runOutsideAngular(() => {
@@ -720,13 +789,18 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
           this.zone.run(() => this.onDocumentClick(event));
         };
         document.addEventListener('click', handler);
-        this.removeDocumentClick = () => document.removeEventListener('click', handler);
+        this.removeDocumentClick = () =>
+          document.removeEventListener('click', handler);
       });
     });
   }
 
   private releaseDocumentClick(): void {
-    if (this.moreTopicsOpen || this.appearanceOpen || !this.removeDocumentClick) {
+    if (
+      this.moreTopicsOpen ||
+      this.appearanceOpen ||
+      !this.removeDocumentClick
+    ) {
       return;
     }
     this.removeDocumentClick();

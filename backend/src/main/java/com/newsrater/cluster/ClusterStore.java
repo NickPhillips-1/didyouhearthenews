@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -24,14 +25,16 @@ import org.springframework.stereotype.Component;
 public class ClusterStore {
 
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
-    public ClusterStore(JdbcTemplate jdbc) {
+    public ClusterStore(JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
+        this.events = events;
     }
 
     public List<Incoming> unlabeled() {
         return jdbc.query("""
-                SELECT a.article_key, a.canonical_url, a.publisher_code, f.headline, f.published_at
+                SELECT a.article_key, a.canonical_url, a.publisher_code, f.headline, f.published_at, f.updated_at
                 FROM ingest.fact_article f
                 JOIN ingest.dim_article a ON a.article_key = f.article_key
                 WHERE NOT EXISTS (
@@ -43,7 +46,125 @@ public class ClusterStore {
                 rs.getString("canonical_url"),
                 rs.getString("publisher_code"),
                 rs.getString("headline"),
-                instant(rs, "published_at")));
+                instant(rs, "published_at"),
+                instant(rs, "updated_at")));
+    }
+
+    /** URLs already stored on a briefing. Manual paste is not reclustered. */
+    public Set<String> publicUrls() {
+        return Set.copyOf(new LinkedHashSet<>(jdbc.queryForList(
+                "SELECT url FROM PUBLIC.fact_article WHERE url IS NOT NULL", String.class)));
+    }
+
+    public int correctionsSince(Instant since) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM cluster.fact_audit
+                WHERE action IN ('REJECT', 'SPLIT', 'REASSIGN')
+                  AND actor <> 'cluster'
+                  AND occurred_at >= ?
+                """, Integer.class, ts(since));
+        return count == null ? 0 : count;
+    }
+
+    public int automaticDecisionsSince(Instant since) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM cluster.fact_audit
+                WHERE action IN ('ASSIGN', 'CREATE')
+                  AND actor = 'cluster'
+                  AND occurred_at >= ?
+                """, Integer.class, ts(since));
+        return count == null ? 0 : count;
+    }
+
+    /** {@code reviewed} then {@code articles_seen}, summed over runs in the window. */
+    public long[] reviewTotals(Instant since) {
+        long[] totals = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(CAST(reviewed AS BIGINT)), 0),
+                       COALESCE(SUM(CAST(articles_seen AS BIGINT)), 0)
+                FROM cluster.fact_run
+                WHERE started_at >= ?
+                """, (rs, row) -> new long[] {rs.getLong(1), rs.getLong(2)}, ts(since));
+        return totals == null ? new long[] {0, 0} : totals;
+    }
+
+    public List<RecentDecision> recentDecisions() {
+        return jdbc.query("""
+                SELECT a.action,
+                       COALESCE(f.headline, feat.headline, a.detail, '') AS headline,
+                       a.occurred_at,
+                       m.veto,
+                       COALESCE(feat.object_tokens, '') AS object_tokens,
+                       COALESCE(s.title, e.core_headline) AS candidate_title,
+                       feat.action_lemma,
+                       m.object_score,
+                       m.cosine,
+                       m.entity_score,
+                       m.time_score,
+                       m.lemma_score,
+                       m.place_score
+                FROM cluster.fact_audit a
+                LEFT JOIN ingest.fact_article f ON f.article_key = a.article_key
+                LEFT JOIN cluster.fact_membership m ON m.article_key = a.article_key
+                LEFT JOIN cluster.fact_feature feat
+                  ON feat.article_key = a.article_key AND feat.embedder_version = ?
+                LEFT JOIN cluster.dim_event e ON e.event_key = COALESCE(m.event_key, a.event_key)
+                LEFT JOIN PUBLIC.dim_story s ON s.story_key = e.story_key
+                WHERE a.action IN ('CREATE', 'ASSIGN', 'REVIEW', 'DEDUPE', 'REJECT', 'SPLIT', 'REASSIGN')
+                ORDER BY a.occurred_at DESC, a.audit_key DESC
+                FETCH FIRST 20 ROWS ONLY
+                """, (rs, row) -> new RecentDecision(
+                rs.getString("action"),
+                rs.getString("headline"),
+                instant(rs, "occurred_at"),
+                rs.getString("veto"),
+                rs.getString("object_tokens"),
+                rs.getString("candidate_title"),
+                rs.getString("action_lemma"),
+                score(rs, "object_score"),
+                score(rs, "cosine"),
+                score(rs, "entity_score"),
+                score(rs, "time_score"),
+                score(rs, "lemma_score"),
+                score(rs, "place_score")), Embedder.VERSION);
+    }
+
+    public List<WatchRun> recentRuns() {
+        return jdbc.query("""
+                SELECT started_at, articles_seen, cache_hits, candidates_scored,
+                       assigned, created, reviewed, elapsed_ms
+                FROM cluster.fact_run
+                ORDER BY started_at DESC, run_key DESC
+                FETCH FIRST 12 ROWS ONLY
+                """, (rs, row) -> new WatchRun(
+                instant(rs, "started_at"),
+                rs.getInt("articles_seen"),
+                rs.getInt("cache_hits"),
+                rs.getInt("candidates_scored"),
+                rs.getInt("assigned"),
+                rs.getInt("created"),
+                rs.getInt("reviewed"),
+                rs.getLong("elapsed_ms")));
+    }
+
+    /** Runs in the window, oldest first, capped so the chart stays readable. */
+    public List<WatchRun> chartRuns(Instant since) {
+        List<WatchRun> newest = jdbc.query("""
+                SELECT started_at, articles_seen, cache_hits, candidates_scored,
+                       assigned, created, reviewed, elapsed_ms
+                FROM cluster.fact_run
+                WHERE started_at >= ?
+                ORDER BY started_at DESC, run_key DESC
+                FETCH FIRST 300 ROWS ONLY
+                """, (rs, row) -> new WatchRun(
+                instant(rs, "started_at"),
+                rs.getInt("articles_seen"),
+                rs.getInt("cache_hits"),
+                rs.getInt("candidates_scored"),
+                rs.getInt("assigned"),
+                rs.getInt("created"),
+                rs.getInt("reviewed"),
+                rs.getLong("elapsed_ms")), ts(since));
+        return newest.reversed();
     }
 
     public List<Revoked> revoked() {
@@ -450,11 +571,77 @@ public class ClusterStore {
                 state, actor, articleKey);
     }
 
-    public void audit(String action, Long eventKey, Long articleKey, String actor, String detail) {
-        jdbc.update("""
-                INSERT INTO cluster.fact_audit (action, event_key, article_key, actor, detail, occurred_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, action, eventKey, articleKey, actor == null ? "cluster" : actor, cap(detail), ts(Instant.now()));
+    public long audit(String action, Long eventKey, Long articleKey, String actor, String detail) {
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement("""
+                    INSERT INTO cluster.fact_audit (action, event_key, article_key, actor, detail, occurred_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, new String[] {"audit_key"});
+            ps.setString(1, action);
+            if (eventKey == null) {
+                ps.setNull(2, Types.BIGINT);
+            } else {
+                ps.setLong(2, eventKey);
+            }
+            if (articleKey == null) {
+                ps.setNull(3, Types.BIGINT);
+            } else {
+                ps.setLong(3, articleKey);
+            }
+            ps.setString(4, actor == null ? "cluster" : actor);
+            ps.setString(5, cap(detail));
+            ps.setObject(6, offset(Instant.now()));
+            return ps;
+        }, keys);
+        Number key = keys.getKey();
+        long auditKey = key == null ? 0L : key.longValue();
+        events.publishEvent(new ClusterNoted(auditKey, action));
+        return auditKey;
+    }
+
+    public void insertTraces(long articleKey, Long createdEventKey, ClusterTrace traced, long elapsedMs) {
+        ClusterDecision decision = traced.decision();
+        Long chosenEvent = decision.kind() == ClusterDecision.Kind.CREATE ? createdEventKey : decision.eventKey();
+        insertTrace(
+                articleKey, chosenEvent, 0, true, decision.scores(), 0, false,
+                decision.kind() == ClusterDecision.Kind.ASSIGN,
+                decision.kind() == ClusterDecision.Kind.REVIEW,
+                decision.veto(), decision.duplicate(), elapsedMs);
+        for (ClusterCandidate candidate : traced.candidates()) {
+            insertTrace(
+                    articleKey, candidate.eventKey(), candidate.rank(), candidate.chosen(), candidate.scores(),
+                    candidate.contentOverlap(), candidate.identical(), candidate.assign(), candidate.hold(),
+                    candidate.veto(), candidate.duplicate(), null);
+        }
+    }
+
+    public Long storyKey(long eventKey) {
+        List<Long> keys = jdbc.query(
+                "SELECT story_key FROM cluster.dim_event WHERE event_key = ?",
+                (rs, row) -> nullableLong(rs, "story_key"),
+                eventKey);
+        return keys.isEmpty() ? null : keys.get(0);
+    }
+
+    public Long eventForStory(long storyKey) {
+        List<Long> keys = jdbc.query(
+                "SELECT event_key FROM cluster.dim_event WHERE story_key = ?",
+                (rs, row) -> rs.getLong(1),
+                storyKey);
+        return keys.isEmpty() ? null : keys.get(0);
+    }
+
+    public long memberVersion(long eventKey) {
+        Long version = jdbc.queryForObject(
+                "SELECT member_version FROM cluster.dim_event WHERE event_key = ?", Long.class, eventKey);
+        return version == null ? 0L : version;
+    }
+
+    public String canonicalUrl(long articleKey) {
+        List<String> urls = jdbc.queryForList(
+                "SELECT canonical_url FROM ingest.dim_article WHERE article_key = ?", String.class, articleKey);
+        return urls.isEmpty() ? null : urls.get(0);
     }
 
     public void insertRun(int seen, int cacheHits, int scored, int assigned, int created, int reviewed, long elapsedMs) {
@@ -630,6 +817,79 @@ public class ClusterStore {
         return value == null ? null : value.toInstant();
     }
 
+    private static double score(ResultSet rs, String column) throws SQLException {
+        double value = rs.getDouble(column);
+        return rs.wasNull() ? 0d : value;
+    }
+
+    private void insertTrace(
+            long articleKey,
+            Long eventKey,
+            int rank,
+            boolean chosen,
+            ClusterScores scores,
+            int contentOverlap,
+            boolean identical,
+            boolean assign,
+            boolean hold,
+            String veto,
+            boolean duplicate,
+            Long elapsedMs) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_trace (
+                    article_key, event_key, rank_no, chosen, object_score, cosine, entity_score, time_score,
+                    lemma_score, place_score, content_overlap, identical, assign_match, hold_match, veto,
+                    duplicate_match, elapsed_ms, occurred_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                articleKey,
+                eventKey,
+                rank,
+                chosen,
+                scores.objectScore(),
+                scores.cosine(),
+                scores.entityScore(),
+                scores.timeScore(),
+                scores.lemmaScore(),
+                scores.placeScore(),
+                contentOverlap,
+                identical,
+                assign,
+                hold,
+                veto,
+                duplicate,
+                elapsedMs,
+                ts(Instant.now()));
+    }
+
+    public void insertDistribution(
+            Long eventKey,
+            Long storyKey,
+            Long memberVersion,
+            int left,
+            int leanLeft,
+            int center,
+            int leanRight,
+            int right,
+            int untracked,
+            int tracked,
+            int leftPct,
+            int centerPct,
+            int rightPct,
+            String reason,
+            Long articleKey,
+            String outletBias) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_distribution (
+                    event_key, story_key, member_version, left_count, lean_left_count, center_count,
+                    lean_right_count, right_count, untracked_count, tracked_total, left_pct, center_pct,
+                    right_pct, reason_code, article_key, outlet_bias, occurred_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                eventKey, storyKey, memberVersion, left, leanLeft, center, leanRight, right, untracked,
+                tracked, leftPct, centerPct, rightPct, reason, articleKey, outletBias, ts(Instant.now()));
+    }
+
     private static SqlParameterValue ts(Instant instant) {
         return new SqlParameterValue(Types.TIMESTAMP_WITH_TIMEZONE, offset(instant));
     }
@@ -638,7 +898,35 @@ public class ClusterStore {
         return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
-    public record Incoming(long articleKey, String url, String publisherCode, String headline, Instant publishedAt) {
+    public record Incoming(
+            long articleKey, String url, String publisherCode, String headline, Instant publishedAt, Instant updatedAt) {
+    }
+
+    public record RecentDecision(
+            String action,
+            String headline,
+            Instant occurredAt,
+            String veto,
+            String objectTokens,
+            String candidateTitle,
+            String lemma,
+            double objectScore,
+            double cosine,
+            double entityScore,
+            double timeScore,
+            double lemmaScore,
+            double placeScore) {
+    }
+
+    public record WatchRun(
+            Instant startedAt,
+            int seen,
+            int cacheHits,
+            int scored,
+            int assigned,
+            int created,
+            int reviewed,
+            long elapsedMs) {
     }
 
     private record MissingPhoto(long articleKey, String imageUrl) {

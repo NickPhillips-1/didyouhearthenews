@@ -67,6 +67,8 @@ Constructor injection. No field `@Autowired`.
 
 `AccountController` at `/api/account` calls `AccountService` only. `GET /me` is 204 when the session is anonymous or the row is gone. Signup and login set a session. `PUT /onboarding` and `POST /finish` require that session. Errors are JSON `{ "message": string }`. `AccountDto` matches `Account` in `models.ts`: `email`, `onboarding`, `topicIds`.
 
+`ClusterController` at `/api/cluster` serves the review queue and `GET /api/cluster/watch` for an administrator session. A reader receives 403. `ClusterWatchDto` matches `ClusterWatch`: `enabled`, `lagAlert`, `driftAlert`, `unlabeled`, `oldestLagMs`, `corrections`, `decisions`, `correctionRate`, `reviewRate`, `recent`. A decision is `action`, `headline`, `occurredAt`. `ClusterWatchService` computes the snapshot. After ingest commits, `ClusterPipeline` calls `run()` when `news-rater.flags.cluster` is on. `news-rater.flags.management-writes` gates approve, reject, merge, split, and reassign. The actor is the account email.
+
 `urls` is a JSON array. Each string may contain newline-separated URLs; `StoryService` splits, trims, and de-dupes.
 
 ### Response shapes

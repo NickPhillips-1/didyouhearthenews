@@ -14,13 +14,19 @@ public class ClusterPublisher {
 
     private final ClusterStore store;
     private final StoryService stories;
+    private final DistributionRecorder distributions;
 
-    public ClusterPublisher(ClusterStore store, StoryService stories) {
+    public ClusterPublisher(ClusterStore store, StoryService stories, DistributionRecorder distributions) {
         this.store = store;
         this.stories = stories;
+        this.distributions = distributions;
     }
 
     public void publish(long eventKey) {
+        publish(eventKey, "PUBLISH", null);
+    }
+
+    public void publish(long eventKey, String reason, Long articleKey) {
         ClusterStore.PublishSnapshot snapshot = store.loadPublish(eventKey);
         if (snapshot == null) {
             return;
@@ -44,9 +50,11 @@ public class ClusterPublisher {
         ClusterStore.EventHeader header = snapshot.header();
         if (counted.isEmpty()) {
             if (header.storyKey() != null) {
+                Long storyKey = header.storyKey();
                 store.clearStory(eventKey);
-                stories.syncClustered(header.storyKey(), header.coreHeadline(), null, List.of());
+                stories.syncClustered(storyKey, header.coreHeadline(), null, List.of());
                 store.audit("UNPUBLISH", eventKey, header.coreArticleKey(), "cluster", "no approved article remains");
+                distributions.recordStory(storyKey, eventKey, reason, articleKey, null);
             }
             return;
         }
@@ -71,6 +79,7 @@ public class ClusterPublisher {
         }
         Long storyKey = stories.syncClustered(header.storyKey(), title, overview, headlines);
         store.setStoryKey(eventKey, storyKey);
+        distributions.record(eventKey, reason, articleKey);
     }
 
     private static String title(ClusterStore.EventHeader header, List<ClusterStore.PublishArticle> counted) {

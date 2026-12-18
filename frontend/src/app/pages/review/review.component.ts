@@ -1,11 +1,12 @@
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ClusterReview } from '../../models';
 import { StoryApiService } from '../../story-api.service';
 
 @Component({
   selector: 'app-review',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './review.component.html',
   styleUrl: './review.component.css',
 })
@@ -18,15 +19,19 @@ export class ReviewComponent implements OnInit {
   splitEventId: number | null = null;
   splitArticleKeys = '';
   reviewing = false;
+  writesEnabled = false;
 
   constructor(private api: StoryApiService) {}
 
   ngOnInit(): void {
+    this.api.managementAccess().subscribe((access) => {
+      this.writesEnabled = access.admin && access.writesEnabled;
+    });
     this.reload();
   }
 
   reviewAll(): void {
-    if (this.reviewing || this.items.length === 0) {
+    if (this.reviewing || this.items.length === 0 || !this.writesEnabled) {
       return;
     }
     const confirmed = confirm('Reject every article waiting for review? They stay off those stories.');
