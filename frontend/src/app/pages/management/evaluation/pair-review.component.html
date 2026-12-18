@@ -1,0 +1,89 @@
+<section class="pair" aria-labelledby="pair-heading">
+  <div class="m-section-head">
+    <h2 class="m-section-title" id="pair-heading">Today's accuracy check</h2>
+  </div>
+
+  @if (loading() && !batch()) {
+    <app-mgmt-skeleton [rows]="4" />
+  } @else if (error() && !batch()) {
+    <app-mgmt-error title="Today's pairs couldn't load." [error]="error()" (retry)="retry()" />
+  } @else if (batch(); as batch) {
+    @if (progress(); as progress) {
+      <p class="m-small m-muted" aria-live="polite">{{ progress }}</p>
+    }
+    @if (statusText(); as status) {
+      <app-mgmt-empty [title]="status" message="Accuracy is measured only from pairs you have answered." />
+    } @else if (current(); as pair) {
+      <div class="pair-columns" id="pair-current" tabindex="-1">
+        @for (which of ['left', 'right']; track which) {
+          @let side = sideOf(pair, which === 'left' ? 'left' : 'right');
+          <article class="pair-side">
+            <p class="m-xs m-muted">{{ side.kind }}</p>
+            <h3 class="m-headline">{{ side.headline }}</h3>
+            <p class="m-small">
+              @if (side.source) {
+                <span>{{ side.source }}</span>
+              }
+              @if (side.lean) {
+                <span class="m-muted"> · {{ side.lean }}</span>
+              }
+            </p>
+            @if (side.url) {
+              <a class="m-link m-small" [href]="side.url" target="_blank" rel="noopener">Original article</a>
+            }
+          </article>
+        }
+      </div>
+      <p class="pair-question" id="pair-question" tabindex="-1">{{ question }}</p>
+      <div class="pair-actions" role="group" [attr.aria-label]="question">
+        @for (answer of answers; track answer) {
+          <button type="button" class="m-button" [class.m-button--primary]="answer === 'SAME'" [disabled]="saving()" (click)="choose(answer)">
+            {{ answerLabels[answer] }}
+          </button>
+        }
+      </div>
+      <p class="m-xs m-muted">Y yes, N no, U I'm not sure.</p>
+    } @else {
+      <app-mgmt-empty title="You've answered today's pairs." message="New pairs are prepared each day." />
+    }
+
+    @if (revealText(); as reveal) {
+      <p class="m-note" role="status">{{ reveal }}</p>
+      <app-mgmt-technical summary="View technical details">
+        <ul class="m-list">
+          @for (line of revealDetails(); track line) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </app-mgmt-technical>
+    }
+    @if (notice(); as notice) {
+      <p class="m-note" role="status">{{ notice }}</p>
+    }
+    @if (error() && batch) {
+      <app-mgmt-error title="That answer couldn't be saved." [error]="error()" (retry)="retry()" />
+    }
+  }
+
+  @if (showSettings() && settings(); as settings) {
+    <form class="pair-settings" (submit)="$event.preventDefault(); saveSettings()">
+      <div class="m-field">
+        <label for="pair-daily">Pairs to review each day</label>
+        <input
+          id="pair-daily"
+          class="m-input"
+          type="number"
+          [min]="settings.minimumDailyPairs"
+          [max]="settings.maximumDailyPairs"
+          [value]="dailyPairs()"
+          (input)="onDailyInput($event)"
+        />
+      </div>
+      <p class="m-xs m-muted">Between {{ settings.minimumDailyPairs }} and {{ settings.maximumDailyPairs }}. {{ settings.minimumReviews }} reviews are needed before accuracy is shown.</p>
+      <button type="submit" class="m-button">Save</button>
+      @if (settingsNote(); as note) {
+        <p class="m-small" role="status">{{ note }}</p>
+      }
+    </form>
+  }
+</section>

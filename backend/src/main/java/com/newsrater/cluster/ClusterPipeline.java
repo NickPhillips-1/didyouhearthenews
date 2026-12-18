@@ -74,6 +74,11 @@ public class ClusterPipeline {
         }
     }
 
+    /** True while a pass is running in this process. */
+    public boolean running() {
+        return passLock.isLocked();
+    }
+
     /** Runs a pass, or asks the pass already running to go once more. */
     public void run() {
         while (true) {
@@ -157,6 +162,13 @@ public class ClusterPipeline {
     }
 
     private void process(ClusterStore.Incoming row, int[] counts) {
+        // The unlabeled list is read outside this transaction. If anything labelled the headline in
+        // between, inserting its features again would break uq_feature_article_version, and because the
+        // commit hook runs inside the collection call, that exception used to close a collection run as
+        // failed even though its page had committed. One decision per headline, whoever asks for it.
+        if (store.hasMembership(row.articleKey())) {
+            return;
+        }
         counts[0]++;
         long started = System.nanoTime();
         if (row.headline() == null || row.headline().isBlank() || row.url() == null || row.url().isBlank()) {

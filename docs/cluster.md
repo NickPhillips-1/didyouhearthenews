@@ -38,11 +38,11 @@ One local hash per new headline. The vector is cached on the content hash. There
 
 After `IngestPageWriter.apply` commits, it publishes `IngestPageApplied`. Ingest does not import `com.newsrater.cluster`. `ClusterPipeline` listens after that commit and calls `run()` when `news-rater.flags.cluster` is on. The 60-second poll stays as catch-up. `run()` skips a row that already has a membership.
 
-`/management?tab=clustering` is where an administrator watches clustering. It polls the management snapshot. It is not on the home page. An anonymous visit goes to login. A reader who is not an administrator sees "Administrators only."
+An administrator watches clustering on Algorithm performance and on the Article grouping row of System health. `/management?tab=clustering` redirects to Stories. It is not on the home page. An anonymous visit goes to login. A reader who is not an administrator sees "Administrators only." `GET /api/cluster/watch` still returns the lag and drift snapshot for the log.
 
 Lag is the oldest ingest row the pipeline is still supposed to cluster. Age uses `ingest.fact_article.updated_at`. A URL already on a pasted story stays unlabeled and is left out of that wait, as is a blank headline or URL. The alert is `news-rater.cluster.lag-alert` (default 2 minutes) while the flag is on.
 
-Assignment drift over `news-rater.cluster.drift-window` (default 24 hours) counts `REJECT`, `SPLIT`, and `REASSIGN` by an actor other than `cluster`, divided by automatic `ASSIGN` and `CREATE`. It alerts above `news-rater.cluster.drift-rate` (default 0.15) once there are at least `news-rater.cluster.drift-min-decisions` (default 20). Approve and merge stay out of the numerator. The review rate from `cluster.fact_run` is on the snapshot and does not alert.
+Assignment drift over `news-rater.cluster.drift-window` (default 24 hours) counts `cluster.fact_correction` rows with `grouping_correction = TRUE` and no `reversed_at`, divided by automatic `ASSIGN` and `CREATE`. It alerts above `news-rater.cluster.drift-rate` (default 0.15) once there are at least `news-rater.cluster.drift-min-decisions` (default 20). Approving or rejecting a held article stays out of the numerator. The review rate from `cluster.fact_run` is on the snapshot and does not alert. The longer comparison, with baselines and verified accuracy, is the monitoring job in [cluster-watch.md](cluster-watch.md).
 
 The process logs a warning when an alert starts and a clear line when it ends:
 

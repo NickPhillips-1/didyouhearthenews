@@ -1,0 +1,137 @@
+<div class="mgmt-page">
+  <app-mgmt-page-header title="Needs review" description="Check articles and stories that may need a correction." />
+
+  <div class="m-tabs" role="tablist" aria-label="Review categories">
+    @for (tab of filters(); track tab.category) {
+      <button type="button" class="m-tab" role="tab" [attr.aria-selected]="tab.selected" (click)="select(tab.category)">
+        {{ tab.label }}
+        @if (tab.count) {
+          <span class="m-tag">{{ tab.count }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  @if (query().category === 'daily') {
+    <app-mgmt-pair-review [showSettings]="true" />
+  } @else if (error() && !items()) {
+    <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+  } @else if (!items()) {
+    <app-mgmt-skeleton [rows]="6" />
+  } @else if (view(); as item) {
+    <section aria-labelledby="nr-current">
+      @if (progress(); as progress) {
+        <p class="m-small m-muted" aria-live="polite">{{ progress }}</p>
+      }
+      <p class="m-small m-muted">{{ item.about }}</p>
+      <div class="nr-pair" id="nr-current" tabindex="-1">
+        <article class="nr-side">
+          <p class="m-xs m-muted">{{ item.left.kind }}</p>
+          <h2 class="m-headline">{{ item.left.headline }}</h2>
+          <p class="m-small">
+            @if (item.left.source) {
+              <span>{{ item.left.source }}</span>
+            }
+            @if (item.left.lean) {
+              <span class="m-muted"> · {{ item.left.lean }}</span>
+            }
+            @if (item.left.extra) {
+              <span class="m-muted"> · {{ item.left.extra }}</span>
+            }
+          </p>
+          @if (item.item.left.publishedAt) {
+            <p class="m-xs m-muted">
+              <time [attr.datetime]="item.item.left.publishedAt" [attr.title]="item.item.left.publishedAt | exactTime">{{ item.item.left.publishedAt | ago: live.now() }}</time>
+            </p>
+          }
+          @if (item.left.url) {
+            <a class="m-link m-small" [href]="item.left.url" target="_blank" rel="noopener">Original article</a>
+          }
+          @if (item.left.storyRef) {
+            <a class="m-link m-small" [routerLink]="['/management/stories', item.left.storyRef]">Open story</a>
+          }
+        </article>
+        @if (item.right; as right) {
+          <article class="nr-side">
+            <p class="m-xs m-muted">{{ right.kind }}</p>
+            <h2 class="m-headline">{{ right.headline }}</h2>
+            <p class="m-small">
+              @if (right.source) {
+                <span>{{ right.source }}</span>
+              }
+              @if (right.lean) {
+                <span class="m-muted"> · {{ right.lean }}</span>
+              }
+              @if (right.extra) {
+                <span class="m-muted"> · {{ right.extra }}</span>
+              }
+            </p>
+            @if (item.item.right?.publishedAt) {
+              <p class="m-xs m-muted">
+                <time [attr.datetime]="item.item.right!.publishedAt" [attr.title]="item.item.right!.publishedAt | exactTime">{{ item.item.right!.publishedAt | ago: live.now() }}</time>
+              </p>
+            }
+            @if (right.url) {
+              <a class="m-link m-small" [href]="right.url" target="_blank" rel="noopener">Original article</a>
+            }
+            @if (right.storyRef) {
+              <a class="m-link m-small" [routerLink]="['/management/stories', right.storyRef]">Open story</a>
+            }
+          </article>
+        }
+      </div>
+
+      <p><strong>Why it was flagged.</strong> {{ item.why }}</p>
+      @if (item.shared) {
+        <p class="m-small">{{ item.shared }}</p>
+      }
+      @if (item.previous) {
+        <p class="m-small m-muted">{{ item.previous }}</p>
+      }
+      @if (item.guidance) {
+        <p class="m-note">{{ item.guidance }}</p>
+      }
+      @if (item.sourceLink) {
+        <a class="m-button" [routerLink]="item.sourceLink">Open this news source</a>
+      }
+
+      @if (item.answers.length > 0) {
+        <div class="nr-actions" role="group" aria-label="Your answer">
+          @for (choice of item.answers; track choice.answer) {
+            <button type="button" class="m-button" [class.m-button--primary]="choice.answer === 'BELONG_TOGETHER' || choice.answer === 'APPROVE'" [disabled]="choice.blocked || saving()" [attr.title]="choice.title" (click)="answer(choice.answer)">
+              {{ choice.label }}
+            </button>
+          }
+          <button type="button" class="m-button" [disabled]="saving()" (click)="reviewLater()">{{ later }}</button>
+        </div>
+        @if (item.readOnly) {
+          <p class="m-small m-muted">Read-only mode is on. You can save “I'm not sure”, but changes to the website are turned off.</p>
+        }
+        <p class="m-xs m-muted">Y or A to keep them together, N or R to separate them, U if you're not sure, L to review later, J and K to move.</p>
+      }
+
+      @if (notice(); as notice) {
+        <p class="m-note" role="status">{{ notice }}</p>
+      }
+      @if (error()) {
+        <app-mgmt-error title="That answer couldn't be saved." [error]="error()" (retry)="load()" />
+      }
+
+      @if (item.scores.length > 0) {
+        <app-mgmt-technical>
+          <ul class="m-list">
+            @for (line of item.scores; track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        </app-mgmt-technical>
+      }
+
+      @if (cursor()) {
+        <button type="button" class="m-button" [disabled]="loading()" (click)="loadMore()">Load more</button>
+      }
+    </section>
+  } @else {
+    <app-mgmt-empty title="Nothing needs review." message="No articles are waiting for review." />
+  }
+</div>

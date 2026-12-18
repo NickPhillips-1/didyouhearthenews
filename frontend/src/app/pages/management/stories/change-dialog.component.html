@@ -1,0 +1,94 @@
+<div class="m-backdrop" (click)="refocus($event)">
+  <div
+    #dialog
+    class="m-dialog cd"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
+    [attr.aria-labelledby]="id + '-title'"
+    (keydown)="onKeydown($event)"
+  >
+    <h2 class="m-section-title" [id]="id + '-title'">{{ title() }}</h2>
+
+    @if (previewError(); as problem) {
+      <p role="alert">{{ problem }}</p>
+      <div class="cd-buttons">
+        <button type="button" class="m-button" (click)="loadPreview()">Try again</button>
+        <button type="button" class="m-button m-button--quiet" (click)="close()">Close</button>
+      </div>
+    } @else if (!preview()) {
+      <app-mgmt-skeleton [rows]="5" />
+      <div class="cd-buttons">
+        <button type="button" class="m-button m-button--quiet" (click)="close()">Cancel</button>
+      </div>
+    } @else if (blocked(); as reason) {
+      <p class="m-note" data-tone="warn" role="alert">{{ reason }}</p>
+      <div class="cd-buttons">
+        <button type="button" class="m-button" (click)="close()">Close</button>
+      </div>
+    } @else {
+      <section class="cd-impact" [attr.aria-labelledby]="id + '-impact'">
+        <h3 class="m-subtitle" [id]="id + '-impact'">What will change on the website</h3>
+        <p class="cd-visible">{{ visibility() }}</p>
+        @for (impact of impacts(); track impact.key) {
+          <div class="cd-story">
+            <p class="cd-story-title">{{ impact.title }}</p>
+            <dl class="m-kv">
+              @if (impact.headline) {
+                <dt>Headline</dt>&ngsp;<dd>{{ impact.headline }}</dd>
+              }
+              <dt>Status</dt>&ngsp;<dd>{{ impact.status }}</dd>
+              <dt>Articles</dt>&ngsp;<dd>{{ impact.articles }}</dd>
+              <dt>News sources</dt>&ngsp;<dd>{{ impact.sources }}</dd>
+              @if (impact.added) {
+                <dt>News sources added</dt>&ngsp;<dd>{{ impact.added }}</dd>
+              }
+              @if (impact.removed) {
+                <dt>News sources removed</dt>&ngsp;<dd>{{ impact.removed }}</dd>
+              }
+            </dl>
+            <div class="cd-bars">
+              <div class="cd-bar">
+                <p class="m-xs m-muted">Now</p>
+                @if (impact.now.rated) {
+                  <app-bias-bar [distribution]="impact.now.distribution" [compact]="true" [articleLine]="true" />
+                } @else {
+                  <p class="m-small">No ratings</p>
+                }
+                <p class="m-xs m-muted cd-counts">{{ impact.now.counts }}</p>
+              </div>
+              <div class="cd-bar">
+                <p class="m-xs m-muted">After this change</p>
+                @if (impact.after.rated) {
+                  <app-bias-bar [distribution]="impact.after.distribution" [compact]="true" [articleLine]="true" />
+                } @else {
+                  <p class="m-small">No ratings</p>
+                }
+                <p class="m-xs m-muted cd-counts">{{ impact.after.counts }}</p>
+              </div>
+            </div>
+          </div>
+        }
+      </section>
+
+      <form class="cd-form" (submit)="apply($event)">
+        @if (!writable()) {
+          <p class="m-note" role="note"><strong>{{ readOnlyTitle }}.</strong>&ngsp;{{ readOnlyNote }}</p>
+        }
+        <div class="m-field">
+          <label [for]="id + '-reason'">Why are you making this change?</label>
+          <textarea [id]="id + '-reason'" class="m-textarea" required [value]="reason()" (input)="onReason($event)"></textarea>
+        </div>
+        @if (applyError(); as problem) {
+          <p class="cd-error" role="alert">{{ problem }}</p>
+        }
+        <div class="cd-buttons">
+          <button type="submit" class="m-button m-button--primary" [disabled]="!canApply()">
+            {{ applying() ? 'Applying…' : 'Apply change' }}
+          </button>
+          <button type="button" class="m-button m-button--quiet" (click)="close()">Cancel</button>
+        </div>
+      </form>
+    }
+  </div>
+</div>

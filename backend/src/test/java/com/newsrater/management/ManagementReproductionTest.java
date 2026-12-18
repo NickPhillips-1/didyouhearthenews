@@ -65,12 +65,16 @@ class ManagementReproductionTest {
 
     private final ObjectMapper json = new ObjectMapper();
 
+    @Autowired
+    private ManagementIndex index;
+
     private ManagementFixtures fixtures;
 
     @BeforeEach
     void setUp() {
         fixtures = new ManagementFixtures(jdbc);
         fixtures.clean();
+        index.changed();
         flags.setCluster(false);
         flags.setManagementWrites(false);
     }

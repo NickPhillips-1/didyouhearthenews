@@ -426,6 +426,7 @@ public class ManagementIndex {
         private final Map<String, Entry> byRef = new HashMap<>();
         private final Map<Long, Entry> byStory = new HashMap<>();
         private final Map<Long, Entry> byEvent = new HashMap<>();
+        private final Map<String, PublicArticle> publicByUrl = new HashMap<>();
         private final Map<String, Bias> proposals;
         private final Map<String, OutletRow> outlets;
         private final SourceIdentity.Directory directory;
@@ -448,7 +449,21 @@ public class ManagementIndex {
                 if (entry.eventKey() != null) {
                     byEvent.putIfAbsent(entry.eventKey(), entry);
                 }
+                for (PublicArticle article : entry.articles()) {
+                    publicByUrl.putIfAbsent(article.url(), article);
+                }
             }
+        }
+
+        /** The news source name of an article: the public article's source, else the website's publisher. */
+        public String sourceName(Article article) {
+            PublicArticle shown = article.getUrl() == null ? null : publicByUrl.get(article.getUrl());
+            if (shown != null) {
+                return shown.sourceName();
+            }
+            String identity = directory.identity(null, article.getUrl(), article.getDomain(), null);
+            String outletName = article.getOutlet() == null ? null : article.getOutlet().getName();
+            return directory.name(identity, outletName, article.getDomain());
         }
 
         public Instant builtAt() {

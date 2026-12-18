@@ -1,0 +1,26 @@
+.ns-detail {
+  display: grid;
+  gap: 1rem;
+}
+
+.ns-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ns-detail h2 {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+}
+
+.ns-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

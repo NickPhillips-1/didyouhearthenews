@@ -1,0 +1,72 @@
+<div class="mgmt-page">
+  <app-mgmt-page-header title="System health" description="Check whether article collection, grouping, and publishing are working properly." />
+
+  @if (error() && !health()) {
+    <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+  } @else if (loading() && !health()) {
+    <app-mgmt-skeleton [rows]="8" />
+  } @else {
+    @if (health()?.asOf; as asOf) {
+      <p class="m-small m-muted">
+        Checked
+        <time [attr.datetime]="asOf" [attr.title]="asOf | exactTime">{{ asOf | ago: live.now() }}</time>
+      </p>
+    }
+    <ul class="hl-list">
+      @for (row of rows(); track row.code) {
+        <li class="hl-row">
+          <div class="hl-head">
+            <h2 class="m-subtitle">{{ row.label }}</h2>
+            <app-mgmt-status [label]="row.status" [tone]="row.tone" />
+          </div>
+          <p class="m-small m-muted">{{ row.explanation }}</p>
+          <dl class="hl-facts">
+            <div>
+              <dt>Last successful update</dt>
+              <dd>
+                @if (row.updated) {
+                  <time [attr.datetime]="row.updated" [attr.title]="row.updated | exactTime">{{ row.updated | ago: live.now() }}</time>
+                } @else {
+                  Not recorded
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Completed tasks</dt>
+              <dd>{{ row.completed }}</dd>
+            </div>
+            <div>
+              <dt>Failed tasks</dt>
+              <dd>{{ row.failed }}</dd>
+            </div>
+            <div>
+              <dt>Items waiting</dt>
+              <dd>{{ row.waiting }}</dd>
+            </div>
+            <div>
+              <dt>Average time</dt>
+              <dd>{{ row.average }}</dd>
+            </div>
+          </dl>
+          <p class="m-small">{{ row.errorSummary }}</p>
+          @if (row.errors.length > 0 || row.technical) {
+            <app-mgmt-technical>
+              @for (problem of row.errors; track problem.at) {
+                <p class="m-small">
+                  <time [attr.datetime]="problem.at" [attr.title]="problem.at | exactTime">{{ problem.at | ago: live.now() }}</time>
+                  · {{ problem.summary }}
+                </p>
+                @if (problem.technical) {
+                  <pre class="m-code">{{ problem.technical }}</pre>
+                }
+              }
+              @if (row.technical) {
+                <pre class="m-code">{{ row.technical }}</pre>
+              }
+            </app-mgmt-technical>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

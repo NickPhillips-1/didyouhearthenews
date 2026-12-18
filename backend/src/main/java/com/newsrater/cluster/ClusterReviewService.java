@@ -123,21 +123,34 @@ public class ClusterReviewService {
         return true;
     }
 
-    /** Puts a rejected or held article back to waiting, with the step's original hold reason. */
+    /**
+     * Puts a membership back to the group and state it had before an administrator's change (undo).
+     * A waiting row gets its hold reason back. Both groups are published again.
+     */
     @Transactional
-    public boolean restorePending(long membershipId, long eventKey, String veto, String actor) {
+    public boolean restore(long membershipId, long eventKey, String state, String veto, Long duplicateOf,
+                           String actor) {
         Optional<ClusterStore.Membership> found = store.membership(membershipId);
-        if (found.isEmpty()) {
+        if (found.isEmpty() || store.loadEvent(eventKey) == null) {
             return false;
         }
         ClusterStore.Membership membership = found.get();
         Long previous = membership.eventKey();
-        store.updateMembership(membershipId, eventKey, "PENDING", ClusterScores.zeros(), veto, actor, null, List.of());
-        store.audit("REVIEW", eventKey, membership.articleKey(), actor, veto, membership.state(), previous);
-        if (previous != null && previous != eventKey) {
-            publisher.publish(previous, "REVIEW", membership.articleKey());
+        store.updateMembership(membershipId, eventKey, state, ClusterScores.zeros(),
+                "PENDING".equals(state) ? veto : null, actor, "APPROVED".equals(state) ? duplicateOf : null, List.of());
+        String action = switch (state) {
+            case "PENDING" -> "REVIEW";
+            case "REJECTED" -> "REJECT";
+            default -> "REASSIGN";
+        };
+        store.audit(action, eventKey, membership.articleKey(), actor, "undo", membership.state(), previous);
+        if ("APPROVED".equals(state)) {
+            store.replacePostings(eventKey);
         }
-        publisher.publish(eventKey, "REVIEW", membership.articleKey());
+        if (previous != null && previous != eventKey) {
+            publisher.publish(previous, action, membership.articleKey());
+        }
+        publisher.publish(eventKey, action, membership.articleKey());
         return true;
     }
 

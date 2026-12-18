@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.newsrater.cluster.ClusterPipeline;
 import com.newsrater.model.DateKeys;
 import java.sql.PreparedStatement;
 import java.sql.Types;
@@ -189,6 +190,26 @@ public final class ManagementFixtures {
                 VALUES (?, 'test-model', ?, ?, FALSE, 0.7, NULL, '[]', NULL, NULL, FALSE, TRUE, 'PENDING',
                         CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6), 'test', 'test', 1)
                 """, sampleKey, bias, side);
+    }
+
+    /**
+     * {@code count} groups the engine opens, each with {@code holds} later articles it holds for review
+     * against that core. Words are unique per group, so no core is held against another.
+     */
+    public void heldGroups(ClusterPipeline pipeline, int count, int holds) {
+        publisher("test-desk", "Test Desk", "desk.example", true, true);
+        Instant published = Instant.now().minus(java.time.Duration.ofHours(2));
+        for (int g = 0; g < count; g++) {
+            String w = "zx" + (char) ('a' + g);
+            collected("test-desk", "https://desk.example/" + w + "/core",
+                    w + "lion " + w + "tiger " + w + "bear", published, Instant.now());
+            for (int j = 0; j < holds; j++) {
+                collected("test-desk", "https://desk.example/" + w + "/held-" + j,
+                        w + "lion " + w + "wolf" + j + " " + w + "fox" + j, published.plusSeconds(60L + j),
+                        Instant.now());
+            }
+        }
+        pipeline.run();
     }
 
     public long count(String sql, Object... args) {

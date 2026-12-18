@@ -61,6 +61,7 @@ class ClusterWatchTest {
 
     @BeforeEach
     void clean() {
+        jdbc.update("DELETE FROM cluster.fact_correction");
         jdbc.update("DELETE FROM cluster.fact_membership");
         jdbc.update("DELETE FROM cluster.fact_briefing");
         jdbc.update("DELETE FROM cluster.fact_audit");
@@ -158,17 +159,21 @@ class ClusterWatchTest {
         }
     }
 
+    /**
+     * Drift counts grouping corrections, not every human action. Answering a held article is a review
+     * verdict: the algorithm asked, and it was not wrong. That is the 751% bug from the Management audit.
+     */
     @Test
     void oneCorrectionDoesNotTripDriftAndTheFlagOffZerosTheSnapshot() {
         Instant now = Instant.now();
         for (int i = 0; i < 20; i++) {
             audit("CREATE", "cluster", now, "Created " + i);
         }
-        audit("REJECT", "editor", now, "One rejection");
-        audit("REJECT", "cluster", now, "Cluster rejection");
-        audit("REJECT", "editor", now.minus(Duration.ofDays(2)), "Old rejection");
-        audit("APPROVE", "editor", now, "Approved");
-        audit("MERGE", "editor", now, "Merged");
+        correction("REMOVE_ARTICLE", true, now);
+        correction("REJECT_ARTICLE", false, now);
+        correction("APPROVE_ARTICLE", false, now);
+        correction("NOT_SURE", false, now);
+        correction("MOVE_ARTICLE", true, now.minus(Duration.ofDays(2)));
         run(19, 6, now);
         run(100, 100, now.minus(Duration.ofDays(3)));
 
@@ -237,12 +242,30 @@ class ClusterWatchTest {
         Instant now = Instant.now();
         for (int i = 0; i < 19; i++) {
             audit("CREATE", "cluster", now, "Created " + i);
-            audit("REJECT", "editor", now, "Rejected " + i);
+            correction("REMOVE_ARTICLE", true, now);
         }
 
         ClusterWatchDto snap = watch.snapshot();
         assertThat(snap.decisions()).isEqualTo(19);
         assertThat(snap.corrections()).isEqualTo(19);
+        assertThat(snap.driftAlert()).isFalse();
+    }
+
+    /** Rejecting held articles in bulk is the administrator's 751% case. The rate stays at zero. */
+    @Test
+    void answeringHeldArticlesInBulkLeavesTheRateAtZero() {
+        Instant now = Instant.now();
+        for (int i = 0; i < 20; i++) {
+            audit("CREATE", "cluster", now, "Created " + i);
+        }
+        for (int i = 0; i < 200; i++) {
+            correction("REJECT_ARTICLE", false, now);
+        }
+
+        ClusterWatchDto snap = watch.snapshot();
+        assertThat(snap.corrections()).isZero();
+        assertThat(snap.decisions()).isEqualTo(20);
+        assertThat(snap.correctionRate()).isZero();
         assertThat(snap.driftAlert()).isFalse();
     }
 
@@ -252,9 +275,9 @@ class ClusterWatchTest {
         for (int i = 0; i < 20; i++) {
             audit("CREATE", "cluster", now, "Created " + i);
         }
-        audit("REJECT", "editor", now, "First rejection");
-        audit("APPROVE", "editor", now, "Approved");
-        audit("MERGE", "editor", now, "Merged");
+        correction("REMOVE_ARTICLE", true, now);
+        correction("APPROVE_ARTICLE", false, now);
+        correction("REJECT_ARTICLE", false, now);
         run(19, 6, now);
 
         ListAppender<ILoggingEvent> logs = attach();
@@ -264,9 +287,9 @@ class ClusterWatchTest {
             assertThat(below.corrections()).isEqualTo(1);
             assertThat(messages(logs, Level.WARN)).isEmpty();
 
-            audit("REJECT", "editor", now, "Second rejection");
-            audit("SPLIT", "editor", now, "Split");
-            audit("REASSIGN", "editor", now, "Reassigned");
+            correction("REMOVE_ARTICLE", true, now);
+            correction("SEPARATE_ARTICLES", true, now);
+            correction("MOVE_ARTICLE", true, now);
             ClusterWatchDto above = watch.snapshot();
             assertThat(above.driftAlert()).isTrue();
             assertThat(above.corrections()).isEqualTo(4);
@@ -282,11 +305,11 @@ class ClusterWatchTest {
             assertThat(messages(logs, Level.WARN)).hasSize(1);
 
             jdbc.update("""
-                    DELETE FROM cluster.fact_audit
-                    WHERE audit_key IN (
-                        SELECT audit_key FROM cluster.fact_audit
-                        WHERE action = 'REJECT' AND actor = 'editor'
-                        ORDER BY audit_key DESC
+                    DELETE FROM cluster.fact_correction
+                    WHERE correction_key IN (
+                        SELECT correction_key FROM cluster.fact_correction
+                        WHERE grouping_correction = TRUE
+                        ORDER BY correction_key DESC
                         FETCH FIRST 1 ROW ONLY
                     )
                     """);
@@ -385,6 +408,15 @@ class ClusterWatchTest {
                 INSERT INTO cluster.fact_audit (action, event_key, article_key, actor, detail, occurred_at)
                 VALUES (?, NULL, NULL, ?, ?, ?)
                 """, action, actor, detail, ts(when));
+    }
+
+    /** One administrator verdict. Only a grouping correction counts towards drift. */
+    private void correction(String kind, boolean groupingCorrection, Instant when) {
+        jdbc.update("""
+                INSERT INTO cluster.fact_correction (
+                    kind, grouping_correction, review_verdict, origin, actor, occurred_at)
+                VALUES (?, ?, TRUE, 'NEEDS_REVIEW', 'editor', ?)
+                """, kind, groupingCorrection, ts(when));
     }
 
     private void run(int seen, int reviewed, Instant when) {

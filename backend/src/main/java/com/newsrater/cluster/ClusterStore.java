@@ -198,6 +198,13 @@ public class ClusterStore {
                 """, Long.class);
     }
 
+    /** True once a headline has been labelled, so a second pass over the same row does nothing. */
+    public boolean hasMembership(long articleKey) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM cluster.fact_membership WHERE article_key = ?", Integer.class, articleKey);
+        return count != null && count > 0;
+    }
+
     public boolean publicUrlExists(String url) {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM PUBLIC.fact_article WHERE url = ?", Integer.class, url);

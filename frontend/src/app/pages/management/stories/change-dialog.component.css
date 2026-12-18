@@ -1,0 +1,61 @@
+.cd {
+  outline: none;
+}
+
+.cd-impact {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.cd-visible {
+  font-weight: 600;
+}
+
+.cd-story {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.cd-story-title {
+  font-size: var(--m-text-sm);
+  font-weight: 600;
+}
+
+.cd-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem 1.25rem;
+}
+
+.cd-bar {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+}
+
+.cd-counts {
+  font-variant-numeric: tabular-nums;
+}
+
+.cd-form {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.cd-form .m-textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.cd-error {
+  color: var(--m-bad);
+  font-size: var(--m-text-sm);
+}
+
+.cd-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

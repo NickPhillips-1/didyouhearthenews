@@ -89,6 +89,42 @@ public class MonitoringSettings {
         private double correctionRateMultiplier = 2.0;
         private int correctionMinStories = 20;
         private double processingFailureRate = 0.01;
+        private double factorVolumeChange = 0.25;
+        private double factorSourceMix = 0.2;
+        private long factorSourceMinArticles = 5;
+        private double factorVocabulary = 0.3;
+
+        public double getFactorVolumeChange() {
+            return factorVolumeChange;
+        }
+
+        public void setFactorVolumeChange(double factorVolumeChange) {
+            this.factorVolumeChange = factorVolumeChange;
+        }
+
+        public double getFactorSourceMix() {
+            return factorSourceMix;
+        }
+
+        public void setFactorSourceMix(double factorSourceMix) {
+            this.factorSourceMix = factorSourceMix;
+        }
+
+        public long getFactorSourceMinArticles() {
+            return factorSourceMinArticles;
+        }
+
+        public void setFactorSourceMinArticles(long factorSourceMinArticles) {
+            this.factorSourceMinArticles = factorSourceMinArticles;
+        }
+
+        public double getFactorVocabulary() {
+            return factorVocabulary;
+        }
+
+        public void setFactorVocabulary(double factorVocabulary) {
+            this.factorVocabulary = factorVocabulary;
+        }
 
         public double getSingleArticleSharePoints() {
             return singleArticleSharePoints;

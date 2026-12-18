@@ -34,9 +34,9 @@ Read this index, then the feature file. The harness is `scripts/control-news-rat
 - [Create story API](create-story-api.md) covers `POST /api/stories`. There is no UI for it.
 - [Welcome dialog](welcome-dialog.md) covers the first-visit dialog when the lead story has a photo.
 - [Rating system](rating-system.md) covers the methodology page and the footer link to it.
-- [Cluster review](cluster-review.md) covers the empty review queue for an administrator.
-- [Cluster watch](cluster-watch.md) covers the clustering tab on Management for an administrator.
-- [Management](management.md) covers the empty management monitor for an administrator.
+- [Cluster review](cluster-review.md) covers the empty Needs review page for an administrator.
+- [Cluster watch](cluster-watch.md) covers Stories, System health, and Algorithm performance for an administrator. The old clustering address opens Stories.
+- [Management](management.md) covers the empty Management pages: `management-overview`, `management-nav`, `management-live`, `management-stories`, `management-needs-review`, `management-coverage`, `management-news-sources`, `management-performance`, `management-health`, and `management-activity`.
 - [Account onboarding](account-onboarding.md) covers signup, three desks, finish, logout, and a return login that stays on the front page.
 - [Office roster](office-roster.md) covers Who serves: the seated roster and an empty list.
 - [Sidebar trending](sidebar-trending.md) covers Trending desks from coverage, follow from the rail, and unfollow.

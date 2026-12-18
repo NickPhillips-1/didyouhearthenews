@@ -69,6 +69,24 @@ Constructor injection. No field `@Autowired`.
 
 `ClusterController` at `/api/cluster` serves the review queue and `GET /api/cluster/watch` for an administrator session. A reader receives 403. `ClusterWatchDto` matches `ClusterWatch`: `enabled`, `lagAlert`, `driftAlert`, `unlabeled`, `oldestLagMs`, `corrections`, `decisions`, `correctionRate`, `reviewRate`, `recent`. A decision is `action`, `headline`, `occurredAt`. `ClusterWatchService` computes the snapshot. After ingest commits, `ClusterPipeline` calls `run()` when `news-rater.flags.cluster` is on. `news-rater.flags.management-writes` gates approve, reject, merge, split, and reassign. The actor is the account email.
 
+`ManagementController` at `/api/management` serves the administrator section. `AdminGate.requireAdmin` guards every read; `requireWriter` also needs `news-rater.flags.management-writes` and guards only the two paths that change what readers see. Controllers never touch repositories: each method calls one service in `com.newsrater.management`. Definitions for every number are in [docs/management.md](../../../../docs/management.md); the endpoint table is in [docs/cluster-watch.md](../../../../docs/cluster-watch.md).
+
+| Path | Service | Notes |
+| --- | --- | --- |
+| `GET /dashboard`, `GET /counts` | `ManagementDashboardService` | Site counts, attention list, site coverage, grouping summary, newest ten activity items |
+| `GET /stories`, `GET /stories/{ref}` | `ManagementStoryService` | `filter`, `q`, `sort`, `order`, `from`, `to`, `source`, `ids` (≤ 200, comma), `page`, `size` (≤ 100). `total` is the whole filtered set, not the page |
+| `POST /changes/preview`, `POST /changes`, `POST /changes/{id}/undo` | `ManagementChangeService` | Preview is admin and answers `allowed=false` with a `blockedReason`; apply and undo need the writer gate |
+| `GET /review-items`, `POST /review-items/{id}/answer` | `ManagementReviewService` | Answers that only record a verdict stay available in read-only mode; the rest answer `BLOCKED_READ_ONLY` |
+| `GET /coverage` | `ManagementCoverageService` | Every published story, equal to `BiasDistributionService` for the same articles |
+| `GET /news-sources`, `GET /news-sources/{code}` | `ManagementSourceService` | One row per publication with its feeds nested; possible duplicates are flagged, never merged |
+| `GET /recent-activity` | `ManagementActivityService` | Cursor paged, newest first |
+| `GET /health` | `ManagementHealthService` | Eight processes |
+| `GET /events` | `ManagementEvents` | SSE: `ready` on connect, named `change` events, heartbeat every `news-rater.management.heartbeat` |
+
+Wire rules for these DTOs: never NaN or Infinity (divide only when the denominator is positive, else null), lists are never null, times are ISO-8601 UTC, and every value is a code, a number, a name, or a headline — never a sentence. The UI writes the prose.
+
+Counts keep the article states apart: a published article is a `PUBLIC.fact_article` row, a grouped article is an `APPROVED` membership, waiting is `PENDING`, and left out is `REJECTED` or `UNPUBLISHABLE`. Never report a membership count as an article count.
+
 `urls` is a JSON array. Each string may contain newline-separated URLs; `StoryService` splits, trims, and de-dupes.
 
 ### Response shapes

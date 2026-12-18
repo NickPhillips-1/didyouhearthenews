@@ -1,0 +1,68 @@
+<div class="mgmt-page">
+  <app-mgmt-page-header title="Recent activity" description="See what changed across the website and when it happened." />
+
+  <div class="m-chips" role="group" aria-label="Kind of activity">
+    <button type="button" class="m-chip" [attr.aria-pressed]="query().category === 'all'" (click)="setCategory('all')">All</button>
+    @for (category of categories; track category) {
+      <button type="button" class="m-chip" [attr.aria-pressed]="query().category === category" (click)="setCategory(category)">{{ categoryLabels[category] }}</button>
+    }
+  </div>
+  <div class="m-chips" role="group" aria-label="Who made the change">
+    @for (option of whoOptions; track option.id) {
+      <button type="button" class="m-chip" [attr.aria-pressed]="query().who === option.id" (click)="setWho(option.id)">{{ option.label }}</button>
+    }
+  </div>
+  <div class="m-toolbar">
+    <div class="m-field">
+      <label for="ac-search">Search activity</label>
+      <input id="ac-search" class="m-input" type="search" autocomplete="off" [value]="searchText()" (input)="onSearch($event)" />
+    </div>
+    <div class="m-field">
+      <label for="ac-story">Story</label>
+      <input id="ac-story" class="m-input" type="search" autocomplete="off" placeholder="Story number" [value]="storyText()" (input)="onStory($event)" />
+    </div>
+  </div>
+
+  @if (error() && !items()) {
+    <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+  } @else if (!items()) {
+    <app-mgmt-skeleton [rows]="6" />
+  } @else if (fresh()) {
+    <app-mgmt-empty title="Nothing has happened yet." message="Activity appears here as articles are collected and stories change." />
+  } @else if (rows().length === 0) {
+    <app-mgmt-empty title="Nothing matches these filters.">
+      <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
+    </app-mgmt-empty>
+  } @else {
+    <ol class="ac-list" aria-live="polite">
+      @for (row of rows(); track row.item.id) {
+        <li>
+          <p>{{ row.sentence }}</p>
+          <p class="m-xs m-muted">
+            <time [attr.datetime]="row.item.at" [attr.title]="row.item.at | exactTime">{{ row.item.at | ago: live.now() }}</time>
+            · {{ row.who }}
+            @if (row.item.storyRef) {
+              <span> · <a class="m-link" [routerLink]="['/management/stories', row.item.storyRef]">Open story</a></span>
+            }
+          </p>
+          @if (row.previous || row.updated) {
+            <p class="m-small">
+              @if (row.previous) {
+                <span>{{ row.previous }}</span>
+              }
+              @if (row.previous && row.updated) {
+                <span> → </span>
+              }
+              @if (row.updated) {
+                <span>{{ row.updated }}</span>
+              }
+            </p>
+          }
+        </li>
+      }
+    </ol>
+    @if (cursor()) {
+      <button type="button" class="m-button" [disabled]="loading()" (click)="loadMore()">Load more</button>
+    }
+  }
+</div>
