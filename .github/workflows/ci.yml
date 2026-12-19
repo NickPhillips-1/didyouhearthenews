@@ -1,12 +1,22 @@
 name: ci
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   backend:
+    name: backend
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -16,9 +26,23 @@ jobs:
           cache: maven
       - run: mvn -B test
         working-directory: backend
+      - name: Gate summary
+        if: always()
+        run: |
+          status="${{ job.status }}"
+          if [ "$status" = "success" ]; then verdict="GO"; else verdict="NO-GO"; fi
+          {
+            echo "## backend"
+            echo
+            echo "- Gate: unit / sim"
+            echo "- Command: \`mvn -B test\`"
+            echo "- Result: $verdict"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   contract:
+    name: contract
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,9 +51,23 @@ jobs:
       - run: node scripts/check-dto-contract.mjs
       - run: node scripts/check-bias-templates.mjs
       - run: node scripts/check-frontend-boundaries.mjs
+      - name: Gate summary
+        if: always()
+        run: |
+          status="${{ job.status }}"
+          if [ "$status" = "success" ]; then verdict="GO"; else verdict="NO-GO"; fi
+          {
+            echo "## contract"
+            echo
+            echo "- Gate: interface check"
+            echo "- Command: \`node scripts/check-dto-contract.mjs\`, \`check-bias-templates.mjs\`, \`check-frontend-boundaries.mjs\`"
+            echo "- Result: $verdict"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   frontend:
+    name: frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,25 +77,57 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
-      - run: npx ng lint
+      - run: npm run lint
         working-directory: frontend
       - run: npm test -- --watch=false
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Gate summary
+        if: always()
+        run: |
+          status="${{ job.status }}"
+          if [ "$status" = "success" ]; then verdict="GO"; else verdict="NO-GO"; fi
+          {
+            echo "## frontend"
+            echo
+            echo "- Gate: unit / sim"
+            echo "- Command: \`npm run lint && npm test -- --watch=false && npm run build\`"
+            echo "- Result: $verdict"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   tla:
+    name: tla
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: formal/tla/.cache/tla2tools.jar
+          key: tla2tools-${{ hashFiles('scripts/run-tla.sh') }}
       - run: bash scripts/run-tla.sh
+      - name: Gate summary
+        if: always()
+        run: |
+          status="${{ job.status }}"
+          if [ "$status" = "success" ]; then verdict="GO"; else verdict="NO-GO"; fi
+          {
+            echo "## tla"
+            echo
+            echo "- Gate: formal abort rules"
+            echo "- Command: \`bash scripts/run-tla.sh\`"
+            echo "- Result: $verdict"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   verify-home:
+    name: verify-home
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -69,18 +139,49 @@ jobs:
         with:
           node-version: '20'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            scripts/control/package-lock.json
       - run: npm ci
         working-directory: frontend
       - run: npm ci
         working-directory: scripts/control
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('scripts/control/package-lock.json') }}
       - run: npx playwright install --with-deps chromium
         working-directory: scripts/control
-      - run: |
-          scripts/control-news-rater up
-          scripts/control-news-rater doctor
-          scripts/control-news-rater goto /
-          scripts/control-news-rater expect --text "No stories yet"
-          scripts/control-news-rater screenshot artifacts/verify/evidence/home-empty.png
-          scripts/control-news-rater down
-          test -f artifacts/verify/evidence/home-empty.png
+      - run: scripts/control-news-rater up
+      - run: scripts/control-news-rater doctor
+      - run: scripts/control-news-rater goto /
+      - run: scripts/control-news-rater expect --text "No stories yet"
+      - run: scripts/control-news-rater expect --text "Did you hear the news"
+      - run: scripts/control-news-rater screenshot artifacts/verify/evidence/home-empty.png
+      - run: test -f artifacts/verify/evidence/home-empty.png
+      - name: Shut down verification stack
+        if: always()
+        run: |
+          if [ -d scripts/control/node_modules/playwright ]; then
+            scripts/control-news-rater down
+          fi
+      - name: Upload home evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-empty
+          path: artifacts/verify/evidence/home-empty.png
+          if-no-files-found: warn
+      - name: Gate summary
+        if: always()
+        run: |
+          status="${{ job.status }}"
+          if [ "$status" = "success" ]; then verdict="GO"; else verdict="NO-GO"; fi
+          {
+            echo "## verify-home"
+            echo
+            echo "- Gate: test like you fly"
+            echo "- Command: boot isolated stack, doctor, open \`/\`, expect empty home"
+            echo "- Evidence: \`artifacts/verify/evidence/home-empty.png\`"
+            echo "- Result: $verdict"
+          } >> "$GITHUB_STEP_SUMMARY"

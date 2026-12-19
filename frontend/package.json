@@ -52,7 +52,9 @@
     "webpack-dev-server": "5.2.7",
     "esbuild": "0.28.2",
     "@babel/core": "7.29.16",
-    "glob": "14.0.9",
+    "glob": {
+      "minimatch": "11.0.19"
+    },
     "@tufjs/models": {
       "minimatch": "11.0.19"
     },
@@ -66,7 +68,6 @@
     "websocket-driver": "0.8.3",
     "tar": "8.1.5",
     "terser": "5.51.4",
-    "css-what": "8.1.0",
-    "minimatch": "11.0.19"
+    "css-what": "8.1.0"
   }
 }
