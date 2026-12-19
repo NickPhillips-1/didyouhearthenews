@@ -598,7 +598,7 @@ describe('HomeComponent', () => {
     });
     const nfl = story({
       id: 10,
-      title: 'NFL Sunday',
+      title: 'Congress hearing',
       articleCount: 16,
       imageUrl: 'https://example.com/nfl.jpg',
       distribution: balanced()
@@ -618,7 +618,7 @@ describe('HomeComponent', () => {
     });
     const school = story({
       id: 13,
-      title: 'School lunch',
+      title: 'Clinic funding',
       articleCount: 13,
       distribution: balanced()
     });
@@ -674,7 +674,7 @@ describe('HomeComponent', () => {
     expect(today.querySelectorAll('.today-row')[2]?.textContent).toContain('19 sources');
     expect(getComputedStyle(today.querySelector('.today-title') as HTMLElement).fontSize).toBe('16px');
 
-    expect(root.textContent).toContain('NFL Sunday');
+    expect(root.textContent).toContain('Congress hearing');
     expect(root.textContent).not.toContain('Top stories');
 
     const politics = root.querySelector('section[aria-label="Politics"]') as HTMLElement;
@@ -1013,7 +1013,7 @@ function deskStories(): StorySummary[] {
     ['Ukraine talks', 19],
     ['Markets steady', 18],
     ['NASA launch', 17],
-    ['NFL Sunday', 16]
+    ['Congress hearing', 16]
   ];
   return rows.map(([title, articleCount], index) =>
     story({
@@ -1088,8 +1088,8 @@ function forYouBoard(): StorySummary[] {
     plain(8, 'Ukraine talks continue', 20),
     plain(9, 'NASA launch window', 19),
     plain(10, 'Markets steady today', 18),
-    plain(11, 'NFL Sunday slate', 17),
-    plain(12, 'School lunch menu', 16),
+    plain(11, 'Congress hearing slate', 17),
+    plain(12, 'Clinic funding menu', 16),
     plain(13, 'Bank earnings', 35)
   ];
 }
@@ -1111,8 +1111,8 @@ function gapLeadStories(): StorySummary[] {
     gap(4, 'Campaign finance', 39),
     gap(5, 'Voting rights bill', 38),
     plain(6, 'Bank earnings', 10),
-    plain(7, 'School lunch menu', 9),
-    plain(8, 'NFL Sunday slate', 8),
+    plain(7, 'Clinic funding menu', 9),
+    plain(8, 'Congress hearing slate', 8),
     plain(9, 'Markets steady today', 7),
     plain(10, 'NASA launch window', 6)
   ];

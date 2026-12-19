@@ -331,11 +331,11 @@ class ManagementReproductionTest {
         Map<String, List<String>> groups = new HashMap<>();
         for (int g = 0; g < count; g++) {
             String w = "zx" + (char) ('a' + g);
-            String core = w + "lion " + w + "tiger " + w + "bear";
+            String core = w + "desk passes " + w + "lion " + w + "tiger";
             fixtures.collected("test-desk", "https://desk.example/" + w + "/core", core, published, Instant.now());
             List<String> held = new ArrayList<>();
             for (int j = 0; j < holds; j++) {
-                String headline = w + "lion " + w + "wolf" + j + " " + w + "fox" + j;
+                String headline = w + "desk passes " + w + "lion " + w + "wolf" + j;
                 fixtures.collected("test-desk", "https://desk.example/" + w + "/held-" + j, headline,
                         published.plusSeconds(60L + j), Instant.now());
                 held.add(headline);

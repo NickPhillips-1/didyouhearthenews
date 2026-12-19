@@ -96,7 +96,50 @@ class ClusterWatchTest {
                 WHERE source_code = 'npr-news'
                 """);
         flags.setCluster(true);
+        seedNprNews();
         watch.snapshot();
+    }
+
+    /** The configured source list is empty, so this test stores the NPR feed it collects from. */
+    private void seedNprNews() {
+        Instant now = Instant.parse("2026-12-01T00:00:00Z");
+        Integer publishers = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ingest.dim_publisher WHERE publisher_code = 'npr' AND is_current = TRUE",
+                Integer.class);
+        if (publishers == null || publishers == 0) {
+            jdbc.update("""
+                    INSERT INTO ingest.dim_publisher (
+                        publisher_code, name, is_current, valid_from,
+                        inserted_at, updated_at, inserted_by, updated_by, record_version)
+                    VALUES ('npr', 'NPR', TRUE, ?, ?, ?, 'test', 'test', 1)
+                    """, ts(now), ts(now), ts(now));
+            jdbc.update("""
+                    INSERT INTO ingest.dim_publisher_domain (
+                        publisher_code, domain, inserted_at, updated_at, inserted_by, updated_by, record_version)
+                    VALUES ('npr', 'npr.org', ?, ?, 'test', 'test', 1)
+                    """, ts(now), ts(now));
+        }
+        Integer sources = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ingest.dim_source WHERE source_code = 'npr-news' AND is_current = TRUE",
+                Integer.class);
+        if (sources == null || sources == 0) {
+            jdbc.update("""
+                    INSERT INTO ingest.dim_source (
+                        source_code, publisher_code, kind, endpoint, approved, reviewed_at, enabled, is_current,
+                        valid_from, inserted_at, updated_at, inserted_by, updated_by, record_version)
+                    VALUES ('npr-news', 'npr', 'RSS', 'https://feeds.npr.org/1001/rss.xml', TRUE, ?, TRUE, TRUE,
+                            ?, ?, ?, 'test', 'test', 1)
+                    """, ts(now), ts(now), ts(now), ts(now));
+        }
+        jdbc.update("""
+                INSERT INTO ingest.ops_source_lease (
+                    source_code, holder, lease_until, lease_generation,
+                    inserted_at, updated_at, inserted_by, updated_by, run_key, record_version)
+                SELECT 'npr-news', NULL, NULL, 0, ?, ?, 'test', 'test', NULL, 1
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM ingest.ops_source_lease WHERE source_code = 'npr-news'
+                )
+                """, ts(now), ts(now));
     }
 
     @Test
