@@ -9,19 +9,27 @@ import com.newsrater.dto.ManagementChangeResultDto;
 import com.newsrater.dto.ManagementReviewAnswerRequest;
 import com.newsrater.dto.ManagementReviewAnswerResultDto;
 import com.newsrater.dto.ManagementReviewCountsDto;
+import com.newsrater.dto.ManagementReviewHistoryItemDto;
+import com.newsrater.dto.ManagementReviewHistoryPageDto;
 import com.newsrater.dto.ManagementReviewItemDto;
 import com.newsrater.dto.ManagementReviewPageDto;
 import com.newsrater.dto.ManagementReviewSideDto;
 import com.newsrater.model.Article;
 import com.newsrater.model.Bias;
 import com.newsrater.service.BiasDistributionService;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -30,8 +38,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Needs review: only items a person has to look at, in a stable order (flagged time, then id). An answer
- * that changes the website needs writes; an answer that only records a verdict does not.
+ * Needs review: only items a person has to look at, highest impact first, then the time they were
+ * flagged. One id is one issue. An answer that changes the website needs writes; an answer that only
+ * records a verdict does not. A second answer inserts a new correction row and leaves the earlier one.
  */
 @Service
 public class ManagementReviewService {
@@ -71,15 +80,30 @@ public class ManagementReviewService {
         this.flags = flags;
     }
 
-    public ManagementReviewPageDto page(String category, String cursor, int size) {
-        if (category != null && !category.isBlank() && !CATEGORIES.contains(category)) {
+    public ManagementReviewPageDto page(
+            String category, String priority, String status, String q, String from, String to, String cursor, int size) {
+        String categoryFilter = blank(category);
+        String priorityFilter = blank(priority);
+        String statusFilter = blank(status);
+        String query = blank(q);
+        if (categoryFilter != null && !CATEGORIES.contains(categoryFilter)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category.");
         }
+        if (priorityFilter != null && !List.of(ReviewPriority.HIGH, ReviewPriority.MEDIUM, ReviewPriority.LOW).contains(priorityFilter)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown priority.");
+        }
+        if (statusFilter != null && !List.of("new", "answered").contains(statusFilter)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown status.");
+        }
+        Instant fromAt = startOf(from, "from");
+        Instant toStart = startOf(to, "to");
+        Instant toAt = toStart == null ? null : toStart.plus(java.time.Duration.ofDays(1));
         int pageSize = size <= 0 ? 20 : Math.min(size, 50);
         List<ManagementReviewItemDto> all = items(Instant.now());
-        ManagementReviewCountsDto counts = counts(all);
+        ManagementReviewCountsDto counts = counts(all, todayStats());
+        String needle = query == null ? null : query.toLowerCase(Locale.ROOT);
         List<ManagementReviewItemDto> scoped = all.stream()
-                .filter(item -> category == null || category.isBlank() || category.equals(item.category()))
+                .filter(item -> matches(item, categoryFilter, priorityFilter, statusFilter, needle, fromAt, toAt))
                 .toList();
         String after = decode(cursor);
         int start = 0;
@@ -99,7 +123,7 @@ public class ManagementReviewService {
     }
 
     public ManagementReviewCountsDto counts() {
-        return counts(items(Instant.now()));
+        return counts(items(Instant.now()), todayStats());
     }
 
     public ManagementReviewAnswerResultDto answer(String itemId, ManagementReviewAnswerRequest request, String actor) {
@@ -220,8 +244,9 @@ public class ManagementReviewService {
         items.addAll(borderline(snapshot, previous));
         items.addAll(duplicates(snapshot, previous, now));
         items.addAll(sourceItems(snapshot, now));
-        items.sort(Comparator.comparing(ManagementReviewService::sortKey));
-        return items;
+        List<ManagementReviewItemDto> unique = dedupe(items);
+        unique.sort(Comparator.comparing(ManagementReviewService::sortKey));
+        return unique;
     }
 
     private List<ManagementReviewItemDto> held(ManagementIndex.Snapshot snapshot, Map<String, String> previous) {
@@ -266,7 +291,8 @@ public class ManagementReviewService {
                     rs.getLong("membership_key"),
                     rs.getString("publisher_code"),
                     previous.get(id),
-                    PAIR_ANSWERS);
+                    PAIR_ANSWERS,
+                    ReviewPriority.of("MAY_BELONG_TOGETHER", null, story == null ? Refs.event(eventKey) : story.ref()));
         });
     }
 
@@ -313,7 +339,9 @@ public class ManagementReviewService {
                     mistake.membershipKey(),
                     (String) detail[4],
                     previous.get(id),
-                    PAIR_ANSWERS));
+                    PAIR_ANSWERS,
+                    ReviewPriority.of("MAY_BE_WRONG", null,
+                            storySide(snapshot.byEvent(mistake.eventKey()), mistake.eventKey()).storyRef())));
         }
         return items;
     }
@@ -341,7 +369,8 @@ public class ManagementReviewService {
                     null,
                     null,
                     previous.get(id),
-                    PAIR_ANSWERS));
+                    PAIR_ANSWERS,
+                    ReviewPriority.of("POSSIBLE_DUPLICATES", first.ref(), second.ref())));
         }
         return items;
     }
@@ -364,10 +393,20 @@ public class ManagementReviewService {
             since.put(rs.getString("publisher_code"), Rates.instant(rs, "first_at"));
         });
         List<ManagementReviewItemDto> items = new ArrayList<>();
+        Set<String> registered = new HashSet<>();
+        jdbc.query("""
+                SELECT previous_value FROM cluster.fact_admin_action
+                WHERE action = 'SOURCE_REGISTERED' AND previous_value IS NOT NULL
+                """, rs -> {
+            registered.add(rs.getString("previous_value"));
+        });
         for (ManagementSourceService.Publisher publisher : sources.publishers(now)) {
-            if (waiting.containsKey(publisher.code)) {
+            boolean awaiting = "WAITING".equals(publisher.approval())
+                    && (waiting.containsKey(publisher.code) || registered.contains(publisher.code));
+            if (awaiting) {
                 items.add(sourceItem("approval-" + publisher.code, "WAITING_FOR_APPROVAL", "NO_APPROVAL",
-                        since.get(publisher.code), publisher, (int) waiting.get(publisher.code)[0]));
+                        since.getOrDefault(publisher.code, publisher.since), publisher,
+                        waiting.containsKey(publisher.code) ? (int) waiting.get(publisher.code)[0] : (int) publisher.collected));
             }
             if (publisher.collecting() && publisher.lean == null) {
                 items.add(sourceItem("rating-" + publisher.code, "NEEDS_RATING", "NO_RATING",
@@ -396,7 +435,8 @@ public class ManagementReviewService {
                 null,
                 publisher.code,
                 null,
-                List.of());
+                List.of(),
+                ReviewPriority.of(category, null, null));
     }
 
     private ManagementReviewSideDto articleSide(
@@ -456,22 +496,295 @@ public class ManagementReviewService {
         return values;
     }
 
-    static ManagementReviewCountsDto counts(List<ManagementReviewItemDto> items) {
+    static ManagementReviewCountsDto counts(List<ManagementReviewItemDto> items, long[] today) {
         long[] counts = new long[CATEGORIES.size()];
+        long high = 0;
         for (ManagementReviewItemDto item : items) {
-            counts[CATEGORIES.indexOf(item.category())]++;
+            int index = CATEGORIES.indexOf(item.category());
+            if (index >= 0) {
+                counts[index]++;
+            }
+            if (ReviewPriority.HIGH.equals(item.priority())) {
+                high++;
+            }
         }
-        return new ManagementReviewCountsDto(items.size(), counts[0], counts[1], counts[2], counts[3], counts[4]);
+        long reviewed = today == null ? 0 : today[0];
+        long corrections = today == null ? 0 : today[1];
+        return new ManagementReviewCountsDto(
+                items.size(), counts[0], counts[1], counts[2], counts[3], counts[4], high, reviewed, corrections);
     }
 
-    /** Flagged time first (missing times last), then category, then id. */
+    /** One row per id. The first copy wins, so a membership is not listed twice. */
+    static List<ManagementReviewItemDto> dedupe(List<ManagementReviewItemDto> items) {
+        Map<String, ManagementReviewItemDto> byId = new java.util.LinkedHashMap<>();
+        for (ManagementReviewItemDto item : items) {
+            byId.putIfAbsent(item.id(), item);
+        }
+        return new ArrayList<>(byId.values());
+    }
+
+    /** Priority first, then flagged time (missing times last), then category, then id. */
     static String sortKey(ManagementReviewItemDto item) {
         String at = "~";
         if (item.flaggedAt() != null) {
             Instant flagged = Instant.parse(item.flaggedAt());
             at = String.format("%015d%09d", flagged.getEpochSecond(), flagged.getNano());
         }
-        return at + "|" + CATEGORIES.indexOf(item.category()) + "|" + item.id();
+        return ReviewPriority.rank(item.priority()) + "|" + at + "|" + CATEGORIES.indexOf(item.category()) + "|" + item.id();
+    }
+
+    /**
+     * Completed reviews, newest first. A later decision is another row. {@code scope=today} uses the
+     * server's local midnight. {@code corrections} keeps grouping corrections only.
+     */
+    public ManagementReviewHistoryPageDto history(
+            String category, String q, String from, String to, String scope, boolean correctionsOnly,
+            String cursor, int size) {
+        String categoryFilter = blank(category);
+        if (categoryFilter != null && !CATEGORIES.contains(categoryFilter)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category.");
+        }
+        String scopeFilter = blank(scope);
+        if (scopeFilter != null && !"today".equals(scopeFilter)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown scope.");
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        Instant fromAt;
+        Instant toAt;
+        if ("today".equals(scopeFilter)) {
+            LocalDate day = LocalDate.now(zone);
+            fromAt = day.atStartOfDay(zone).toInstant();
+            toAt = day.plusDays(1).atStartOfDay(zone).toInstant();
+        } else {
+            fromAt = startOf(from, "from");
+            toAt = startOf(to, "to");
+            if (toAt != null) {
+                toAt = toAt.plus(java.time.Duration.ofDays(1));
+            }
+        }
+        int pageSize = size <= 0 ? 50 : Math.min(size, 100);
+        StringBuilder sql = new StringBuilder("""
+                SELECT c.correction_key, c.kind, c.grouping_correction, c.answer, c.review_item,
+                       c.story_key, c.subject_event_key, c.original_decision, c.original_version,
+                       c.note, c.occurred_at, c.reversed_at,
+                       COALESCE(
+                         (SELECT fa.headline FROM ingest.fact_article fa WHERE fa.article_key = c.article_key
+                            FETCH FIRST 1 ROW ONLY),
+                         (SELECT f.headline FROM cluster.fact_feature f
+                            WHERE f.article_key = c.article_key AND f.embedder_version = 'hashing-v1'
+                            FETCH FIRST 1 ROW ONLY),
+                         (SELECT ds.title FROM PUBLIC.dim_story ds WHERE ds.story_key = c.story_key),
+                         ''
+                       ) AS headline
+                FROM cluster.fact_correction c
+                WHERE (c.review_verdict = TRUE OR c.review_item IS NOT NULL OR c.origin = 'NEEDS_REVIEW')
+                """);
+        List<Object> args = new ArrayList<>();
+        if (fromAt != null) {
+            sql.append(" AND c.occurred_at >= ?");
+            args.add(Rates.ts(fromAt));
+        }
+        if (toAt != null) {
+            sql.append(" AND c.occurred_at < ?");
+            args.add(Rates.ts(toAt));
+        }
+        if (correctionsOnly) {
+            sql.append(" AND c.grouping_correction = TRUE");
+        }
+        String needle = blank(q);
+        if (needle != null) {
+            String like = "%" + needle.toLowerCase(Locale.ROOT) + "%";
+            sql.append("""
+                     AND (
+                       LOWER(COALESCE(c.review_item, '')) LIKE ?
+                       OR LOWER(COALESCE(c.answer, '')) LIKE ?
+                       OR LOWER(COALESCE((SELECT fa.headline FROM ingest.fact_article fa
+                            WHERE fa.article_key = c.article_key FETCH FIRST 1 ROW ONLY), '')) LIKE ?
+                       OR LOWER(COALESCE((SELECT ds.title FROM PUBLIC.dim_story ds
+                            WHERE ds.story_key = c.story_key), '')) LIKE ?
+                     )
+                    """);
+            args.add(like);
+            args.add(like);
+            args.add(like);
+            args.add(like);
+        }
+        if (categoryFilter != null) {
+            sql.append(" AND (").append(CATEGORY_SQL).append(") = ?");
+            args.add(categoryFilter);
+        }
+        long[] position = historyCursor(cursor);
+        if (position != null) {
+            sql.append(" AND (c.occurred_at < ? OR (c.occurred_at = ? AND c.correction_key < ?))");
+            Instant at = Instant.ofEpochMilli(position[0]);
+            args.add(Rates.ts(at));
+            args.add(Rates.ts(at));
+            args.add(position[1]);
+        }
+        sql.append(" ORDER BY c.occurred_at DESC, c.correction_key DESC FETCH FIRST ");
+        sql.append(pageSize + 1).append(" ROWS ONLY");
+        List<ManagementReviewHistoryItemDto> rows = jdbc.query(sql.toString(), (rs, row) -> historyRow(rs), args.toArray());
+        String next = null;
+        if (rows.size() > pageSize) {
+            ManagementReviewHistoryItemDto last = rows.get(pageSize - 1);
+            rows = new ArrayList<>(rows.subList(0, pageSize));
+            next = encode(Instant.parse(last.occurredAt()).toEpochMilli() + "|" + last.id());
+        }
+        return new ManagementReviewHistoryPageDto(List.copyOf(rows), next);
+    }
+
+    private long[] todayStats() {
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate day = LocalDate.now(zone);
+        Instant start = day.atStartOfDay(zone).toInstant();
+        Instant end = day.plusDays(1).atStartOfDay(zone).toInstant();
+        Long reviewed = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM cluster.fact_correction
+                WHERE review_verdict = TRUE AND reversed_at IS NULL AND occurred_at >= ? AND occurred_at < ?
+                """, Long.class, Rates.ts(start), Rates.ts(end));
+        Long corrections = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM cluster.fact_correction
+                WHERE grouping_correction = TRUE AND reversed_at IS NULL AND occurred_at >= ? AND occurred_at < ?
+                """, Long.class, Rates.ts(start), Rates.ts(end));
+        return new long[] {reviewed == null ? 0 : reviewed, corrections == null ? 0 : corrections};
+    }
+
+    private static boolean matches(
+            ManagementReviewItemDto item, String category, String priority, String status, String q,
+            Instant from, Instant to) {
+        if (category != null && !category.equals(item.category())) {
+            return false;
+        }
+        if (priority != null && !priority.equals(item.priority())) {
+            return false;
+        }
+        if ("new".equals(status) && item.previousAnswer() != null) {
+            return false;
+        }
+        if ("answered".equals(status) && item.previousAnswer() == null) {
+            return false;
+        }
+        if (from != null || to != null) {
+            if (item.flaggedAt() == null) {
+                return false;
+            }
+            Instant flagged = Instant.parse(item.flaggedAt());
+            if (from != null && flagged.isBefore(from)) {
+                return false;
+            }
+            if (to != null && !flagged.isBefore(to)) {
+                return false;
+            }
+        }
+        if (q != null) {
+            String hay = (text(item.left().headline()) + " "
+                    + (item.right() == null ? "" : text(item.right().headline())) + " "
+                    + text(item.left().sourceName())).toLowerCase(Locale.ROOT);
+            if (!hay.contains(q)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static ManagementReviewHistoryItemDto historyRow(ResultSet rs) throws SQLException {
+        Long storyKey = Rates.nullableLong(rs, "story_key");
+        Long eventKey = Rates.nullableLong(rs, "subject_event_key");
+        String ref = storyKey != null ? Refs.story(storyKey) : eventKey != null ? Refs.event(eventKey) : null;
+        String headline = rs.getString("headline");
+        Instant occurred = Rates.instant(rs, "occurred_at");
+        return new ManagementReviewHistoryItemDto(
+                rs.getLong("correction_key"),
+                categoryOf(rs.getString("review_item"), rs.getString("kind")),
+                rs.getString("review_item"),
+                headline == null ? "" : headline,
+                ref,
+                rs.getString("original_decision"),
+                rs.getString("answer"),
+                rs.getBoolean("grouping_correction"),
+                Rates.iso(occurred),
+                rs.getString("original_version"),
+                rs.getString("note"),
+                Rates.iso(Rates.instant(rs, "reversed_at")));
+    }
+
+    static String categoryOf(String reviewItem, String kind) {
+        if (reviewItem != null) {
+            if (reviewItem.startsWith("held-")) {
+                return "MAY_BELONG_TOGETHER";
+            }
+            if (reviewItem.startsWith("borderline-")) {
+                return "MAY_BE_WRONG";
+            }
+            if (reviewItem.startsWith("similar-")) {
+                return "POSSIBLE_DUPLICATES";
+            }
+            if (reviewItem.startsWith("approval-")) {
+                return "WAITING_FOR_APPROVAL";
+            }
+            if (reviewItem.startsWith("rating-")) {
+                return "NEEDS_RATING";
+            }
+        }
+        return switch (kind == null ? "" : kind) {
+            case "APPROVE_ARTICLE", "REJECT_ARTICLE" -> "MAY_BELONG_TOGETHER";
+            case "REMOVE_ARTICLE", "CONFIRM_ARTICLE", "MOVE_ARTICLE" -> "MAY_BE_WRONG";
+            case "COMBINE_STORIES", "MARK_DIFFERENT", "SEPARATE_ARTICLES" -> "POSSIBLE_DUPLICATES";
+            default -> null;
+        };
+    }
+
+    private static final String CATEGORY_SQL = """
+            CASE
+              WHEN c.review_item LIKE 'held-%' THEN 'MAY_BELONG_TOGETHER'
+              WHEN c.review_item LIKE 'borderline-%' THEN 'MAY_BE_WRONG'
+              WHEN c.review_item LIKE 'similar-%' THEN 'POSSIBLE_DUPLICATES'
+              WHEN c.review_item LIKE 'approval-%' THEN 'WAITING_FOR_APPROVAL'
+              WHEN c.review_item LIKE 'rating-%' THEN 'NEEDS_RATING'
+              WHEN c.kind IN ('APPROVE_ARTICLE', 'REJECT_ARTICLE') THEN 'MAY_BELONG_TOGETHER'
+              WHEN c.kind IN ('REMOVE_ARTICLE', 'CONFIRM_ARTICLE', 'MOVE_ARTICLE') THEN 'MAY_BE_WRONG'
+              WHEN c.kind IN ('COMBINE_STORIES', 'MARK_DIFFERENT', 'SEPARATE_ARTICLES') THEN 'POSSIBLE_DUPLICATES'
+              ELSE ''
+            END
+            """;
+
+    private static String blank(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private static String text(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static Instant startOf(String raw, String name) {
+        String value = blank(raw);
+        if (value == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        } catch (java.time.format.DateTimeParseException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, name + " must be a date.");
+        }
+    }
+
+    private static long[] historyCursor(String cursor) {
+        String raw = decode(cursor);
+        if (raw == null) {
+            return null;
+        }
+        int split = raw.indexOf('|');
+        if (split < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown cursor.");
+        }
+        try {
+            return new long[] {Long.parseLong(raw.substring(0, split)), Long.parseLong(raw.substring(split + 1))};
+        } catch (NumberFormatException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown cursor.");
+        }
     }
 
     private static String encode(String key) {

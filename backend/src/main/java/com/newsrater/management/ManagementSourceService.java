@@ -7,6 +7,8 @@ import com.newsrater.dto.ManagementFeedDto;
 import com.newsrater.dto.ManagementNewsSourceDetailDto;
 import com.newsrater.dto.ManagementNewsSourceDto;
 import com.newsrater.dto.ManagementRatingDto;
+import com.newsrater.dto.ManagementRatingChangeDto;
+import com.newsrater.dto.ManagementSourceCompositionDto;
 import com.newsrater.dto.ManagementSourceCountsDto;
 import com.newsrater.dto.ManagementSourcePageDto;
 import com.newsrater.dto.ManagementStoryArticleDto;
@@ -44,9 +46,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ManagementSourceService {
 
-    static final Set<String> TABS = Set.of("all", "approved", "waiting", "disabled", "unrated");
-    static final Set<String> SORTS = Set.of("name", "articles", "published", "last_article", "health");
-    private static final List<String> HEALTH_ORDER = List.of("FAILING", "DELAYED", "PAUSED", "NOT_COLLECTING", "WORKING");
+    static final Set<String> TABS = Set.of(
+            "all", "approved", "waiting", "disabled", "unrated", "collecting", "issues", "paused", "rejected");
+    static final Set<String> SORTS = Set.of("name", "articles", "published", "last_article", "last_success", "health");
+    private static final List<String> HEALTH_ORDER = List.of(
+            "FAILING", "DELAYED", "NOT_ENOUGH_DATA", "PAUSED", "NOT_CONFIGURED", "HEALTHY");
 
     private final JdbcTemplate jdbc;
     private final ManagementIndex index;
@@ -55,6 +59,8 @@ public class ManagementSourceService {
     private final ApplicationEventPublisher events;
     private final Duration pollDelay;
     private final Duration leaseFor;
+    private final int failureStreak;
+    private final int delayIntervals;
 
     public ManagementSourceService(
             JdbcTemplate jdbc,
@@ -63,6 +69,8 @@ public class ManagementSourceService {
             FeatureFlags flags,
             ApplicationEventPublisher events,
             @Value("${news-rater.ingest.poll-delay:60000}") long pollDelayMs,
+            @Value("${news-rater.management.source-health.failure-streak:2}") int failureStreak,
+            @Value("${news-rater.management.source-health.delay-intervals:3}") int delayIntervals,
             IngestSettings ingest) {
         this.jdbc = jdbc;
         this.index = index;
@@ -71,6 +79,8 @@ public class ManagementSourceService {
         this.events = events;
         this.pollDelay = Duration.ofMillis(pollDelayMs <= 0 ? 60000 : pollDelayMs);
         this.leaseFor = ingest.getLeaseFor() == null ? Duration.ofMinutes(5) : ingest.getLeaseFor();
+        this.failureStreak = failureStreak;
+        this.delayIntervals = delayIntervals;
     }
 
     public ManagementSourcePageDto page(String tab, String q, String sort, String order, int page, int size) {
@@ -95,7 +105,9 @@ public class ManagementSourceService {
         int to = Math.min(matched.size(), from + pageSize);
         return new ManagementSourcePageDto(
                 matched.subList(from, to).stream().map(Publisher::dto).toList(),
-                pageNumber, pageSize, matched.size(), counts);
+                pageNumber, pageSize, matched.size(), counts,
+                composition("ALL", publishers),
+                composition("APPROVED", publishers.stream().filter(publisher -> "APPROVED".equals(publisher.approval())).toList()));
     }
 
     public ManagementNewsSourceDetailDto detail(String code) {
@@ -108,7 +120,8 @@ public class ManagementSourceService {
         List<ManagementFeedDto> feeds = new ArrayList<>();
         for (Feed feed : publisher.feeds) {
             feeds.add(new ManagementFeedDto(feed.code, feed.kind, feed.endpoint, feed.approved, feed.enabled,
-                    Rates.iso(feed.reviewedAt), Rates.iso(feed.lastSuccess), Rates.iso(feed.lastFailure), feed.articles));
+                    Rates.iso(feed.reviewedAt), Rates.iso(feed.lastSuccess), Rates.iso(feed.lastFailure), feed.articles,
+                    feed.pollIntervalSeconds, feed.pausedByAdmin));
         }
         List<ManagementRatingDto> ratings = new ArrayList<>();
         for (String website : publisher.websites) {
@@ -124,7 +137,8 @@ public class ManagementSourceService {
                     proposal == null ? null : proposal.name()));
         }
         return new ManagementNewsSourceDetailDto(
-                publisher.dto(), feeds, ratings, recentArticles(snapshot, code), recentRuns(code), approvalHistory(code));
+                publisher.dto(), feeds, ratings, recentArticles(snapshot, code), recentRuns(code), approvalHistory(code),
+                ratingHistory(code));
     }
 
     /**
@@ -250,6 +264,7 @@ public class ManagementSourceService {
         Instant leaseStart = now.minus(leaseFor);
         jdbc.query("""
                 SELECT s.source_code, s.publisher_code, s.kind, s.endpoint, s.approved, s.enabled, s.reviewed_at,
+                       s.poll_interval_seconds, s.paused_by_admin, s.rejected_at,
                        (SELECT r.status FROM ingest.fact_ingestion_run r
                          WHERE r.source_code = s.source_code AND r.finished_at IS NOT NULL
                          ORDER BY r.finished_at DESC FETCH FIRST 1 ROW ONLY) AS last_status,
@@ -260,8 +275,14 @@ public class ManagementSourceService {
                          WHERE r.source_code = s.source_code AND r.status = 'SUCCEEDED') AS last_success,
                        (SELECT MAX(r.finished_at) FROM ingest.fact_ingestion_run r
                          WHERE r.source_code = s.source_code AND r.status = 'FAILED') AS last_failure,
+                       (SELECT MAX(r.finished_at) FROM ingest.fact_ingestion_run r
+                         WHERE r.source_code = s.source_code) AS last_attempt,
                        (SELECT COUNT(*) FROM ingest.fact_ingestion_run r
                          WHERE r.source_code = s.source_code AND r.status = 'FAILED' AND r.finished_at >= ?) AS failures,
+                       (SELECT COUNT(*) FROM ingest.fact_ingestion_run r
+                         WHERE r.source_code = s.source_code AND r.status = 'FAILED' AND r.finished_at IS NOT NULL) AS failed_runs,
+                       (SELECT COUNT(*) FROM ingest.fact_ingestion_run r
+                         WHERE r.source_code = s.source_code AND r.status IN ('FAILED', 'SUCCEEDED')) AS finished_runs,
                        (SELECT COUNT(*) FROM ingest.fact_ingestion_run r
                          WHERE r.source_code = s.source_code AND r.status = 'OPEN' AND r.started_at >= ?) AS running,
                        (SELECT COUNT(*) FROM ingest.bridge_article_source b WHERE b.source_code = s.source_code) AS articles
@@ -273,6 +294,7 @@ public class ManagementSourceService {
             if (publisher == null) {
                 return;
             }
+            Integer interval = (Integer) rs.getObject("poll_interval_seconds");
             publisher.feeds.add(new Feed(
                     rs.getString("source_code"),
                     rs.getString("kind"),
@@ -284,9 +306,16 @@ public class ManagementSourceService {
                     rs.getString("previous_status"),
                     Rates.instant(rs, "last_success"),
                     Rates.instant(rs, "last_failure"),
+                    Rates.instant(rs, "last_attempt"),
                     rs.getLong("failures"),
+                    rs.getLong("failed_runs"),
+                    rs.getLong("finished_runs"),
                     rs.getLong("running") > 0,
-                    rs.getLong("articles")));
+                    rs.getLong("articles"),
+                    interval,
+                    rs.getBoolean("paused_by_admin"),
+                    Rates.instant(rs, "rejected_at"),
+                    0));
         }, Rates.ts(dayAgo), Rates.ts(leaseStart));
         jdbc.query("""
                 SELECT publisher_code, COUNT(*) AS n, MAX(inserted_at) AS last_at, MIN(inserted_at) AS first_at,
@@ -302,23 +331,143 @@ public class ManagementSourceService {
                 publisher.recent = rs.getLong("recent");
             }
         }, Rates.ts(dayAgo));
+        long siteArticles = 0;
         for (ManagementIndex.Entry entry : snapshot.entries()) {
-            if (!entry.published()) {
-                continue;
+            if (entry.published()) {
+                siteArticles += entry.articles().size();
             }
+        }
+        for (ManagementIndex.Entry entry : snapshot.entries()) {
+            boolean onSite = entry.published();
+            boolean hidden = "HIDDEN".equals(entry.status());
             for (ManagementIndex.PublicArticle article : entry.articles()) {
-                Publisher publisher = publishers.get(article.identity());
-                if (publisher != null) {
-                    publisher.published++;
+                String collected = article.collectedPublisher();
+                if (collected != null && !collected.isBlank()) {
+                    Publisher publisher = publishers.get(collected);
+                    if (publisher == null) {
+                        continue;
+                    }
+                    if (onSite) {
+                        publisher.published++;
+                        publisher.stories.add(entry.ref());
+                    } else if (hidden) {
+                        publisher.unpublished++;
+                    }
+                } else if (onSite) {
+                    Publisher publisher = publishers.get(article.identity());
+                    if (publisher != null) {
+                        publisher.attributed++;
+                    }
                 }
             }
         }
+        streaks(publishers);
+        outcomes(publishers);
+        sparkline(publishers, now);
         for (Publisher publisher : publishers.values()) {
             rate(snapshot, publisher);
+            publisher.siteArticles = siteArticles;
             publisher.health = health(publisher, now);
+            publisher.nextCollection = nextCollection(publisher, now);
         }
         duplicates(publishers);
         return new ArrayList<>(publishers.values());
+    }
+
+    /** Consecutive finished failures, newest first, capped at ten runs per feed. */
+    private void streaks(Map<String, Publisher> publishers) {
+        Map<String, Feed> feeds = new HashMap<>();
+        for (Publisher publisher : publishers.values()) {
+            for (Feed feed : publisher.feeds) {
+                feeds.put(feed.code, feed);
+            }
+        }
+        if (feeds.isEmpty()) {
+            return;
+        }
+        Map<String, Integer> streak = new HashMap<>();
+        Map<String, Boolean> broken = new HashMap<>();
+        jdbc.query("""
+                SELECT source_code, status FROM (
+                    SELECT source_code, status,
+                           ROW_NUMBER() OVER (PARTITION BY source_code ORDER BY finished_at DESC, run_key DESC) AS n
+                    FROM ingest.fact_ingestion_run
+                    WHERE finished_at IS NOT NULL
+                ) recent
+                WHERE n <= 10
+                ORDER BY source_code, n
+                """, rs -> {
+            String code = rs.getString("source_code");
+            if (!feeds.containsKey(code) || broken.getOrDefault(code, false)) {
+                return;
+            }
+            if ("FAILED".equals(rs.getString("status"))) {
+                streak.merge(code, 1, Integer::sum);
+            } else {
+                broken.put(code, true);
+            }
+        });
+        for (Publisher publisher : publishers.values()) {
+            for (int i = 0; i < publisher.feeds.size(); i++) {
+                Feed feed = publisher.feeds.get(i);
+                int count = streak.getOrDefault(feed.code, 0);
+                if (count != feed.consecutiveFailures) {
+                    publisher.feeds.set(i, feed.withStreak(count));
+                }
+            }
+        }
+    }
+
+    /** Item outcomes recorded on collection runs. Absent rows stay null, not zero. */
+    private void outcomes(Map<String, Publisher> publishers) {
+        jdbc.query("""
+                SELECT s.publisher_code,
+                       COUNT(*) AS discovered,
+                       SUM(CASE WHEN o.outcome = 'UNCHANGED' THEN 1 ELSE 0 END) AS skipped,
+                       SUM(CASE WHEN o.outcome = 'REJECT' THEN 1 ELSE 0 END) AS rejected
+                FROM ingest.fact_article_observation o
+                JOIN ingest.fact_ingestion_run r ON r.run_key = o.run_key
+                JOIN ingest.dim_source s ON s.source_code = r.source_code AND s.is_current = TRUE
+                GROUP BY s.publisher_code
+                """, rs -> {
+            Publisher publisher = publishers.get(rs.getString("publisher_code"));
+            if (publisher != null) {
+                publisher.discovered = rs.getLong("discovered");
+                publisher.duplicatesSkipped = rs.getLong("skipped");
+                publisher.rejected = rs.getLong("rejected");
+            }
+        });
+    }
+
+    /** Daily collected counts for the last 14 days, only on days the publication already existed. */
+    private void sparkline(Map<String, Publisher> publishers, Instant now) {
+        Instant start = now.minus(Duration.ofDays(13));
+        Map<String, Map<Long, Long>> counts = new HashMap<>();
+        jdbc.query("""
+                SELECT publisher_code, CAST(inserted_at AS DATE) AS collected_day, COUNT(*) AS n
+                FROM ingest.dim_article
+                WHERE inserted_at >= ?
+                GROUP BY publisher_code, CAST(inserted_at AS DATE)
+                """, rs -> {
+            long day = rs.getDate("collected_day").toLocalDate().toEpochDay();
+            counts.computeIfAbsent(rs.getString("publisher_code"), ignored -> new HashMap<>())
+                    .put(day, rs.getLong("n"));
+        }, Rates.ts(start));
+        long today = now.atZone(java.time.ZoneOffset.UTC).toLocalDate().toEpochDay();
+        for (Publisher publisher : publishers.values()) {
+            if (publisher.collected <= 0) {
+                continue;
+            }
+            long since = publisher.since == null ? today - 13
+                    : publisher.since.atZone(java.time.ZoneOffset.UTC).toLocalDate().toEpochDay();
+            long from = Math.max(since, today - 13);
+            List<Long> days = new ArrayList<>();
+            Map<Long, Long> byDay = counts.getOrDefault(publisher.code, Map.of());
+            for (long day = from; day <= today; day++) {
+                days.add(byDay.getOrDefault(day, 0L));
+            }
+            publisher.sparkline = days;
+        }
     }
 
     private void rate(ManagementIndex.Snapshot snapshot, Publisher publisher) {
@@ -353,26 +502,79 @@ public class ManagementSourceService {
     }
 
     private String health(Publisher publisher, Instant now) {
-        if (!flags.isIngest()) {
-            return "PAUSED";
+        List<SourceHealth.Signal> signals = new ArrayList<>();
+        for (Feed feed : publisher.feeds) {
+            Duration interval = feed.pollIntervalSeconds != null && feed.pollIntervalSeconds > 0
+                    ? Duration.ofSeconds(feed.pollIntervalSeconds) : pollDelay;
+            signals.add(new SourceHealth.Signal(
+                    feed.endpoint != null && !feed.endpoint.isBlank(),
+                    feed.approved,
+                    feed.enabled,
+                    feed.pausedByAdmin,
+                    feed.lastStatus,
+                    feed.consecutiveFailures,
+                    feed.lastSuccess,
+                    interval));
         }
-        List<Feed> collecting = publisher.feeds.stream().filter(feed -> feed.approved && feed.enabled).toList();
-        if (collecting.isEmpty()) {
-            return "NOT_COLLECTING";
+        return SourceHealth.assess(flags.isIngest(), signals, now, failureStreak, delayIntervals);
+    }
+
+    private Instant nextCollection(Publisher publisher, Instant now) {
+        if (!publisher.collecting() || !flags.isIngest()) {
+            return null;
         }
-        for (Feed feed : collecting) {
-            if ("FAILED".equals(feed.lastStatus) && "FAILED".equals(feed.previousStatus)) {
-                return "FAILING";
+        Duration interval = pollDelay;
+        Instant last = null;
+        for (Feed feed : publisher.feeds) {
+            if (!(feed.approved && feed.enabled) || feed.pausedByAdmin) {
+                continue;
+            }
+            if (feed.pollIntervalSeconds != null && feed.pollIntervalSeconds > 0) {
+                interval = Duration.ofSeconds(feed.pollIntervalSeconds);
+            }
+            if (feed.lastAttempt != null && (last == null || feed.lastAttempt.isAfter(last))) {
+                last = feed.lastAttempt;
             }
         }
-        Instant stale = now.minus(pollDelay.multipliedBy(3));
-        for (Feed feed : collecting) {
-            boolean ranBefore = feed.lastStatus != null;
-            if (ranBefore && (feed.lastSuccess == null || feed.lastSuccess.isBefore(stale))) {
-                return "DELAYED";
-            }
+        return (last == null ? now : last).plus(interval);
+    }
+
+    private ManagementSourceCompositionDto composition(String scope, List<Publisher> publishers) {
+        int[] five = new int[5];
+        List<Set<String>> names = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            names.add(new LinkedHashSet<>());
         }
-        return "WORKING";
+        int unrated = 0;
+        for (Publisher publisher : publishers) {
+            int index = CoverageCalculator.index(publisher.lean);
+            if (index < 0) {
+                unrated++;
+                continue;
+            }
+            five[index]++;
+            names.get(index).add(publisher.name);
+        }
+        int left = five[0] + five[1];
+        int right = five[3] + five[4];
+        var three = bias.fromCounts(left, five[2], right, unrated);
+        return new ManagementSourceCompositionDto(
+                scope, publishers.size(), publishers.size() - unrated, unrated, three, CoverageCalculator.slices(three, five, names));
+    }
+
+    private List<ManagementRatingChangeDto> ratingHistory(String code) {
+        return jdbc.query("""
+                SELECT lean, evidence_url, note, reviewed_at, actor
+                FROM ingest.fact_source_rating
+                WHERE publisher_code = ?
+                ORDER BY reviewed_at DESC, rating_key DESC
+                FETCH FIRST 20 ROWS ONLY
+                """, (rs, row) -> new ManagementRatingChangeDto(
+                rs.getString("lean"),
+                rs.getString("evidence_url"),
+                rs.getString("note"),
+                Rates.iso(Rates.instant(rs, "reviewed_at")),
+                rs.getString("actor")), code);
     }
 
     /** Different publishers that share a registrable website domain, or a name once case and a leading "the" are dropped. */
@@ -411,8 +613,38 @@ public class ManagementSourceService {
         long disabled = publishers.stream().filter(publisher -> !publisher.anyEnabled()).count();
         long unrated = publishers.stream().filter(publisher -> publisher.lean == null).count();
         long duplicates = publishers.stream().filter(publisher -> !publisher.duplicates.isEmpty()).count();
-        return new ManagementSourceCountsDto(publishers.size(), approved, publishers.size() - approved, disabled, unrated,
-                duplicates);
+        long collecting = publishers.stream().filter(Publisher::collecting).count();
+        long issues = publishers.stream().filter(publisher -> "FAILING".equals(publisher.health) || "DELAYED".equals(publisher.health)).count();
+        long paused = publishers.stream().filter(publisher -> "PAUSED".equals(publisher.health)).count();
+        long rejected = publishers.stream().filter(publisher -> "REJECTED".equals(publisher.approval())).count();
+        long collected = publishers.stream().mapToLong(publisher -> publisher.collected).sum();
+        Integer topShare = null;
+        String topName = null;
+        Integer half = null;
+        if (collected > 0) {
+            List<Publisher> ranked = publishers.stream()
+                    .sorted(Comparator.comparingLong((Publisher publisher) -> publisher.collected).reversed())
+                    .toList();
+            Publisher top = ranked.get(0);
+            topShare = (int) Math.round(top.collected * 100.0 / collected);
+            topName = top.name;
+            long running = 0;
+            int used = 0;
+            for (Publisher publisher : ranked) {
+                if (publisher.collected <= 0) {
+                    break;
+                }
+                running += publisher.collected;
+                used++;
+                if (running * 2 >= collected) {
+                    break;
+                }
+            }
+            half = used;
+        }
+        return new ManagementSourceCountsDto(
+                publishers.size(), approved, publishers.size() - approved - rejected, disabled, unrated, duplicates,
+                collecting, issues, paused, rejected, topShare, topName, half);
     }
 
     private static boolean inTab(Publisher publisher, String tab) {
@@ -421,6 +653,10 @@ public class ManagementSourceService {
             case "waiting" -> "WAITING".equals(publisher.approval());
             case "disabled" -> !publisher.anyEnabled();
             case "unrated" -> publisher.lean == null;
+            case "collecting" -> publisher.collecting();
+            case "issues" -> "FAILING".equals(publisher.health) || "DELAYED".equals(publisher.health);
+            case "paused" -> "PAUSED".equals(publisher.health);
+            case "rejected" -> "REJECTED".equals(publisher.approval());
             default -> true;
         };
     }
@@ -430,6 +666,8 @@ public class ManagementSourceService {
             case "articles" -> Comparator.comparingLong(publisher -> publisher.collected);
             case "published" -> Comparator.comparingLong(publisher -> publisher.published);
             case "last_article" -> Comparator.comparing(publisher -> publisher.lastArticle,
+                    Comparator.nullsFirst(Comparator.naturalOrder()));
+            case "last_success" -> Comparator.comparing(Publisher::lastSuccess,
                     Comparator.nullsFirst(Comparator.naturalOrder()));
             case "health" -> Comparator.comparingInt(publisher -> -HEALTH_ORDER.indexOf(publisher.health));
             default -> Comparator.comparing(publisher -> normalizedName(publisher.name));
@@ -511,7 +749,8 @@ public class ManagementSourceService {
                     rs.getString("decision") != null,
                     Rates.iso(Rates.instant(rs, "decided_at")),
                     reason,
-                    List.of());
+                    List.of(),
+                    story == null ? null : story.ref());
         }, code);
     }
 
@@ -568,14 +807,23 @@ public class ManagementSourceService {
         final List<String> websites = new ArrayList<>();
         final List<Feed> feeds = new ArrayList<>();
         final Set<String> duplicates = new LinkedHashSet<>();
+        final Set<String> stories = new LinkedHashSet<>();
         long collected;
         long published;
+        long attributed;
+        long unpublished;
         long recent;
+        long siteArticles;
+        Long discovered;
+        Long duplicatesSkipped;
+        Long rejected;
         Instant lastArticle;
         Instant firstArticle;
+        Instant nextCollection;
         Bias lean;
         String leanSource;
         String health;
+        List<Long> sparkline = List.of();
 
         Publisher(String code, String name, Instant since) {
             this.code = code;
@@ -584,7 +832,13 @@ public class ManagementSourceService {
         }
 
         String approval() {
-            return feeds.stream().anyMatch(feed -> feed.approved) ? "APPROVED" : "WAITING";
+            if (feeds.stream().anyMatch(feed -> feed.approved)) {
+                return "APPROVED";
+            }
+            if (feeds.stream().anyMatch(feed -> feed.rejectedAt != null)) {
+                return "REJECTED";
+            }
+            return "WAITING";
         }
 
         boolean anyEnabled() {
@@ -611,6 +865,14 @@ public class ManagementSourceService {
         }
 
         ManagementNewsSourceDto dto() {
+            Integer duplicateRate = discovered != null && duplicatesSkipped != null && discovered > 0
+                    ? (int) Math.round(duplicatesSkipped * 100.0 / discovered) : null;
+            long finished = feeds.stream().mapToLong(feed -> feed.finishedRuns).sum();
+            long failed = feeds.stream().mapToLong(feed -> feed.failedRuns).sum();
+            Integer failureRate = finished > 0 ? (int) Math.round(failed * 100.0 / finished) : null;
+            Integer contribution = siteArticles > 0 ? (int) Math.round(published * 100.0 / siteArticles) : null;
+            Integer interval = feeds.stream().map(feed -> feed.pollIntervalSeconds).filter(java.util.Objects::nonNull)
+                    .min(Comparator.naturalOrder()).orElse(null);
             return new ManagementNewsSourceDto(
                     code,
                     name,
@@ -618,7 +880,7 @@ public class ManagementSourceService {
                     lean == null ? null : lean.name(),
                     lean == null ? null : leanSource,
                     approval(),
-                    anyEnabled(),
+                    collecting(),
                     feeds.size(),
                     collected,
                     published,
@@ -626,7 +888,25 @@ public class ManagementSourceService {
                     health,
                     Rates.iso(lastSuccess()),
                     failures(),
-                    List.copyOf(duplicates));
+                    List.copyOf(duplicates),
+                    discovered,
+                    duplicatesSkipped,
+                    rejected,
+                    attributed,
+                    unpublished,
+                    stories.size(),
+                    contribution,
+                    duplicateRate,
+                    failureRate,
+                    interval,
+                    Rates.iso(lastAttempt()),
+                    Rates.iso(nextCollection),
+                    List.copyOf(sparkline));
+        }
+
+        Instant lastAttempt() {
+            return feeds.stream().map(feed -> feed.lastAttempt).filter(java.util.Objects::nonNull)
+                    .max(Comparator.naturalOrder()).orElse(null);
         }
     }
 
@@ -641,8 +921,21 @@ public class ManagementSourceService {
             String previousStatus,
             Instant lastSuccess,
             Instant lastFailure,
+            Instant lastAttempt,
             long failures,
+            long failedRuns,
+            long finishedRuns,
             boolean running,
-            long articles) {
+            long articles,
+            Integer pollIntervalSeconds,
+            boolean pausedByAdmin,
+            Instant rejectedAt,
+            int consecutiveFailures) {
+
+        Feed withStreak(int streak) {
+            return new Feed(code, kind, endpoint, approved, enabled, reviewedAt, lastStatus, previousStatus,
+                    lastSuccess, lastFailure, lastAttempt, failures, failedRuns, finishedRuns, running, articles,
+                    pollIntervalSeconds, pausedByAdmin, rejectedAt, streak);
+        }
     }
 }

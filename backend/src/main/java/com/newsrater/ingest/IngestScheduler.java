@@ -35,11 +35,20 @@ public class IngestScheduler {
         pipeline.recoverOutstanding();
         purge.purgeExpired();
         TaskScheduler scheduler = schedulers.getIfAvailable();
+        String correlation = com.newsrater.audit.ActivityCorrelation.mint("i");
         for (String code : pipeline.dueSourceCodes()) {
+            Runnable collect = () -> {
+                String previous = com.newsrater.audit.ActivityCorrelation.swap(correlation);
+                try {
+                    pipeline.runOne(code);
+                } finally {
+                    com.newsrater.audit.ActivityCorrelation.restore(previous);
+                }
+            };
             if (scheduler == null) {
-                pipeline.runOne(code);
+                collect.run();
             } else {
-                scheduler.schedule(() -> pipeline.runOne(code), Instant.now());
+                scheduler.schedule(collect, Instant.now());
             }
         }
     }

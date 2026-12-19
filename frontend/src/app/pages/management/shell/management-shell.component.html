@@ -1,10 +1,15 @@
 <div class="mgmt" [class.mgmt--collapsed]="collapsed()" [class.mgmt--narrow]="narrow()" [class.mgmt--menu-open]="menuOpen()">
   <a class="mgmt-skip" href="#mgmt-main" (click)="skipToMain($event)">Skip to content</a>
 
+  <header class="mgmt-top">
+    <a class="mgmt-logo" routerLink="/" aria-label="Did you hear the news">
+      <app-brand-mark [size]="22" />
+    </a>
+  </header>
+
   <aside class="mgmt-rail" aria-label="Management navigation">
     <div class="mgmt-rail-head">
       <a class="mgmt-brand" routerLink="/" [attr.title]="collapsed() ? 'Did you hear the news' : null">
-        <app-brand-mark [size]="20" />
         <span class="mgmt-brand-name mgmt-fold">Did you hear the news</span>
       </a>
       @if (narrow()) {
@@ -36,28 +41,58 @@
 
     <nav id="mgmt-nav" class="mgmt-nav" aria-label="Management">
       @for (section of sections; track section.id) {
-        <p class="mgmt-nav-section mgmt-fold" [id]="'mgmt-nav-' + section.id">{{ section.label }}</p>
-        <ul [attr.aria-labelledby]="'mgmt-nav-' + section.id">
-          @for (item of section.items; track item.path) {
-            <li>
-              <a
-                [routerLink]="item.path"
-                routerLinkActive="is-active"
-                ariaCurrentWhenActive="page"
-                [routerLinkActiveOptions]="activeOptions"
-                [attr.title]="collapsed() ? item.label : null"
-                (click)="closeMenu()"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>
-                <span class="mgmt-nav-label mgmt-fold">{{ item.label }}</span>
-                @if (item.badge && waiting() > 0) {
-                  <span class="mgmt-badge" aria-hidden="true">{{ waitingBadge() }}</span>
-                  <span class="sr-only">, {{ waitingText() }}</span>
-                }
-              </a>
-            </li>
-          }
-        </ul>
+        @if (collapsed()) {
+          <p class="mgmt-nav-section mgmt-fold" [id]="'mgmt-nav-' + section.id">{{ section.label }}</p>
+        } @else {
+          <button
+            type="button"
+            class="mgmt-nav-section"
+            [id]="'mgmt-nav-' + section.id"
+            [attr.aria-expanded]="sectionOpen(section.id)"
+            [attr.aria-controls]="'mgmt-nav-list-' + section.id"
+            (click)="toggleSection(section.id)"
+          >
+            <span>{{ section.label }}</span>
+            @if (sectionHasWaiting(section) && waiting() > 0 && !sectionOpen(section.id)) {
+              <span class="mgmt-badge" aria-hidden="true">{{ waitingBadge() }}</span>
+              <span class="sr-only">, {{ waitingText() }}</span>
+            }
+            <span class="mgmt-nav-chevron" aria-hidden="true"></span>
+          </button>
+        }
+        <div
+          class="mgmt-nav-panel"
+          [class.open]="sectionOpen(section.id)"
+          [attr.aria-hidden]="sectionOpen(section.id) ? null : 'true'"
+        >
+          <div class="mgmt-nav-panel-inner">
+            <ul
+              [id]="'mgmt-nav-list-' + section.id"
+              [attr.aria-labelledby]="'mgmt-nav-' + section.id"
+            >
+              @for (item of section.items; track item.path) {
+                <li>
+                  <a
+                    [routerLink]="item.path"
+                    routerLinkActive="is-active"
+                    ariaCurrentWhenActive="page"
+                    [routerLinkActiveOptions]="activeOptions"
+                    [attr.title]="collapsed() ? item.label : null"
+                    [attr.tabindex]="sectionOpen(section.id) ? null : -1"
+                    (click)="closeMenu()"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>
+                    <span class="mgmt-nav-label mgmt-fold">{{ item.label }}</span>
+                    @if (item.badge && waiting() > 0) {
+                      <span class="mgmt-badge" aria-hidden="true">{{ waitingBadge() }}</span>
+                      <span class="sr-only">, {{ waitingText() }}</span>
+                    }
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
       }
     </nav>
 

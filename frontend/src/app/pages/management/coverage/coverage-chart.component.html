@@ -1,0 +1,49 @@
+<div class="cv-chart" #frame>
+  <svg
+    class="cv-chart-svg"
+    role="img"
+    tabindex="0"
+    [attr.viewBox]="'0 0 ' + width() + ' ' + height"
+    [attr.aria-label]="hover() ? hover()!.time : 'Coverage over time'"
+    (mousemove)="move($event)"
+    (mouseleave)="leave()"
+  >
+    @for (tick of yTicks(); track tick.label) {
+      <line class="cv-grid" [attr.x1]="42" [attr.x2]="width() - 8" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+    }
+    @for (series of plotted(); track series.series.id) {
+      <path class="cv-line" [attr.data-series]="series.series.id" [attr.d]="series.path" fill="none" />
+      @for (point of series.plot; track point.index) {
+        <circle class="cv-dot" [attr.data-series]="series.series.id" [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="point.index === active() ? 4.5 : 3" />
+      }
+    }
+    @if (hover(); as tip) {
+      <line class="cv-cross" [attr.x1]="tip.x" [attr.x2]="tip.x" y1="12" [attr.y2]="height - 28" />
+    }
+  </svg>
+  <div class="cv-y-labels" aria-hidden="true">
+    @for (tick of yTicks(); track tick.label) {
+      <span class="cv-tick" [style.top.%]="(tick.y / height) * 100">{{ tick.label }}</span>
+    }
+  </div>
+  <div class="cv-x-labels" aria-hidden="true">
+    @for (label of xLabels(); track label.x) {
+      <span class="cv-tick cv-tick-x" [style.left.%]="(label.x / width()) * 100">{{ label.label }}</span>
+    }
+  </div>
+  @if (hover(); as tip) {
+    <div class="cv-tip" [style.left.%]="(tip.x / width()) * 100">
+      <p>{{ tip.time }}</p>
+      <ul>
+        @for (row of tip.rows; track row.id) {
+          <li [attr.data-series]="row.id"><span>{{ row.label }}</span><strong>{{ row.text }}</strong></li>
+        }
+      </ul>
+    </div>
+  }
+  <ul class="cv-legend" aria-hidden="true">
+    @for (series of series(); track series.id) {
+      <li [attr.data-series]="series.id">{{ series.label }}</li>
+    }
+  </ul>
+</div>

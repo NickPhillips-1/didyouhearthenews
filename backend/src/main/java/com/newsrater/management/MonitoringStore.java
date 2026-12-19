@@ -384,6 +384,18 @@ class MonitoringStore {
         return out;
     }
 
+    /** Distinct daily buckets with any stored point in [from, to). */
+    long observationDays(Instant from, Instant to) {
+        if (from == null || to == null || !from.isBefore(to)) {
+            return 0;
+        }
+        Long count = jdbc.queryForObject("""
+                SELECT COUNT(DISTINCT bucket_start) FROM cluster.fact_monitor_point
+                WHERE bucket_size = ? AND bucket_start >= ? AND bucket_start < ?
+                """, Long.class, DAY, Rates.ts(from), Rates.ts(to));
+        return count == null ? 0 : count;
+    }
+
     /** The first bucket with any stored point, or null. */
     Instant historyStart() {
         return jdbc.query("SELECT MIN(bucket_start) AS first_at FROM cluster.fact_monitor_point",

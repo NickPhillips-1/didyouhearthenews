@@ -1,0 +1,10 @@
+---
+description: Management status colors. Never use brown or yellow.
+alwaysApply: true
+---
+
+# Status colors
+
+- Do not use brown or yellow for status, drift, warnings, or "Changes detected".
+- `--m-warn` is rose: `#be185d` in light theme, `#f472b6` in dark theme.
+- Keep green for ok, red for bad, blue for info, and purple for busy.

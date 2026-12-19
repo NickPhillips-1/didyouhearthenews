@@ -1,125 +1,250 @@
-<div class="mgmt-page">
-  <app-mgmt-page-header title="News sources" description="Manage the publications that provide articles to the website." />
+<div class="mgmt-page ns-page">
+  <app-mgmt-page-header title="News sources" description="Which publications are active and collecting.">
+    <button type="button" class="m-button" (click)="openForm()">Add news source</button>
+  </app-mgmt-page-header>
 
-  <section class="ns-list" aria-labelledby="ns-list-title">
-    <h2 class="sr-only" id="ns-list-title">News source list</h2>
-    <div class="m-tabs" role="tablist" aria-label="News source groups">
-      @for (tab of chips(); track tab.tab) {
-        <button type="button" class="m-tab" role="tab" [attr.aria-selected]="tab.selected" (click)="setTab(tab.tab)">
-          {{ tab.label }}
-          @if (tab.count) {
-            <span class="m-tag">{{ tab.count }}</span>
-          }
+  @if (notice()) {
+    <p class="ns-notice" role="status">{{ notice() }}</p>
+  }
+
+  @if (error() && !rows()) {
+    <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+  } @else if (!page()) {
+    <app-mgmt-skeleton layout="metrics" [rows]="6" />
+    <app-mgmt-skeleton layout="table" [rows]="8" />
+  } @else {
+    <section class="ns-metrics" aria-label="News source summary">
+      @for (card of metricCards(); track card.tab) {
+        <button type="button" class="ns-metric" [class.is-selected]="card.selected" [attr.aria-pressed]="card.selected" (click)="setTab(card.tab)">
+          <span class="ns-metric-label">{{ card.label }}</span>
+          <span class="ns-metric-value">{{ card.value }}</span>
         </button>
       }
-    </div>
-    <div class="m-toolbar">
-      <div class="m-field ns-search">
-        <label for="ns-search">Search news sources</label>
-        <input id="ns-search" class="m-input" type="search" autocomplete="off" [value]="searchText()" (input)="onSearch($event)" />
-      </div>
-    </div>
+    </section>
 
-    <div [attr.aria-busy]="loading()">
-      @if (error() && !rows()) {
-        <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
-      } @else if (fresh() && !error()) {
-        <app-mgmt-empty title="No news sources yet" message="Publications appear here when article collection is configured." />
-      } @else if (!rows()) {
-        <app-mgmt-skeleton [rows]="8" />
-      } @else if (empty() === 'filtered') {
-        <app-mgmt-empty title="No news sources match.">
-          <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
-        </app-mgmt-empty>
-      } @else if (empty() === 'page') {
-        <app-mgmt-empty title="There are no news sources on this page.">
-          <button type="button" class="m-button" (click)="goToPage(0)">Back to the first page</button>
-        </app-mgmt-empty>
-      } @else {
-        <div class="m-table-wrap">
-          <table class="m-table">
-            <thead>
-              <tr>
-                <th [attr.aria-sort]="ariaSort('name')">
-                  <button type="button" class="m-sort" (click)="setSort('name')">{{ sortLabels.name }}</button>
-                </th>
-                <th>Website</th>
-                <th>Political leaning</th>
-                <th>Approval</th>
-                <th>Collecting articles</th>
-                <th [attr.aria-sort]="ariaSort('articles')">
-                  <button type="button" class="m-sort" (click)="setSort('articles')">{{ sortLabels.articles }}</button>
-                </th>
-                <th [attr.aria-sort]="ariaSort('published')">
-                  <button type="button" class="m-sort" (click)="setSort('published')">{{ sortLabels.published }}</button>
-                </th>
-                <th [attr.aria-sort]="ariaSort('last_article')">
-                  <button type="button" class="m-sort" (click)="setSort('last_article')">{{ sortLabels.last_article }}</button>
-                </th>
-                <th [attr.aria-sort]="ariaSort('health')">
-                  <button type="button" class="m-sort" (click)="setSort('health')">{{ sortLabels.health }}</button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (view of rowViews(); track view.source.code) {
-                <tr [class.is-selected]="view.source.code === openCode()" [class.is-duplicate]="view.duplicates">
-                  <td>
-                    <a
-                      class="m-link m-headline"
-                      [routerLink]="[view.source.code]"
-                      [queryParamsHandling]="'preserve'"
-                      [attr.aria-current]="view.source.code === openCode() ? 'true' : null"
-                    >{{ view.name }}</a>
-                    @if (view.duplicates) {
-                      <p class="m-xs">{{ view.duplicates }}</p>
-                    }
-                  </td>
-                  <td>{{ view.websites }}</td>
-                  <td>{{ view.lean }}</td>
-                  <td>{{ view.approval }}</td>
-                  <td>{{ view.collecting }}</td>
-                  <td class="m-num">{{ view.collected }}</td>
-                  <td class="m-num">{{ view.published }}</td>
-                  <td>
-                    @if (view.source.lastArticleAt) {
-                      <time [attr.datetime]="view.source.lastArticleAt" [attr.title]="view.source.lastArticleAt | exactTime">{{ view.source.lastArticleAt | ago: live.now() }}</time>
-                    } @else {
-                      <span class="m-muted">No article yet</span>
-                    }
-                  </td>
-                  <td>
-                    <app-mgmt-status [label]="healthLabels[view.source.health]" [tone]="healthTones[view.source.health]" />
-                  </td>
+    <section class="ns-card ns-list" aria-labelledby="ns-list-title">
+      <h2 class="sr-only" id="ns-list-title">News source list</h2>
+      <div class="ns-toolbar">
+        <div class="m-field ns-search">
+          <label for="ns-search">Search news sources</label>
+          <span class="ns-search-box">
+            <svg class="ns-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="M16 16.5 20.5 21" />
+            </svg>
+            <input id="ns-search" class="m-input" type="search" autocomplete="off" placeholder="Name or website" [value]="searchText()" (input)="onSearch($event)" />
+          </span>
+        </div>
+        <button type="button" class="m-button" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">Filters</button>
+        <button type="button" class="m-button m-button--quiet" [attr.aria-expanded]="columnsOpen()" (click)="columnsOpen.set(!columnsOpen())">Columns</button>
+      </div>
+      @if (filtersOpen()) {
+        <div class="ns-filters" role="group" aria-label="More news source filters">
+          <button type="button" class="ns-chip" [class.is-on]="query().tab === 'paused'" [attr.aria-pressed]="query().tab === 'paused'" (click)="setTab('paused')">Paused</button>
+          <button type="button" class="ns-chip" [class.is-on]="query().tab === 'disabled'" [attr.aria-pressed]="query().tab === 'disabled'" (click)="setTab('disabled')">Not collecting</button>
+          <button type="button" class="ns-chip" [class.is-on]="query().tab === 'rejected'" [attr.aria-pressed]="query().tab === 'rejected'" (click)="setTab('rejected')">Rejected</button>
+          @if (page()?.counts?.possibleDuplicates) {
+            <p class="m-small m-muted">{{ page()!.counts.possibleDuplicates }} possible duplicates. Nothing is merged automatically.</p>
+          }
+        </div>
+      }
+      @if (columnsOpen()) {
+        <div class="ns-columns" role="group" aria-label="Columns">
+          @for (column of [
+            ['lean', 'Political rating'],
+            ['approval', 'Approval'],
+            ['collection', 'Collection'],
+            ['collected', 'Articles collected'],
+            ['published', 'Articles published'],
+            ['success', 'Last successful collection'],
+            ['health', 'Collection health']
+          ]; track column[0]) {
+            <label class="ns-check m-small">
+              <input type="checkbox" [checked]="columnVisible(column[0])" (change)="toggleColumn(column[0])" />
+              {{ column[1] }}
+            </label>
+          }
+        </div>
+      }
+      @if (extraFilter(); as label) {
+        <p class="ns-filter-note">
+          Showing {{ label }}.
+          @if ((rows()?.length ?? 0) > 0) {
+            <button type="button" class="m-button m-button--small m-button--quiet" (click)="clearFilters()">Clear filters</button>
+          }
+        </p>
+      }
+
+      <div [attr.aria-busy]="loading()">
+        @if (error() && replacing()) {
+          <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+        } @else if (replacing()) {
+          <app-mgmt-skeleton layout="table" [rows]="8" />
+        } @else if (fresh() && !error()) {
+          <app-mgmt-empty title="No news sources yet" message="Add a news source when you want this site to collect from it. New sources stay unapproved." />
+        } @else if (!rows()) {
+          <app-mgmt-skeleton layout="table" [rows]="8" />
+        } @else if (empty() === 'filtered') {
+          <app-mgmt-empty title="No news sources match.">
+            <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
+          </app-mgmt-empty>
+        } @else if (empty() === 'page') {
+          <app-mgmt-empty title="There are no news sources on this page.">
+            <button type="button" class="m-button" (click)="goToPage(0)">Back to the first page</button>
+          </app-mgmt-empty>
+        } @else {
+          <div class="ns-table-scroll">
+            <table class="ns-table">
+              <thead>
+                <tr>
+                  <th [attr.aria-sort]="ariaSort('name')">
+                    <button type="button" class="m-sort" (click)="setSort('name')">{{ sortLabels.name }}</button>
+                  </th>
+                  @if (columnVisible('lean')) { <th>Political rating</th> }
+                  @if (columnVisible('approval')) { <th>Approval</th> }
+                  @if (columnVisible('collection')) { <th>Collection</th> }
+                  @if (columnVisible('collected')) {
+                    <th class="m-num" [attr.aria-sort]="ariaSort('articles')">
+                      <button type="button" class="m-sort" (click)="setSort('articles')">{{ sortLabels.articles }}</button>
+                    </th>
+                  }
+                  @if (columnVisible('published')) {
+                    <th class="m-num" [attr.aria-sort]="ariaSort('published')">
+                      <button type="button" class="m-sort" (click)="setSort('published')">{{ sortLabels.published }}</button>
+                    </th>
+                  }
+                  @if (columnVisible('success')) {
+                    <th [attr.aria-sort]="ariaSort('last_success')">
+                      <button type="button" class="m-sort" (click)="setSort('last_success')">{{ sortLabels.last_success }}</button>
+                    </th>
+                  }
+                  @if (columnVisible('health')) {
+                    <th [attr.aria-sort]="ariaSort('health')">
+                      <button type="button" class="m-sort" (click)="setSort('health')">{{ sortLabels.health }}</button>
+                    </th>
+                  }
+                  <th>Actions</th>
                 </tr>
-                @if (view.source.code === openCode()) {
-                  <tr class="ns-expand">
-                    <td colspan="9">
-                      <app-mgmt-news-source-detail [sourceCode]="view.source.code" />
+              </thead>
+              <tbody>
+                @for (view of rowViews(); track view.source.code) {
+                  <tr [class.is-selected]="view.source.code === openCode()" [class.is-duplicate]="view.duplicates">
+                    <td>
+                      <a class="ns-name" [routerLink]="[view.source.code]" [queryParamsHandling]="'preserve'" [attr.aria-current]="view.source.code === openCode() ? 'true' : null">{{ view.name }}</a>
+                      <p class="m-xs m-muted">{{ view.websites }}</p>
+                      @if (view.duplicates) { <p class="m-xs">{{ view.duplicates }}</p> }
+                    </td>
+                    @if (columnVisible('lean')) { <td>{{ view.lean }}</td> }
+                    @if (columnVisible('approval')) { <td><app-mgmt-status [label]="view.approval" [tone]="view.approvalTone" /></td> }
+                    @if (columnVisible('collection')) { <td>{{ view.collection }}</td> }
+                    @if (columnVisible('collected')) {
+                      <td class="m-num">{{ view.collected }}</td>
+                    }
+                    @if (columnVisible('published')) { <td class="m-num">{{ view.published }}</td> }
+                    @if (columnVisible('success')) {
+                      <td class="m-small m-muted">
+                        @if (view.source.lastSuccessAt) {
+                          <time [attr.datetime]="view.source.lastSuccessAt" [attr.title]="view.source.lastSuccessAt | exactTime">{{ view.source.lastSuccessAt | ago: live.now() }}</time>
+                        } @else {
+                          No successful collection
+                        }
+                      </td>
+                    }
+                    @if (columnVisible('health')) {
+                      <td><app-mgmt-status [label]="healthLabels[view.source.health]" [tone]="healthTones[view.source.health]" /></td>
+                    }
+                    <td>
+                      <details class="ns-menu">
+                        <summary>Actions</summary>
+                        <div class="ns-menu-body">
+                          @if (!readOnly() && view.source.approval === 'WAITING') {
+                            <a [routerLink]="[view.source.code]" [queryParamsHandling]="'preserve'">Review approval</a>
+                          }
+                          @if (!readOnly() && view.source.collecting) {
+                            <button type="button" [disabled]="acting() === view.source.code" (click)="pause(view.source.code)">Pause collection</button>
+                          }
+                          @if (!readOnly() && view.source.health === 'PAUSED' && view.source.approval === 'APPROVED') {
+                            <button type="button" [disabled]="acting() === view.source.code" (click)="resume(view.source.code)">Resume collection</button>
+                          }
+                          @if (!readOnly() && view.source.approval !== 'REJECTED') {
+                            <button type="button" (click)="confirmReject.set(view.source.code)">Reject source</button>
+                          }
+                        </div>
+                      </details>
                     </td>
                   </tr>
                 }
-              }
-            </tbody>
-          </table>
-        </div>
-        @if (paging(); as pages) {
-          <nav class="ns-paging" aria-label="Pages of news sources">
-            <p class="m-small m-muted">{{ pages.summary }}</p>
-            <button type="button" class="m-button m-button--small" [disabled]="!pages.hasPrevious" (click)="goToPage(pages.page - 1)">Previous</button>
-            <button type="button" class="m-button m-button--small" [disabled]="!pages.hasNext" (click)="goToPage(pages.page + 1)">Next</button>
-          </nav>
+              </tbody>
+            </table>
+          </div>
+          @if (paging(); as pages) {
+            <nav class="ns-paging" aria-label="Pages of news sources">
+              <p class="m-small m-muted">{{ pages.summary }}</p>
+              <button type="button" class="m-button m-button--small" [disabled]="!pages.hasPrevious" (click)="goToPage(pages.page - 1)">Previous</button>
+              <button type="button" class="m-button m-button--small" [disabled]="!pages.hasNext" (click)="goToPage(pages.page + 1)">Next</button>
+            </nav>
+          }
         }
-      }
-    </div>
-  </section>
-
-  @if (showDetachedDetail()) {
-    @if (openCode(); as code) {
-      <div class="ns-detail-slot">
-        <app-mgmt-news-source-detail [sourceCode]="code" />
       </div>
-    }
+    </section>
+  }
+
+  @if (openCode(); as code) {
+    <div class="ns-panel" role="dialog" aria-label="News source">
+      <button type="button" class="m-button m-button--quiet ns-panel-close" (click)="closePanel()">Close</button>
+      <app-mgmt-news-source-detail [sourceCode]="code" />
+    </div>
+  }
+
+  @if (confirmReject(); as code) {
+    <div class="ns-dialog" role="dialog" aria-labelledby="ns-reject-title">
+      <h2 id="ns-reject-title">Reject this news source?</h2>
+      <p>Collection stops. Articles already on the website stay there.</p>
+      <button type="button" class="m-button" (click)="reject(code)">Reject source</button>
+      <button type="button" class="m-button" (click)="confirmReject.set(null)">Cancel</button>
+    </div>
+  }
+
+  @if (formOpen()) {
+    <div class="ns-dialog" role="dialog" aria-labelledby="ns-add-title">
+      <h2 id="ns-add-title">Add news source</h2>
+      <form (submit)="$event.preventDefault(); checkDraft()">
+        <label class="m-field">Name <input class="m-input" [value]="draft().name" (input)="updateDraft({ name: $any($event.target).value })" /></label>
+        <label class="m-field">Website <input class="m-input" type="url" [value]="draft().website" (input)="updateDraft({ website: $any($event.target).value })" /></label>
+        <label class="m-field">RSS feed <input class="m-input" type="url" [value]="draft().feedUrl" (input)="updateDraft({ feedUrl: $any($event.target).value })" /></label>
+        <label class="m-field">Political rating
+          <select class="m-input" (change)="updateDraft({ lean: $any($event.target).value || null })">
+            <option value="">Unrated</option>
+            @for (lean of leans; track lean) {
+              <option [value]="lean">{{ leanLabels[lean] }}</option>
+            }
+          </select>
+        </label>
+        <label class="m-field">Rating reference <input class="m-input" type="url" [value]="draft().evidenceUrl" (input)="updateDraft({ evidenceUrl: $any($event.target).value })" /></label>
+        <label class="m-field">Note <input class="m-input" [value]="draft().note" (input)="updateDraft({ note: $any($event.target).value })" /></label>
+        <label class="m-field">Collection frequency
+          <select class="m-input" (change)="updateDraft({ pollIntervalSeconds: +$any($event.target).value })">
+            @for (frequency of frequencies; track frequency.seconds) {
+              <option [value]="frequency.seconds" [selected]="draft().pollIntervalSeconds === frequency.seconds">{{ frequency.label }}</option>
+            }
+          </select>
+        </label>
+        @if (formError()) { <p class="ns-form-error" role="alert">{{ formError() }}</p> }
+        @if (preview()?.ok) {
+          <p class="m-small">The feed returned {{ preview()!.articles.length }} articles. Nothing is saved until you add the source.</p>
+          <ul>
+            @for (article of preview()!.articles; track article.url) {
+              <li>{{ article.headline }}</li>
+            }
+          </ul>
+        }
+        <div class="ns-dialog-actions">
+          <button type="submit" class="m-button" [disabled]="saving()">{{ saving() ? 'Checking' : 'Check feed' }}</button>
+          <button type="button" class="m-button" [disabled]="saving() || readOnly() || !preview()?.ok" (click)="saveDraft()">Add news source</button>
+          <button type="button" class="m-button" (click)="closeForm()">Cancel</button>
+        </div>
+      </form>
+    </div>
   }
 
   <div hidden>

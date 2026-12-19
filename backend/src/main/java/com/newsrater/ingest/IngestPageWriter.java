@@ -61,13 +61,19 @@ public class IngestPageWriter {
             PreparedStatement ps = connection.prepareStatement("""
                     INSERT INTO ingest.fact_ingestion_run (
                         source_code, status, started_at, inserted_at, updated_at,
-                        inserted_by, updated_by, record_version)
-                    VALUES (?, 'OPEN', ?, ?, ?, 'ingest', 'ingest', 1)
+                        inserted_by, updated_by, record_version, correlation_id)
+                    VALUES (?, 'OPEN', ?, ?, ?, 'ingest', 'ingest', 1, ?)
                     """, new String[]{"run_key"});
             ps.setString(1, ticket.sourceCode());
             ps.setObject(2, SqlTime.ts(now).getValue());
             ps.setObject(3, SqlTime.ts(now).getValue());
             ps.setObject(4, SqlTime.ts(now).getValue());
+            String correlation = com.newsrater.audit.ActivityCorrelation.get();
+            if (correlation == null || correlation.isBlank()) {
+                ps.setNull(5, java.sql.Types.VARCHAR);
+            } else {
+                ps.setString(5, correlation);
+            }
             return ps;
         }, keys);
         long runKey = generated(keys);

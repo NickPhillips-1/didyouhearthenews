@@ -28,6 +28,7 @@ public record ManagementStoryArticleDto(
         boolean decidedAutomatically,
         String decidedAt,
         String reasonCode,
-        List<String> sharedTerms
+        List<String> sharedTerms,
+        String storyRef
 ) {
 }

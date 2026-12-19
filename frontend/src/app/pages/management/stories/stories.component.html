@@ -1,138 +1,313 @@
-<div class="mgmt-page">
-  <app-mgmt-page-header title="Stories" description="See which articles have been grouped together and what readers can see." />
+<div class="mgmt-page sl-page">
+  <app-mgmt-page-header title="Stories" description="See which articles have been grouped together and what readers can see.">
+    <app-mgmt-status [label]="live.label()" [tone]="liveTone()" />
+  </app-mgmt-page-header>
 
-  <div class="m-split sl-split" [class.is-open]="openRef() !== null">
-    <section class="sl-list" aria-labelledby="sl-list-title">
-      <h2 class="sr-only" id="sl-list-title">Story list</h2>
-
-      <div class="sl-controls">
-        <div class="m-field sl-wide">
-          <label for="sl-search">Search stories</label>
-          <input id="sl-search" class="m-input" type="search" autocomplete="off" [value]="searchText()" (input)="onSearch($event)" />
-        </div>
-        <div class="m-field">
-          <label for="sl-sort">Sort by</label>
-          <select id="sl-sort" class="m-select" (change)="setSort($event)">
-            @for (sort of sorts; track sort) {
-              <option [value]="sort" [selected]="sort === query().sort">{{ sortLabels[sort] }}</option>
-            }
-          </select>
-        </div>
-        <button type="button" class="m-button sl-order" [attr.aria-label]="'Order: ' + orderLabel()" (click)="toggleOrder()">
-          {{ orderLabel() }}
-        </button>
-        <div class="m-field">
-          <label for="sl-from">From</label>
-          <input id="sl-from" class="m-input" type="date" [value]="query().from" (change)="setDate('from', $event)" />
-        </div>
-        <div class="m-field">
-          <label for="sl-to">To</label>
-          <input id="sl-to" class="m-input" type="date" [value]="query().to" (change)="setDate('to', $event)" />
-        </div>
-        <div class="m-field sl-wide">
-          <label for="sl-source">News source</label>
-          <select id="sl-source" class="m-select" (change)="setSource($event)">
-            <option value="" [selected]="!query().source">All news sources</option>
-            @for (source of sourceOptions(); track source.code) {
-              <option [value]="source.code" [selected]="source.code === query().source">{{ source.name }}</option>
-            }
-          </select>
-        </div>
-      </div>
-      @if (dateNote(); as note) {
-        <p class="m-note" data-tone="warn">{{ note }}</p>
-      }
-
-      <div class="m-chips" role="group" aria-label="Filter stories">
-        @for (chip of chips(); track chip.filter) {
-          <button
-            type="button"
-            class="m-chip"
-            [attr.aria-pressed]="chip.pressed"
-            [disabled]="chip.disabled"
-            [attr.title]="chip.title"
-            (click)="setFilter(chip.filter)"
-          >
-            {{ chip.label }}@if (chip.count !== null) {&ngsp;<span class="m-count">{{ chip.count }}</span>}
-          </button>
+  @if (!page() && !error()) {
+    <app-mgmt-skeleton layout="metrics" [rows]="5" />
+  } @else if (page()) {
+  <div class="sl-metrics" role="group" aria-label="Story totals">
+    @for (metric of metrics(); track metric.filter) {
+      <button
+        type="button"
+        class="sl-metric"
+        [class.is-selected]="metric.selected"
+        [attr.aria-pressed]="metric.selected"
+        [disabled]="metric.disabled"
+        [attr.title]="metric.title"
+        (click)="setFilter(metric.filter)"
+      >
+        <span class="sl-metric-label">{{ metric.label }}</span>
+        <span class="sl-metric-value m-num">@if (metric.count !== null) { {{ metric.count }} } @else { — }</span>
+        @if (metric.hint) {
+          <span class="sl-metric-hint" [attr.data-tone]="metric.tone">{{ metric.hint }}</span>
         }
-      </div>
+      </button>
+    }
+  </div>
+  }
 
-      <div class="sl-results" [attr.aria-busy]="loading()">
-        @if (error()) {
-          <app-mgmt-error [title]="errorTitle()" [error]="error()" (retry)="load()" />
-        } @else if (rows()) {
-          @switch (empty()) {
-            @case ('fresh') {
-              <app-mgmt-empty [title]="'No stories yet'" [message]="'Stories appear here when articles are grouped or when a reader opens a link.'" />
-            }
-            @case ('filtered') {
-              <app-mgmt-empty [title]="'No stories match these filters.'">
-                <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
-              </app-mgmt-empty>
-            }
-            @case ('page') {
-              <app-mgmt-empty [title]="'There are no stories on this page.'">
-                <button type="button" class="m-button" (click)="goToPage(0)">Go to the first page</button>
-              </app-mgmt-empty>
-            }
-            @default {
-              <ol class="sl-rows">
+  <section class="sl-card">
+  <div class="sl-toolbar">
+    <div class="m-field sl-search">
+      <label for="sl-search">Search stories</label>
+      <span class="sl-search-box">
+        <svg class="sl-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="M16 16.5 20.5 21" />
+        </svg>
+        <input
+          id="sl-search"
+          class="m-input"
+          type="search"
+          autocomplete="off"
+          placeholder="Headline, article, source, or story ID"
+          [value]="searchText()"
+          (input)="onSearch($event)"
+        />
+      </span>
+    </div>
+    <button type="button" class="m-button" [attr.aria-expanded]="filtersOpen()" aria-controls="sl-filters" (click)="filtersOpen.set(!filtersOpen())">
+      Filters
+    </button>
+    <div class="m-field">
+      <label for="sl-sort">Sort by</label>
+      <select id="sl-sort" class="m-select" (change)="setSort($event)">
+        @for (sort of sorts; track sort) {
+          <option [value]="sort" [selected]="sort === query().sort">{{ sortLabels[sort] }}</option>
+        }
+      </select>
+    </div>
+    <button type="button" class="m-button sl-order" [attr.aria-label]="'Order: ' + orderLabel()" (click)="toggleOrder()">
+      {{ orderLabel() }}
+    </button>
+    @if (filtered()) {
+      <button type="button" class="m-button m-button--quiet" (click)="clearFilters()">Clear filters</button>
+    }
+    <button type="button" class="m-button m-button--quiet" [attr.aria-expanded]="columnsOpen()" (click)="columnsOpen.set(!columnsOpen())">
+      Columns
+    </button>
+  </div>
+
+  <div class="sl-popover" id="sl-filters" [hidden]="!filtersOpen()">
+    <div class="m-field">
+      <label for="sl-from">From</label>
+      <input id="sl-from" class="m-input" type="date" [value]="query().from" (change)="setDate('from', $event)" />
+    </div>
+    <div class="m-field">
+      <label for="sl-to">To</label>
+      <input id="sl-to" class="m-input" type="date" [value]="query().to" (change)="setDate('to', $event)" />
+    </div>
+    <div class="m-field">
+      <label for="sl-source">News source</label>
+      <select id="sl-source" class="m-select" (change)="setSource($event)">
+        <option value="" [selected]="!query().source">All news sources</option>
+        @for (source of sourceOptions(); track source.code) {
+          <option [value]="source.code" [selected]="source.code === query().source">{{ source.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="m-field">
+      <label for="sl-narrow">Narrow the list</label>
+      <select id="sl-narrow" class="m-select" (change)="setNarrow($event)">
+        <option value="" [selected]="narrowValue() === ''">No extra filter</option>
+        @for (filter of advancedFilters; track filter) {
+          <option [value]="filter" [selected]="filter === narrowValue()">{{ filterLabel(filter) }}</option>
+        }
+      </select>
+    </div>
+    @if (dateNote(); as note) {
+      <p class="m-note" data-tone="warn">{{ note }}</p>
+    }
+    <p class="m-xs m-muted">A story can be published before anyone reviews the grouping. Grouping confidence is not stored.</p>
+  </div>
+
+  @if (columnsOpen()) {
+    <div class="sl-columns" role="group" aria-label="Columns">
+      @for (column of columnList; track column.id) {
+        <label class="sl-check m-small">
+          <input type="checkbox" [checked]="columns()[column.id]" (change)="toggleColumn(column.id)" />
+          {{ column.label }}
+        </label>
+      }
+    </div>
+  }
+
+  <div class="m-chips" role="tablist" aria-label="Story status">
+    @for (tab of tabs; track tab.filter) {
+      <button type="button" class="m-chip" role="tab" [attr.aria-selected]="query().filter === tab.filter" [attr.aria-pressed]="query().filter === tab.filter" (click)="setFilter(tab.filter)">
+        {{ tab.label }}
+      </button>
+    }
+  </div>
+
+  @if (applied().length > 0) {
+    <div class="m-chips" role="list" aria-label="Applied filters">
+      @for (chip of applied(); track chip.key) {
+        <button type="button" class="m-chip" role="listitem" [attr.aria-pressed]="chip.pressed" (click)="removeChip(chip.key)">
+          {{ chip.label }} <span class="sr-only">Remove</span>
+        </button>
+      }
+    </div>
+  }
+
+  @if (listStale()) {
+    <p class="sl-fresh" role="status">
+      New stories match these filters.
+      <button type="button" class="m-button m-button--small" (click)="showLatest()">Show the latest order</button>
+    </p>
+  }
+  @if (notice(); as message) {
+    <p class="m-note" data-tone="ok" role="status">{{ message }}</p>
+  }
+
+  <div class="sl-results" [attr.aria-busy]="loading()">
+    @if (error() && (!rows() || replacing())) {
+      <app-mgmt-error [title]="errorTitle()" [error]="error()" (retry)="load()" />
+    } @else if (!rows() || replacing()) {
+      <app-mgmt-skeleton layout="table" [rows]="8" />
+    } @else if (rows()) {
+      @switch (empty()) {
+        @case ('fresh') {
+          <app-mgmt-empty [title]="'No stories yet'" [message]="'Stories appear here when articles are grouped or when a reader opens a link.'" />
+        }
+        @case ('filtered') {
+          <app-mgmt-empty [title]="'No stories match these filters.'">
+            <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
+          </app-mgmt-empty>
+        }
+        @case ('page') {
+          <app-mgmt-empty [title]="'There are no stories on this page.'">
+            <button type="button" class="m-button" (click)="goToPage(0)">Go to the first page</button>
+          </app-mgmt-empty>
+        }
+        @default {
+          <div class="sl-table-wrap">
+            <table class="sl-table">
+              <thead>
+                <tr>
+                  <th scope="col">Story</th>
+                  @if (columns().articles) {
+                    <th scope="col" class="m-num" [attr.aria-sort]="ariaSort('articles')">
+                      <button type="button" class="m-sort" (click)="setColumnSort('articles')">Articles</button>
+                    </th>
+                  }
+                  @if (columns().sources) {
+                    <th scope="col" class="m-num" [attr.aria-sort]="ariaSort('sources')">
+                      <button type="button" class="m-sort" (click)="setColumnSort('sources')">News sources</button>
+                    </th>
+                  }
+                  @if (columns().coverage) {
+                    <th scope="col">Political coverage</th>
+                  }
+                  @if (columns().confidence) {
+                    <th scope="col">Grouping confidence</th>
+                  }
+                  @if (columns().review) {
+                    <th scope="col">Review</th>
+                  }
+                  @if (columns().website) {
+                    <th scope="col">Website</th>
+                  }
+                  @if (columns().updated) {
+                    <th scope="col" [attr.aria-sort]="ariaSort('updated')">
+                      <button type="button" class="m-sort" (click)="setColumnSort('updated')">Last updated</button>
+                    </th>
+                  }
+                  @if (columns().actions) {
+                    <th scope="col">Actions</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
                 @for (view of rowViews(); track view.row.ref) {
-                  <li>
-                    <a
-                      class="sl-row"
-                      [appMgmtStoryLink]="view.row.ref"
-                      [attr.data-ref]="view.row.ref"
-                      [attr.aria-current]="view.row.ref === openRef() ? 'true' : null"
-                    >
-                      <span class="m-headline sl-headline">{{ view.headline }}</span>
-                      <span class="sl-meta">
-                        <app-mgmt-status [label]="view.status" [tone]="view.tone" />&ngsp;<span>{{ view.facts }}</span>
-                        @if (view.waiting) {
-                          &ngsp;<span class="m-tag sl-waiting">{{ view.waiting }}</span>
-                        }
-                        @if (view.row.possibleMistake) {
-                          &ngsp;<span class="m-tag">Possible grouping mistake</span>
-                        }
-                      </span>
-                      @if (view.rated) {
-                        <app-bias-bar class="sl-bar" [distribution]="view.row.coverage" [compact]="true" />
-                      } @else {
-                        <span class="m-xs m-muted">No ratings yet</span>
+                  <tr [class.is-open]="view.row.ref === openRef()">
+                    <th scope="row">
+                      <a class="sl-row" [appMgmtStoryLink]="view.row.ref" [attr.data-ref]="view.row.ref" [attr.aria-current]="view.row.ref === openRef() ? 'true' : null">
+                        <span class="m-headline sl-headline">{{ view.headline }}</span>
+                      </a>
+                      @if (view.waiting) {
+                        <span class="m-tag sl-waiting">{{ view.waiting }}</span>
                       }
-                      <span class="m-xs m-muted">
+                    </th>
+                    @if (columns().articles) {
+                      <td class="m-num">{{ view.articles }}</td>
+                    }
+                    @if (columns().sources) {
+                      <td class="m-num">{{ view.sources }}</td>
+                    }
+                    @if (columns().coverage) {
+                      <td>
+                        @if (view.rated) {
+                          <span class="sl-cov" tabindex="0" role="img" [attr.aria-label]="view.coverageName">
+                            @for (side of coverageSides(view); track side.id) {
+                              @if (side.pct > 0) {
+                                <span class="sl-cov-seg" [attr.data-side]="side.id" [style.flex-grow]="side.pct"></span>
+                              }
+                            }
+                            <span class="sl-cov-tip" role="tooltip">
+                              @for (line of view.coverageTip; track line) {
+                                <span>{{ line }}</span>
+                              }
+                            </span>
+                          </span>
+                        } @else {
+                          <span class="m-xs m-muted">Not enough data</span>
+                        }
+                      </td>
+                    }
+                    @if (columns().confidence) {
+                      <td><span class="m-xs m-muted" [attr.title]="confidenceNote">Not recorded</span></td>
+                    }
+                    @if (columns().review) {
+                      <td><app-mgmt-status [label]="view.review" [tone]="view.reviewTone" /></td>
+                    }
+                    @if (columns().website) {
+                      <td><app-mgmt-status [label]="view.website" [tone]="view.websiteTone" /></td>
+                    }
+                    @if (columns().updated) {
+                      <td class="m-small m-muted">
                         @if (view.row.updatedAt) {
-                          Updated&ngsp;<time [attr.datetime]="view.row.updatedAt" [attr.title]="view.row.updatedAt | exactTime">{{ view.row.updatedAt | ago: live.now() }}</time>
+                          <time [attr.datetime]="view.row.updatedAt" [attr.title]="view.row.updatedAt | exactTime">{{ view.row.updatedAt | ago: live.now() }}</time>
                         } @else {
                           Last update not recorded
                         }
-                        &ngsp;·&ngsp;{{ view.storyId }}
-                      </span>
-                    </a>
-                  </li>
+                      </td>
+                    }
+                    @if (columns().actions) {
+                      <td>
+                        <details class="sl-menu">
+                          <summary>Actions</summary>
+                          <div class="sl-menu-list">
+                            <button type="button" [disabled]="!writable()" (click)="previewRow('PUBLISH_STORY', view.row.ref)">Publish</button>
+                            <button type="button" [disabled]="!writable()" (click)="previewRow('HIDE_STORY', view.row.ref)">Hide</button>
+                            <a [appMgmtStoryLink]="view.row.ref" detailTab="grouping">Edit headline</a>
+                            <a [appMgmtStoryLink]="view.row.ref" detailTab="grouping">Merge stories</a>
+                            <a [appMgmtStoryLink]="view.row.ref" detailTab="grouping">Split story</a>
+                          </div>
+                        </details>
+                      </td>
+                    }
+                  </tr>
                 }
-              </ol>
-            }
-          }
-          @if (paging(); as pages) {
-            <nav class="sl-paging" aria-label="Pages of stories">
-              <p class="m-small m-muted" aria-live="polite">{{ pages.summary }}</p>
-              <button type="button" class="m-button m-button--small" [disabled]="!pages.hasPrevious" (click)="goToPage(pages.page - 1)">Previous</button>
-              <button type="button" class="m-button m-button--small" [disabled]="!pages.hasNext" (click)="goToPage(pages.page + 1)">Next</button>
-            </nav>
-          }
-        } @else {
-          <app-mgmt-skeleton [rows]="8" />
+              </tbody>
+            </table>
+          </div>
         }
-      </div>
-    </section>
-
-    <div class="m-panel sl-panel">
-      @if (openRef() === null) {
-        <p class="m-muted sl-choose">Choose a story to see what readers see and why its articles are together.</p>
       }
+      @if (paging(); as pages) {
+        <nav class="sl-paging" aria-label="Pages of stories">
+          <p class="m-small m-muted" aria-live="polite">{{ pages.summary }}</p>
+          <button type="button" class="m-button m-button--small" [disabled]="!pages.hasPrevious" (click)="goToPage(pages.page - 1)">Previous</button>
+          <button type="button" class="m-button m-button--small" [disabled]="!pages.hasNext" (click)="goToPage(pages.page + 1)">Next</button>
+        </nav>
+      }
+    }
+  </div>
+  </section>
+
+  <button
+    type="button"
+    class="sl-scrim"
+    [class.is-open]="drawerOpen()"
+    [class.is-closing]="closing()"
+    aria-label="Close story"
+    [attr.tabindex]="drawerOpen() || closing() ? null : -1"
+    [attr.aria-hidden]="drawerOpen() || closing() ? null : true"
+    (click)="closeStory()"
+  ></button>
+  <div class="sl-drawer" [class.is-open]="drawerOpen()" [class.is-closing]="closing()" [attr.inert]="openRef() === null ? '' : null">
+    @if (openRef()) {
+      <button type="button" class="sl-close m-button m-button--quiet" aria-label="Close" (click)="closeStory()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    }
+    <div class="sl-drawer-body">
       <router-outlet />
     </div>
   </div>
 </div>
+
+@if (rowChange(); as request) {
+  <app-mgmt-change-dialog [request]="request" [writable]="writable()" (closed)="rowChange.set(null)" (applied)="onRowApplied()" />
+}

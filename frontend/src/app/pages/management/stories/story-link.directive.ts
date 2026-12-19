@@ -29,6 +29,8 @@ export class StoryLinkDirective {
   private readonly navigations = signal(0);
 
   readonly ref = input<string | null>(null, { alias: 'appMgmtStoryLink' });
+  /** Which detail tab to open. Omitted on the headline link. */
+  readonly detailTab = input<string | null>(null);
 
   readonly href = computed(() => {
     this.navigations();
@@ -49,15 +51,16 @@ export class StoryLinkDirective {
       return true;
     }
     event.preventDefault();
-    const keepScroll = this.ref() === null || !narrowStoriesLayout();
-    void this.router.navigateByUrl(this.tree(), keepScroll ? { scroll: 'manual' } : {});
+    void this.router.navigateByUrl(this.tree(), { scroll: 'manual' });
     return false;
   }
 
   private tree(): UrlTree {
     const ref = this.ref();
+    const tab = this.detailTab();
     return this.router.createUrlTree(ref ? ['/management/stories', ref] : ['/management/stories'], {
-      queryParamsHandling: 'preserve',
+      queryParams: ref ? (tab ? { detail: tab } : {}) : { detail: null },
+      queryParamsHandling: 'merge',
     });
   }
 }

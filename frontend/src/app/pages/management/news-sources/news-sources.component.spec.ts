@@ -6,6 +6,7 @@ import { StoryApiService } from '../../../story-api.service';
 import { ManagementLiveService } from '../shell/management-live.service';
 import { buttonNamed, expectCleanText, linkNamed, textOf } from '../testing/dom-checks';
 import { fakeApi, newsSource, sourceCounts, sourceDetail, sourcePage, storyArticle } from '../testing/management-fixtures';
+import { MANAGEMENT_LOADING_MIN_MS } from '../shared/loading-hold';
 import { NewsSourcesComponent } from './news-sources.component';
 
 const ROUTES: Routes = [
@@ -21,7 +22,7 @@ describe('NewsSourcesComponent', () => {
 
   async function open(url = '/management/news-sources', overrides: Record<string, unknown> = {}): Promise<HTMLElement> {
     TestBed.configureTestingModule({
-      providers: [provideRouter(ROUTES), ManagementLiveService, { provide: StoryApiService, useValue: fakeApi(overrides) }],
+      providers: [provideRouter(ROUTES), ManagementLiveService, { provide: StoryApiService, useValue: fakeApi(overrides) }, { provide: MANAGEMENT_LOADING_MIN_MS, useValue: 0 }],
     });
     harness = await RouterTestingHarness.create(url);
     return harness.fixture.nativeElement as HTMLElement;
@@ -46,7 +47,7 @@ describe('NewsSourcesComponent', () => {
       collecting: true,
       articlesCollected: 12,
       articlesPublished: 4,
-      health: 'WORKING',
+      health: 'HEALTHY',
       possibleDuplicates: ['axios'],
     });
     const axios = newsSource({ code: 'axios', name: 'Axios', websites: ['axios.com'] });
@@ -79,38 +80,34 @@ describe('NewsSourcesComponent', () => {
     expect(textOf(page)).toContain('Reuters');
     expect(textOf(page)).toContain('Possible duplicate of Axios');
     expect(textOf(page)).toContain('Nothing is merged automatically.');
-    expect(textOf(page)).toContain('Working normally');
+    expect(textOf(page)).toContain('Healthy');
     expect(Array.from(page.querySelectorAll('a')).filter((link) => textOf(link) === 'Axios').length).toBe(1);
     expect(Array.from(page.querySelectorAll('thead th')).map((cell) => textOf(cell))).toEqual([
       'Name',
-      'Website',
-      'Political leaning',
+      'Political rating',
       'Approval',
-      'Collecting articles',
+      'Collection',
       'Articles collected',
       'Articles published',
-      'Last article received',
+      'Last successful collection',
       'Collection health',
+      'Actions',
     ]);
     const link = linkNamed(page, 'Reuters');
     expect(link?.getAttribute('href')).toContain('/management/news-sources/reuters');
     await harness.navigateByUrl(link!.getAttribute('href')!);
     const shown = harness.fixture.nativeElement as HTMLElement;
-    expect(textOf(shown)).toContain('Center');
-    expect(textOf(shown)).toContain('Senate passes the farm bill');
-    expect(textOf(shown)).not.toContain('news-rater.ingest.sources');
-    expect(textOf(shown)).not.toContain('publishing grant');
-    const rows = Array.from(shown.querySelectorAll('tbody tr'));
-    const reutersRow = rows.findIndex((row) => textOf(row.querySelector('a')).includes('Reuters'));
-    expect(rows[reutersRow + 1]?.classList.contains('ns-expand')).toBe(true);
-    const details = rows[reutersRow + 1]?.querySelector('details');
+    const panel = shown.querySelector('.ns-panel');
+    expect(panel).not.toBeNull();
+    expect(textOf(panel)).toContain('Center');
+    expect(textOf(panel)).toContain('Senate passes the farm bill');
+    expect(textOf(panel)).not.toContain('news-rater.ingest.sources');
+    expect(textOf(panel)).not.toContain('publishing grant');
+    const details = panel?.querySelector('details');
     expect(details).not.toBeNull();
     expect((details as HTMLDetailsElement).open).toBe(false);
     expect(textOf(details)).toContain('View technical details');
     expect(textOf(shown)).not.toContain('Approve this news source');
-    const axiosRow = rows.findIndex((row) => textOf(row.querySelector('a')) === 'Axios');
-    expect(axiosRow).toBeGreaterThan(reutersRow + 1);
-    buttonNamed(shown, 'View collection feeds');
     expectCleanText(shown);
   });
 

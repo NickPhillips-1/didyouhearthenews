@@ -4,10 +4,51 @@
   min-width: 0;
 }
 
+.sp-field {
+  position: relative;
+}
+
 .sp .m-input {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
+  padding-right: 2rem;
+}
+
+.sp .m-input::-webkit-search-decoration,
+.sp .m-input::-webkit-search-cancel-button {
+  appearance: none;
+  -webkit-appearance: none;
+  display: none;
+}
+
+.sp-clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.sp-clear:hover {
+  color: var(--color-text);
+}
+
+.sp-clear svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 
 .sp-results {

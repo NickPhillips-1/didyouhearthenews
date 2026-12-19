@@ -1,0 +1,42 @@
+.sd-dev {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.05rem 1.05rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--m-radius-panel, 12px);
+  background: var(--color-bg-page);
+}
+
+.sd-dev .m-chip {
+  min-height: 1.75rem;
+  padding: 0.125rem 0.625rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.sd-dev-head .m-chip {
+  padding: 0.125rem 0.55rem;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.sd-dev .m-chip[aria-pressed='true'] {
+  background: var(--m-selected-bg);
+  color: var(--color-text);
+}
+
+.sd-dev-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+:host app-mgmt-trend-chart {
+  transition: opacity 160ms ease;
+}

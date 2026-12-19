@@ -21,6 +21,7 @@ class EvaluationStore {
     static final String SAME = "SAME";
     static final String DIFFERENT = "DIFFERENT";
     static final String NOT_SURE = "NOT_SURE";
+    static final String SKIP = "SKIP";
     static final String DAILY_PAIRS = "evaluation.daily-pairs";
 
     private final JdbcTemplate jdbc;
@@ -171,8 +172,8 @@ class EvaluationStore {
     }
 
     /**
-     * Answered representative pairs in a window, for the accuracy estimates. "I'm not sure" never
-     * reaches this list, and neither does a targeted pair.
+     * Answered representative pairs in a window, for the accuracy estimates. "I'm not sure" and
+     * "Skip" never reach this list, and neither does a targeted pair.
      */
     List<EvaluationEstimator.Answer> representativeAnswers(Instant from, Instant to) {
         return jdbc.query("""
@@ -208,20 +209,21 @@ class EvaluationStore {
                 SAME.equals(rs.getString("answer"))));
     }
 
-    /** Counts of answers in a window: representative same/different, not sure, and targeted. */
+    /** Counts of answers in a window: representative same/different, not sure, skip, and targeted. */
     long[] answerCounts(Instant from, Instant to) {
         long[] counts = jdbc.query("""
                 SELECT SUM(CASE WHEN p.representative AND l.answer IN ('SAME', 'DIFFERENT') THEN 1 ELSE 0 END) AS counted,
                        SUM(CASE WHEN l.answer = 'NOT_SURE' THEN 1 ELSE 0 END) AS unsure,
+                       SUM(CASE WHEN l.answer = 'SKIP' THEN 1 ELSE 0 END) AS skipped,
                        SUM(CASE WHEN p.representative = FALSE AND l.answer IN ('SAME', 'DIFFERENT') THEN 1 ELSE 0 END)
                            AS targeted
                 FROM cluster.fact_evaluation_label l
                 JOIN cluster.fact_evaluation_pair p ON p.pair_key = l.pair_key
                 WHERE l.superseded_by IS NULL AND l.labeled_at >= ? AND l.labeled_at < ?
                 """, rs -> rs.next()
-                ? new long[] {rs.getLong("counted"), rs.getLong("unsure"), rs.getLong("targeted")}
-                : new long[] {0, 0, 0}, Rates.ts(from), Rates.ts(to));
-        return counts == null ? new long[] {0, 0, 0} : counts;
+                ? new long[] {rs.getLong("counted"), rs.getLong("unsure"), rs.getLong("skipped"), rs.getLong("targeted")}
+                : new long[] {0, 0, 0, 0}, Rates.ts(from), Rates.ts(to));
+        return counts == null ? new long[] {0, 0, 0, 0} : counts;
     }
 
     /** Answered representative pairs per day, for the accuracy chart. */
@@ -338,16 +340,27 @@ class EvaluationStore {
     }
 
     void saveSetting(String key, int value, String actor, Instant now) {
+        String next = Integer.toString(value);
+        String previous = jdbc.query("""
+                SELECT setting_value FROM cluster.dim_management_setting WHERE setting_key = ?
+                """, rs -> rs.next() ? rs.getString("setting_value") : null, key);
+        if (next.equals(previous)) {
+            return;
+        }
         int updated = jdbc.update("""
                 UPDATE cluster.dim_management_setting SET setting_value = ?, updated_by = ?, updated_at = ?
                 WHERE setting_key = ?
-                """, Integer.toString(value), actor, Rates.ts(now), key);
+                """, next, actor, Rates.ts(now), key);
         if (updated == 0) {
             jdbc.update("""
                     INSERT INTO cluster.dim_management_setting (setting_key, setting_value, updated_by, updated_at)
                     VALUES (?, ?, ?, ?)
-                    """, key, Integer.toString(value), actor, Rates.ts(now));
+                    """, key, next, actor, Rates.ts(now));
         }
+        jdbc.update("""
+                INSERT INTO cluster.fact_config_audit (setting_key, previous_value, updated_value, actor, occurred_at)
+                VALUES (?, ?, ?, ?, ?)
+                """, key, previous, next, actor, Rates.ts(now));
     }
 
     private static Pair pair(java.sql.ResultSet rs, int row) throws java.sql.SQLException {

@@ -17,7 +17,7 @@
         <button type="button" class="m-button m-button--quiet" (click)="close()">Close</button>
       </div>
     } @else if (!preview()) {
-      <app-mgmt-skeleton [rows]="5" />
+      <app-mgmt-skeleton layout="detail" [rows]="4" />
       <div class="cd-buttons">
         <button type="button" class="m-button m-button--quiet" (click)="close()">Cancel</button>
       </div>

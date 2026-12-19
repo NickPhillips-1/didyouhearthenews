@@ -1,154 +1,169 @@
-@if (loading() && !detail()) {
-  <app-mgmt-skeleton [rows]="6" />
+@if (loading() && !source()) {
+  <app-mgmt-skeleton layout="detail" [rows]="5" />
 } @else if (missing()) {
-  <app-mgmt-empty title="We couldn't find that news source." message="It may have been removed.">
-    <a class="m-button" routerLink="/management/news-sources" [queryParamsHandling]="'preserve'">Back to news sources</a>
-  </app-mgmt-empty>
+  <app-mgmt-empty title="This news source is not on file." />
 } @else if (error()) {
-  <app-mgmt-error title="This news source couldn't load." (retry)="retry()" />
+  <app-mgmt-error title="This news source couldn't load." [error]="error()" (retry)="retry()" />
 } @else if (source(); as source) {
-  <article class="ns-detail" aria-labelledby="ns-detail-title">
-    <header class="ns-detail-head">
-      <h2 class="m-headline" id="ns-detail-title">{{ source.name.trim() || 'Untitled news source' }}</h2>
-      <div class="ns-detail-actions">
-        <app-mgmt-status [label]="healthLabels[source.health]" [tone]="healthTones[source.health]" />
-        @if (source.approval !== 'APPROVED') {
-          <button
-            type="button"
-            class="m-button m-button--primary"
-            [disabled]="saving() || readOnly()"
-            [attr.title]="readOnly() ? readOnlyTitle : null"
-            (click)="approve()"
-          >
-            Approve this news source
-          </button>
-        }
-      </div>
-    </header>
-    @if (notice(); as notice) {
-      <p class="m-note" role="status">{{ notice }}</p>
+  <div class="ns-detail">
+    <p class="m-kicker">{{ source.name }}</p>
+    <div class="ns-tabs" role="tablist" aria-label="News source sections">
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'overview'" (click)="tab.set('overview')">Overview</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'collection'" (click)="tab.set('collection')">Collection</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'rating'" (click)="tab.set('rating')">Political rating</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'articles'" (click)="tab.set('articles')">Articles</button>
+    </div>
+    @if (notice()) {
+      <p class="ns-notice" role="status">{{ notice() }}</p>
     }
-    <ul class="ns-facts m-small">
-      <li>{{ source.collecting ? 'Collecting articles' : 'Not collecting' }}</li>
-      <li>{{ source.approval === 'APPROVED' ? 'Approved' : 'Waiting for approval' }}</li>
-      <li>{{ source.lean ? leanOf(source.lean) : 'Unrated' }}</li>
-      <li>{{ source.failuresLast24h > 0 ? failures(source.failuresLast24h) : 'No failed collections in the last 24 hours' }}</li>
-    </ul>
 
-    <section aria-labelledby="ns-ratings">
-      <h3 class="m-subtitle" id="ns-ratings">Political leaning</h3>
-      @if (ratings().length === 0) {
-        <p class="m-small m-muted">No websites are recorded for this news source.</p>
-      } @else {
-        <ul class="m-list">
-          @for (rating of ratings(); track rating.domain) {
-            <li>
-              <p>{{ rating.domain }}</p>
-              <p class="m-small m-muted">
-                {{ rating.lean }}
-                @if (rating.source) {
-                  <span> · {{ rating.source }}</span>
-                }
-                @if (rating.outlet) {
-                  <span> · {{ rating.outlet }}</span>
-                }
-              </p>
-              @if (rating.proposed) {
-                <p class="m-xs m-muted">Suggested label (not a measurement): {{ rating.proposed }}</p>
-              }
-            </li>
-          }
-        </ul>
+    @if (tab() === 'overview') {
+      <dl class="ns-facts">
+        <div><dt>Website</dt><dd>{{ websites() }}</dd></div>
+        <div><dt>Political rating</dt><dd>{{ leanLabel() }}</dd></div>
+        @for (rating of ratings(); track rating.domain) {
+          <div><dt>{{ rating.domain }}</dt><dd>{{ rating.lean }}</dd></div>
+        }
+        <div><dt>Approval</dt><dd>{{ approvalLabel() }}</dd></div>
+        <div><dt>Collection</dt><dd><app-mgmt-status [label]="healthLabels[source.health]" [tone]="healthTones[source.health]" /></dd></div>
+        <div><dt>Articles collected</dt><dd>{{ count(source.articlesCollected) }}</dd></div>
+        <div><dt>Articles published</dt><dd>{{ count(source.articlesPublished) }}</dd></div>
+        <div><dt>Matched by website only</dt><dd>{{ count(source.articlesAttributed) }}</dd></div>
+        <div><dt>Stories covered</dt><dd>{{ count(source.distinctStories) }}</dd></div>
+        <div><dt>Share of the website</dt><dd>{{ share(source.contributionPct) ?? 'Not available yet' }}</dd></div>
+        <div><dt>On hidden stories</dt><dd>{{ count(source.articlesUnpublished) }}</dd></div>
+        <div><dt>Discovered</dt><dd>{{ recorded(source.articlesDiscovered, 'article') }}</dd></div>
+        <div><dt>Duplicates skipped</dt><dd>{{ recorded(source.duplicatesSkipped, 'article') }}</dd></div>
+        <div><dt>Rejected</dt><dd>{{ recorded(source.articlesRejected, 'article') }}</dd></div>
+      </dl>
+      @if (!readOnly() && source.approval === 'WAITING') {
+        <button type="button" class="m-button" [disabled]="saving()" (click)="approve()">
+          {{ saving() ? 'Approving' : 'Approve this news source' }}
+        </button>
+        <a class="m-link" routerLink="/management/needs-review" [queryParams]="{ category: 'WAITING_FOR_APPROVAL' }">Needs review</a>
       }
-    </section>
-
-    <section aria-labelledby="ns-articles">
-      <h3 class="m-subtitle" id="ns-articles">Recent articles</h3>
-      @if (articles().length === 0) {
-        <p class="m-small m-muted">No articles have been collected yet.</p>
-      } @else {
-        <ul class="m-list">
+      @if (source.lean == null && source.collecting) {
+        <a class="m-link" routerLink="/management/needs-review" [queryParams]="{ category: 'NEEDS_RATING' }">Rating needs review</a>
+      }
+      @if (articles().length > 0) {
+        <h3>Recent articles</h3>
+        <ul>
           @for (article of articles(); track article.headline) {
-            <li>
-              <p class="m-headline">{{ article.headline }}</p>
-              <p class="m-xs m-muted">
-                {{ article.state }}
-                @if (article.when) {
-                  <span> · <time [attr.datetime]="article.when" [attr.title]="article.when | exactTime">{{ article.when | ago: live.now() }}</time></span>
-                }
-              </p>
-              @if (article.url) {
-                <a class="m-link m-small" [href]="article.url" target="_blank" rel="noopener">Original article</a>
-              }
-            </li>
+            <li>{{ article.headline }}</li>
           }
         </ul>
       }
-    </section>
+      <app-mgmt-technical>
+        @for (feed of feeds(); track feed.label) {
+          <p>{{ feed.label }} · {{ feed.articles }}@if (feed.endpoint) { · {{ feed.endpoint }} }</p>
+        }
+      </app-mgmt-technical>
+    }
 
-    <section aria-labelledby="ns-runs">
-      <h3 class="m-subtitle" id="ns-runs">Recent collection</h3>
+    @if (tab() === 'collection') {
+      <dl class="ns-facts">
+        <div><dt>Frequency</dt><dd>{{ frequency() }}</dd></div>
+        <div><dt>Last attempt</dt><dd>{{ when(source.lastAttemptAt) }}</dd></div>
+        <div><dt>Last success</dt><dd>{{ when(source.lastSuccessAt) }}</dd></div>
+        <div><dt>Last new article</dt><dd>{{ when(source.lastArticleAt) }}</dd></div>
+        <div><dt>Next collection</dt><dd>{{ when(source.nextCollectionAt) }}</dd></div>
+        <div><dt>Failure rate</dt><dd>{{ share(source.failureRatePct) ?? 'Not enough data' }}</dd></div>
+      </dl>
+      <button type="button" class="m-button" [disabled]="saving()" (click)="testCollection()">{{ saving() ? 'Testing' : 'Test collection' }}</button>
+      @if (testResult(); as test) {
+        @if (test.ok) {
+          <ul>
+            @for (article of test.articles; track article.url) { <li>{{ article.headline }}</li> }
+          </ul>
+        } @else {
+          <p role="alert">The test did not return articles.</p>
+        }
+      }
+      <h3>Recent attempts</h3>
       @if (runs().length === 0) {
-        <p class="m-small m-muted">No collection attempts are recorded yet.</p>
+        <p class="m-small">No collection attempts are recorded.</p>
       } @else {
-        <ul class="m-list">
+        <ul class="ns-runs">
           @for (run of runs(); track run.started) {
             <li>
               <app-mgmt-status [label]="run.status" [tone]="run.tone" />
-              <p class="m-small">
-                <time [attr.datetime]="run.started" [attr.title]="run.started | exactTime">{{ run.started | ago: live.now() }}</time>
-                · {{ run.duration }}
-                @if (run.arrived) {
-                  <span> · {{ run.arrived }}</span>
-                }
-              </p>
-              @if (run.technical) {
-                <app-mgmt-technical>
-                  <p class="m-small">{{ run.technical }}</p>
-                </app-mgmt-technical>
-              }
+              <time [attr.datetime]="run.started">{{ run.started | ago: live.now() }}</time>
+              <span>{{ run.duration }}</span>
+              @if (run.arrived) { <span>{{ run.arrived }}</span> }
+              @if (run.technical) { <app-mgmt-technical><p>{{ run.technical }}</p></app-mgmt-technical> }
             </li>
           }
         </ul>
       }
-    </section>
-
-    <section aria-labelledby="ns-history">
-      <h3 class="m-subtitle" id="ns-history">Approval history</h3>
-      @if (history().length === 0) {
-        <p class="m-small m-muted">No approval history is recorded.</p>
-      } @else {
-        <ul class="m-list">
-          @for (change of history(); track change.label) {
-            <li>
-              <p>{{ change.label }}</p>
-              <p class="m-xs m-muted">
-                <time [attr.datetime]="change.from" [attr.title]="change.from | exactTime">{{ change.from | ago: live.now() }}</time>
-                @if (change.to) {
-                  <span> to <time [attr.datetime]="change.to" [attr.title]="change.to | exactTime">{{ change.to | ago: live.now() }}</time></span>
-                } @else {
-                  <span> · current</span>
-                }
-              </p>
-            </li>
-          }
-        </ul>
-      }
-    </section>
-
-    @if (feeds().length > 0) {
-      <app-mgmt-technical summary="View collection feeds">
-        <ul class="m-list">
-          @for (feed of feeds(); track feed.label) {
-            <li>
-              <p>{{ feed.label }} · {{ feed.approval }} · {{ feed.collecting }} · {{ feed.articles }}</p>
-              @if (feed.endpoint) {
-                <p class="m-xs m-muted">{{ feed.endpoint }}</p>
-              }
-            </li>
-          }
-        </ul>
-      </app-mgmt-technical>
     }
-  </article>
+
+    @if (tab() === 'rating') {
+      @if (ratings().length === 0) {
+        <p>Unrated. A rating is not assigned until there is a reference for it.</p>
+      }
+      <ul>
+        @for (rating of ratings(); track rating.domain) {
+          <li>
+            {{ rating.domain }} · {{ rating.lean }}
+            @if (rating.source) { <span class="m-muted">{{ rating.source }}</span> }
+          </li>
+        }
+      </ul>
+      <h3>Review rating</h3>
+      @if (readOnly()) {
+        <p class="m-small">Read-only mode.</p>
+      } @else {
+        <label class="m-field">Rating
+          <select class="m-input" [value]="ratingLean()" (change)="ratingLean.set($any($event.target).value)">
+            <option value="">Unrated</option>
+            @for (lean of leanOptions; track lean) {
+              <option [value]="lean">{{ leanOf(lean) }}</option>
+            }
+          </select>
+        </label>
+        <label class="m-field">Reference
+          <input class="m-input" type="url" [value]="ratingEvidence()" (input)="ratingEvidence.set($any($event.target).value)" />
+        </label>
+        <label class="m-field">Reason
+          <input class="m-input" [value]="ratingNote()" (input)="ratingNote.set($any($event.target).value)" />
+        </label>
+        <button type="button" class="m-button" [disabled]="saving()" (click)="saveRating()">Save rating</button>
+      }
+      @if (history().length === 0) {
+        <p class="m-small">No rating review is recorded.</p>
+      } @else {
+        <ul>
+          @for (change of ratingChanges(); track change.reviewedAt) {
+            <li>
+              {{ change.lean }}
+              <time [attr.datetime]="change.reviewedAt">{{ change.reviewedAt | exactTime }}</time>
+              @if (change.evidenceUrl) { <a [href]="change.evidenceUrl">Reference</a> }
+              @if (change.note) { <span>{{ change.note }}</span> }
+            </li>
+          }
+        </ul>
+      }
+    }
+
+    @if (tab() === 'articles') {
+      <label class="m-field">Search articles
+        <input class="m-input" type="search" [value]="articleQuery()" (input)="articleQuery.set($any($event.target).value)" />
+      </label>
+      @if (articles().length === 0) {
+        <p class="m-small">No articles match.</p>
+      } @else {
+        <ul>
+          @for (article of articles(); track article.headline) {
+            <li>
+              {{ article.headline }}
+              <span class="m-muted">{{ article.state }}</span>
+              @if (article.when) { <time [attr.datetime]="article.when">{{ article.when | ago: live.now() }}</time> }
+              @if (article.story) { <a [routerLink]="['/management/stories', article.story]">Story</a> }
+              @if (article.url) { <a [href]="article.url">Original</a> }
+            </li>
+          }
+        </ul>
+      }
+    }
+  </div>
 }

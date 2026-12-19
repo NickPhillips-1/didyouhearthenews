@@ -1,140 +1,409 @@
-<div class="mgmt-page">
-  <app-mgmt-page-header title="Needs review" description="Check articles and stories that may need a correction." />
+<div class="mgmt-page nr-page">
+  <app-mgmt-page-header title="Needs review" description="Check grouping questions, approvals, and today's accuracy sample.">
+    <app-mgmt-status [label]="live.label()" [tone]="liveTone()" />
+  </app-mgmt-page-header>
 
-  <div class="m-tabs" role="tablist" aria-label="Review categories">
-    @for (tab of filters(); track tab.category) {
-      <button type="button" class="m-tab" role="tab" [attr.aria-selected]="tab.selected" (click)="select(tab.category)">
-        {{ tab.label }}
-        @if (tab.count) {
-          <span class="m-tag">{{ tab.count }}</span>
+  @if (!counts() && !error()) {
+    <app-mgmt-skeleton layout="metrics" [rows]="4" />
+  } @else if (counts()) {
+  <div class="nr-metrics" role="group" aria-label="Review totals">
+    @for (metric of metrics(); track metric.id) {
+      <button
+        type="button"
+        class="nr-metric"
+        [class.is-selected]="metric.selected"
+        [attr.data-tone]="metric.tone"
+        [attr.aria-pressed]="metric.selected"
+        (click)="selectMetric(metric.id)"
+      >
+        <span class="nr-metric-label">{{ metric.label }}</span>
+        <span class="nr-metric-value m-num">{{ metric.value ?? '—' }}</span>
+        @if (metric.hint) {
+          <span class="nr-metric-hint">{{ metric.hint }}</span>
         }
       </button>
     }
   </div>
+  }
 
-  @if (query().category === 'daily') {
-    <app-mgmt-pair-review [showSettings]="true" />
-  } @else if (error() && !items()) {
-    <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
-  } @else if (!items()) {
-    <app-mgmt-skeleton [rows]="6" />
-  } @else if (view(); as item) {
-    <section class="nr-item" aria-labelledby="nr-current">
-      @if (progress(); as progress) {
-        <p class="m-small m-muted" aria-live="polite">{{ progress }}</p>
+  <section class="nr-card">
+  <div class="m-tabs" role="tablist" aria-label="Review">
+    <button type="button" class="m-tab" role="tab" [attr.aria-selected]="query().tab === 'inbox'" (click)="selectTab('inbox')">Inbox</button>
+    <button type="button" class="m-tab" role="tab" [attr.aria-selected]="query().tab === 'daily'" (click)="selectTab('daily')">Daily accuracy check</button>
+    <button type="button" class="m-tab" role="tab" [attr.aria-selected]="query().tab === 'completed'" (click)="selectTab('completed')">Completed</button>
+  </div>
+
+  <div [hidden]="query().tab !== 'inbox'">
+    <div class="nr-toolbar">
+      <div class="m-field nr-search">
+        <label for="nr-search">Search</label>
+        <span class="nr-search-box">
+          <svg class="nr-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16.5 20.5 21" />
+          </svg>
+          <input id="nr-search" class="m-input" type="search" autocomplete="off" placeholder="Headline or news source" [value]="query().q" (input)="setSearch($event)" />
+        </span>
+      </div>
+      <div class="m-field">
+        <label for="nr-category">Category</label>
+        <select id="nr-category" class="m-select nr-select nr-select--wide" [value]="filterValue('category')" (change)="setCategory(fieldValue($event))">
+          @for (option of categoryOptions; track option.value) {
+            <option [value]="option.value" [selected]="filterValue('category') === option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="m-field">
+        <label for="nr-status">Status</label>
+        <select id="nr-status" class="m-select nr-select" [value]="filterValue('status')" (change)="setStatus(fieldValue($event))">
+          @for (option of statusOptions; track option.value) {
+            <option [value]="option.value" [selected]="filterValue('status') === option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      <button type="button" class="m-button" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">Dates</button>
+      @if (filtered()) {
+        <button type="button" class="m-button m-button--quiet" (click)="clearFilters()">Clear filters</button>
       }
-      <p class="m-small m-muted">{{ item.about }}</p>
-      <div class="nr-pair" id="nr-current" tabindex="-1">
+    </div>
+    @if (filtersOpen()) {
+      <div class="nr-dates">
+        <div class="m-field">
+          <label for="nr-from">From</label>
+          <input id="nr-from" class="m-input" type="date" [value]="query().from" (change)="setDate('from', $event)" />
+        </div>
+        <div class="m-field">
+          <label for="nr-to">To</label>
+          <input id="nr-to" class="m-input" type="date" [value]="query().to" (change)="setDate('to', $event)" />
+        </div>
+      </div>
+    }
+
+    @if (arrival(); as arrival) {
+      <p class="m-note" role="status">{{ arrival }}</p>
+    }
+    @if (notice(); as notice) {
+      <p class="m-note" role="status" data-tone="ok">{{ notice }}</p>
+    }
+
+    @if (error() && (!items() || replacing())) {
+      <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+    } @else if (!items() || replacing()) {
+      <app-mgmt-skeleton layout="list" [rows]="6" />
+    } @else if (items()!.length === 0 && filtered()) {
+      <app-mgmt-empty title="No items match these filters." message="Clear a filter to see the rest of the inbox.">
+        <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
+      </app-mgmt-empty>
+    } @else if (items()!.length === 0) {
+      <app-mgmt-empty title="You're all caught up." message="No flagged items are waiting for review.">
+        <button type="button" class="m-button" (click)="selectTab('daily')">Daily accuracy check</button>
+      </app-mgmt-empty>
+      <p class="m-xs m-muted">An empty list does not mean every story is grouped correctly.</p>
+    } @else {
+      <div class="nr-list" role="listbox" aria-label="Review inbox" aria-keyshortcuts="j k Enter">
+        <div class="nr-table-head" aria-hidden="true">
+          <span>Category</span>
+          <span>Story</span>
+          <span>Priority</span>
+          <span>Flagged</span>
+        </div>
+        @for (item of items()!; track item.id) {
+          <button
+            type="button"
+            class="nr-row"
+            role="option"
+            [id]="item.id === currentId() ? 'nr-current' : null"
+            [attr.aria-selected]="item.id === currentId()"
+            (click)="open(item.id)"
+          >
+            <span class="nr-row-category">{{ categoryLabels[item.category] }}</span>
+            <span class="nr-row-title m-headline">{{ headline(item) }}</span>
+            <span class="m-pill nr-priority" [attr.data-tone]="priorityTone(item.priority)">
+              {{ priorityLabels[item.priority] }}
+            </span>
+            @if (item.flaggedAt) {
+              <time class="nr-row-time" [attr.datetime]="item.flaggedAt" [attr.title]="item.flaggedAt | exactTime">{{ item.flaggedAt | ago: live.now() }}</time>
+            } @else {
+              <span class="nr-row-time"></span>
+            }
+          </button>
+        }
+      </div>
+      @if (cursor()) {
+        <button type="button" class="m-button" [disabled]="loading()" (click)="loadMore()">{{ loading() ? 'Loading…' : 'Load more' }}</button>
+      }
+    }
+  </div>
+
+  @if (dailySeen()) {
+    <div [hidden]="query().tab !== 'daily'">
+      <app-mgmt-pair-review [active]="query().tab === 'daily'" [showSettings]="true" />
+    </div>
+  }
+
+  <div [hidden]="query().tab !== 'completed'">
+    <div class="nr-toolbar">
+      <div class="m-field nr-search">
+        <label for="nr-history-search">Search completed reviews</label>
+        <span class="nr-search-box">
+          <svg class="nr-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16.5 20.5 21" />
+          </svg>
+          <input id="nr-history-search" class="m-input" type="search" autocomplete="off" placeholder="Headline or news source" [value]="query().q" (input)="setSearch($event)" />
+        </span>
+      </div>
+      <div class="m-field">
+        <label for="nr-history-category">Category</label>
+        <select id="nr-history-category" class="m-select nr-select nr-select--wide" [value]="filterValue('category')" (change)="setCategory(fieldValue($event))">
+          @for (option of categoryOptions; track option.value) {
+            <option [value]="option.value" [selected]="filterValue('category') === option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      @if (filtered() || query().scope === 'today' || query().corrections) {
+        <button type="button" class="m-button m-button--quiet" (click)="clearFilters()">Clear filters</button>
+      }
+    </div>
+    @if (historyError() && (!history() || historyReplacing())) {
+      <app-mgmt-error [title]="historyFailed" [error]="historyError()" (retry)="loadHistory()" />
+    } @else if (!history() || historyReplacing()) {
+      <app-mgmt-skeleton layout="table" [rows]="5" />
+    } @else if (historyRows().length === 0) {
+      <app-mgmt-empty title="No completed reviews." message="Answers you save show up here." />
+    } @else {
+      <div class="nr-table-wrap">
+        <table class="nr-table">
+          <thead>
+            <tr>
+              <th scope="col">Review</th>
+              <th scope="col">Story or article</th>
+              <th scope="col">Algorithm</th>
+              <th scope="col">My decision</th>
+              <th scope="col">Correction</th>
+              <th scope="col">Date</th>
+              <th scope="col">Version</th>
+              <th scope="col"><span class="sr-only">Open</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of historyRows(); track row.item.id) {
+              <tr>
+                <td>{{ row.category }}</td>
+                <td>{{ row.headline }}</td>
+                <td>{{ row.decision }}</td>
+                <td>{{ row.answer }}</td>
+                <td>{{ row.correction }}</td>
+                <td><time [attr.datetime]="row.item.occurredAt" [attr.title]="row.item.occurredAt | exactTime">{{ row.item.occurredAt | ago: live.now() }}</time></td>
+                <td>{{ row.version }}</td>
+                <td>
+                  @if (row.openable) {
+                    <button type="button" class="m-button m-button--small" (click)="reopen(row)">Reopen</button>
+                  } @else if (row.item.storyRef) {
+                    <a class="m-link m-small" [routerLink]="['/management/stories', row.item.storyRef]">Open story</a>
+                  } @else {
+                    <button type="button" class="m-button m-button--small" (click)="reopen(row)">View</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (historyCursor()) {
+        <button type="button" class="m-button" [disabled]="historyLoading()" (click)="loadMoreHistory()">{{ historyLoading() ? 'Loading…' : 'Load more' }}</button>
+      }
+    }
+  </div>
+  </section>
+
+  @if (panelOpen() && view(); as item) {
+    <button type="button" class="nr-scrim" [class.is-open]="panelReady()" aria-label="Close review" (click)="closePanel()"></button>
+    <aside class="nr-panel" [class.is-open]="panelReady()" role="dialog" aria-labelledby="nr-panel-title" (transitionend)="onPanelTransition($event)">
+      <div class="nr-panel-body">
+      <div class="nr-panel-bar">
+        <div class="nr-panel-tags">
+          <span class="m-tag">{{ categoryLabels[item.item.category] }}</span>
+        </div>
+        <button type="button" class="nr-close m-button m-button--quiet" aria-label="Close" (click)="closePanel()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <h2 class="nr-question">{{ panelQuestion(item.item.category) }}</h2>
+      <p class="nr-flag"><strong>Why it was flagged.</strong> {{ item.why }}</p>
+      @if (item.suggestion) {
+        <p class="m-small">Suggested: {{ item.suggestion }}</p>
+      }
+      @if (item.shared) {
+        <p class="m-small m-muted">{{ item.shared }}</p>
+      }
+
+      <div class="nr-pair">
         <article class="nr-side">
-          <p class="m-xs m-muted">{{ item.left.kind }}</p>
-          <h2 class="m-headline">{{ item.left.headline }}</h2>
-          <p class="m-small">
-            @if (item.left.source) {
-              <span>{{ item.left.source }}</span>
-            }
-            @if (item.left.lean) {
-              <span class="m-muted"> · {{ item.left.lean }}</span>
-            }
-            @if (item.left.extra) {
-              <span class="m-muted"> · {{ item.left.extra }}</span>
-            }
-          </p>
-          @if (item.item.left.publishedAt) {
-            <p class="m-xs m-muted">
-              <time [attr.datetime]="item.item.left.publishedAt" [attr.title]="item.item.left.publishedAt | exactTime">{{ item.item.left.publishedAt | ago: live.now() }}</time>
+          <p class="m-xs m-muted">{{ sideLabel(item.left.kind, item.right?.kind ?? null, 'left') }}</p>
+          <h3 class="nr-card-title" id="nr-panel-title" tabindex="-1">{{ item.left.headline }}</h3>
+          @if (item.left.source || item.left.lean) {
+            <p class="m-small">
+              @if (item.left.source) { <span>{{ item.left.source }}</span> }
+              @if (item.left.lean) { <span class="m-muted"> · {{ item.left.lean }}</span> }
             </p>
+          }
+          @if (item.item.left.publishedAt) {
+            <p class="m-xs m-muted">Updated <time [attr.datetime]="item.item.left.publishedAt">{{ item.item.left.publishedAt | ago: live.now() }}</time></p>
+          } @else if (item.left.extra) {
+            <p class="m-xs m-muted">{{ item.left.extra }}</p>
+          }
+          @if (item.item.category === 'POSSIBLE_DUPLICATES' && storyDetail(item.left.storyRef); as detail) {
+            <div class="nr-card-rule"></div>
+            <app-mgmt-coverage-bar [coverage]="detail.coverage" />
           }
           @if (item.left.url) {
             <a class="m-link m-small" [href]="item.left.url" target="_blank" rel="noopener">Original article</a>
           }
           @if (item.left.storyRef) {
-            <a class="m-link m-small" [routerLink]="['/management/stories', item.left.storyRef]">Open story</a>
+            <a class="m-link m-small" [routerLink]="['/management/stories', item.left.storyRef]">View story</a>
           }
         </article>
         @if (item.right; as right) {
           <article class="nr-side">
-            <p class="m-xs m-muted">{{ right.kind }}</p>
-            <h2 class="m-headline">{{ right.headline }}</h2>
-            <p class="m-small">
-              @if (right.source) {
-                <span>{{ right.source }}</span>
-              }
-              @if (right.lean) {
-                <span class="m-muted"> · {{ right.lean }}</span>
-              }
-              @if (right.extra) {
-                <span class="m-muted"> · {{ right.extra }}</span>
-              }
-            </p>
-            @if (item.item.right?.publishedAt) {
-              <p class="m-xs m-muted">
-                <time [attr.datetime]="item.item.right!.publishedAt" [attr.title]="item.item.right!.publishedAt | exactTime">{{ item.item.right!.publishedAt | ago: live.now() }}</time>
-              </p>
+            <p class="m-xs m-muted">{{ sideLabel(item.left.kind, right.kind, 'right') }}</p>
+            <h3 class="nr-card-title">{{ right.headline }}</h3>
+            @if (right.extra) {
+              <p class="m-xs m-muted">{{ right.extra }}</p>
             }
-            @if (right.url) {
-              <a class="m-link m-small" [href]="right.url" target="_blank" rel="noopener">Original article</a>
+            @if (item.item.category === 'POSSIBLE_DUPLICATES' && storyDetail(right.storyRef); as detail) {
+              <div class="nr-card-rule"></div>
+              <app-mgmt-coverage-bar [coverage]="detail.coverage" />
             }
             @if (right.storyRef) {
-              <a class="m-link m-small" [routerLink]="['/management/stories', right.storyRef]">Open story</a>
+              <a class="m-link m-small" [routerLink]="['/management/stories', right.storyRef]">View story</a>
             }
           </article>
         }
       </div>
 
-      <p><strong>Why it was flagged.</strong> {{ item.why }}</p>
-      @if (item.shared) {
-        <p class="m-small">{{ item.shared }}</p>
+      @if (item.item.category === 'MAY_BE_WRONG' && story(); as story) {
+        <ul class="nr-members">
+          @for (article of story.articles; track article.articleId) {
+            <li [class.is-flagged]="article.articleId === item.item.left.articleId">
+              <span>{{ article.headline || 'Untitled article' }}</span>
+              <span class="m-xs m-muted">{{ article.sourceName }}</span>
+            </li>
+          }
+        </ul>
       }
-      @if (item.previous) {
-        <p class="m-small m-muted">{{ item.previous }}</p>
+
+      @if (source(); as source) {
+        @if (source.recentArticles.length > 0) {
+          <ul class="nr-members">
+            @for (article of source.recentArticles; track article.headline) {
+              <li>
+                <span>{{ article.headline || 'Untitled article' }}</span>
+                @if (article.url) {
+                  <a class="m-link m-xs" [href]="article.url" target="_blank" rel="noopener">Original</a>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (item.item.category === 'NEEDS_RATING') {
+          @if (source.ratings.length === 0) {
+            <p class="m-small m-muted">No rating is stored for this news source.</p>
+          } @else {
+            <ul class="nr-members">
+              @for (rating of source.ratings; track rating.domain) {
+                <li>
+                  <span>{{ rating.domain }}</span>
+                  <span class="m-xs m-muted">
+                    {{ rating.lean ? leanLabels[rating.lean] : 'Unrated' }}
+                    @if (rating.leanSource) { · {{ leanSourceLabels[rating.leanSource] }} }
+                  </span>
+                  @if (rating.proposedLean) {
+                    <span class="m-xs m-muted">Suggested label (not a measurement): {{ leanLabels[rating.proposedLean] }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
       }
+
       @if (item.guidance) {
         <p class="m-note">{{ item.guidance }}</p>
       }
-      @if (item.sourceLink) {
-        <a class="m-button" [routerLink]="item.sourceLink">Open this news source</a>
+      @if (item.readOnly) {
+        <p class="m-small m-muted">Read-only mode is on. You can save “I'm not sure”, but changes to the website are turned off.</p>
       }
 
-      @if (item.item.category === 'MAY_BELONG_TOGETHER') {
-        <p class="m-small m-muted">A yes or no is remembered for this story. A later headline with the same subject follows it.</p>
-      }
-      @if (item.answers.length > 0) {
-        <div class="nr-actions" role="group" aria-label="Your answer">
-          @for (choice of item.answers; track choice.answer) {
-            <button type="button" class="m-button" [class.m-button--primary]="choice.answer === 'BELONG_TOGETHER' || choice.answer === 'APPROVE'" [disabled]="choice.blocked || saving()" [attr.title]="choice.title" (click)="answer(choice.answer)">
-              {{ choice.label }}
-            </button>
+      @if (item.scores.length > 0 || item.summary) {
+        <app-mgmt-technical summary="View grouping details">
+          @if (item.summary) {
+            <p>{{ item.summary }}</p>
           }
-          <button type="button" class="m-button" [disabled]="saving()" (click)="reviewLater()">{{ later }}</button>
-        </div>
-        @if (item.readOnly) {
-          <p class="m-small m-muted">Read-only mode is on. You can save “I'm not sure”, but changes to the website are turned off.</p>
-        }
-        <p class="m-xs m-muted">Y or A to keep them together, N or R to separate them, U if you're not sure, L to review later, J and K to move.</p>
-      }
-
-      @if (notice(); as notice) {
-        <p class="m-note" role="status">{{ notice }}</p>
-      }
-      @if (error()) {
-        <app-mgmt-error title="That answer couldn't be saved." [error]="error()" (retry)="load()" />
-      }
-
-      @if (item.scores.length > 0) {
-        <app-mgmt-technical>
-          <ul class="m-list">
-            @for (line of item.scores; track line) {
-              <li>{{ line }}</li>
-            }
-          </ul>
+          @if (item.scores.length > 0) {
+            <ul class="m-list">
+              @for (line of item.scores; track line) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+          }
         </app-mgmt-technical>
       }
+      </div>
 
-      @if (cursor()) {
-        <button type="button" class="m-button nr-more" [disabled]="loading()" (click)="loadMore()">Load more</button>
+      <div class="nr-panel-foot">
+      @if (actionError()) {
+        <app-mgmt-error title="That action couldn't be saved." [error]="actionError()" (retry)="load()" />
       }
-    </section>
-  } @else {
-    <app-mgmt-empty title="Nothing needs review." message="No articles are waiting for review." />
+      @if (confirming(); as pending) {
+        <div class="nr-confirm" role="group" aria-label="Confirm">
+          <p>{{ pending === 'apply-rating' ? 'This edits the demo catalog. It does not measure the news source.' : 'This changes what readers see.' }}</p>
+          @if (previewText(); as preview) {
+            <p class="m-small">{{ preview }}</p>
+          }
+          <button type="button" class="m-button m-button--primary" [disabled]="saving()" (click)="confirm()">{{ saving() ? 'Saving…' : 'Confirm' }}</button>
+          <button type="button" class="m-button" [disabled]="saving()" (click)="cancelConfirm()">Cancel</button>
+        </div>
+      } @else {
+        <div class="nr-actions" role="group" aria-label="Your answer">
+          <div class="nr-primary">
+            @for (choice of item.answers; track choice.answer) {
+              @if (choice.answer !== 'NOT_SURE') {
+                <button type="button" class="m-button nr-choice" [disabled]="choice.blocked || saving()" [attr.title]="choice.title" (click)="answer(choice.answer)">
+                  {{ saving() ? 'Saving…' : choice.label }}
+                </button>
+              }
+            }
+            @if (item.item.category === 'WAITING_FOR_APPROVAL') {
+              <button type="button" class="m-button nr-choice" [disabled]="saving() || live.readOnly()" [attr.title]="live.readOnly() ? 'Read-only mode is on.' : null" (click)="askApprove()">{{ saving() ? 'Saving…' : 'Approve' }}</button>
+            }
+          </div>
+          @if (item.item.category === 'MAY_BE_WRONG') {
+            <div class="nr-move">
+              <label class="m-xs" for="nr-move">Move to story</label>
+              <input id="nr-move" class="m-input" type="text" placeholder="Story ID" [value]="moveTarget()" (input)="onMoveTarget($event)" />
+              <button type="button" class="m-button" [disabled]="saving() || live.readOnly()" (click)="askMove()">Move</button>
+            </div>
+          }
+          @if (item.item.category === 'NEEDS_RATING' && ratingChoice(); as choice) {
+            <button type="button" class="m-button" [disabled]="saving() || live.readOnly()" (click)="askRating()">Use stored suggestion: {{ choice.label }}</button>
+          }
+          <div class="nr-secondary">
+            @for (choice of item.answers; track choice.answer) {
+              @if (choice.answer === 'NOT_SURE') {
+                <button type="button" class="m-button m-button--quiet" [disabled]="choice.blocked || saving()" [attr.title]="choice.title" (click)="answer(choice.answer)">
+                  {{ saving() ? 'Saving…' : choice.label }}
+                </button>
+              }
+            }
+            <button type="button" class="m-button m-button--quiet" [disabled]="saving()" (click)="reviewLater()">Skip</button>
+            @if (item.sourceLink) {
+              <a class="m-button m-button--quiet" [routerLink]="item.sourceLink">Open this news source</a>
+            }
+          </div>
+        </div>
+      }
+      </div>
+    </aside>
   }
 </div>

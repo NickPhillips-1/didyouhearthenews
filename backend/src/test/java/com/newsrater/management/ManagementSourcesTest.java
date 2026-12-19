@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newsrater.config.FeatureFlags;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -154,6 +155,76 @@ class ManagementSourcesTest {
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM ingest.ops_source_lease WHERE source_code = 'test-waiting-feed'",
                 Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void publishedArticlesAreCollectedCopiesAndWebsiteMatchesStaySeparate() throws Exception {
+        fixtures.publisher("test-ledger", "Ledger Desk", "ledger.example", true, true);
+        Instant at = Instant.parse("2026-12-18T12:00:00Z");
+        fixtures.collected("test-ledger", "https://ledger.example/stored", "Stored headline", at, at);
+        long story = fixtures.manualStory("Ledger story", at);
+        fixtures.publicArticle(story, "https://ledger.example/stored", "ledger.example", null, "Stored headline");
+        fixtures.publicArticle(story, "https://ledger.example/pasted", "ledger.example", null, "Pasted headline");
+        index.changed();
+
+        MockHttpSession admin = ManagementFixtures.signup(mvc, "admin@example.test");
+        JsonNode row = row(testRows(admin, "all"), "test-ledger");
+        assertThat(row.get("articlesCollected").asLong()).isEqualTo(1);
+        assertThat(row.get("articlesPublished").asLong()).isEqualTo(1);
+        assertThat(row.get("articlesAttributed").asLong()).isEqualTo(1);
+        assertThat(row.get("articlesPublished").asLong()).isLessThanOrEqualTo(row.get("articlesCollected").asLong() + row.get("articlesAttributed").asLong());
+    }
+
+    @Test
+    void pausingCollectionKeepsArticlesAndDoesNotApproveANewSource() throws Exception {
+        fixtures.publisher("test-pause", "Pause Desk", "pause.example", true, true);
+        Instant at = Instant.parse("2026-12-18T12:00:00Z");
+        fixtures.collected("test-pause", "https://pause.example/one", "One", at, at);
+        index.changed();
+        flags.setManagementWrites(true);
+        flags.setIngest(true);
+        MockHttpSession admin = ManagementFixtures.signup(mvc, "admin@example.test");
+
+        JsonNode detail = json.readTree(mvc.perform(post("/api/management/news-sources/test-pause/pause").session(admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(detail.get("source").get("approval").asText()).isEqualTo("APPROVED");
+        assertThat(detail.get("source").get("collecting").asBoolean()).isFalse();
+        assertThat(detail.get("source").get("health").asText()).isEqualTo("PAUSED");
+        assertThat(detail.get("source").get("articlesCollected").asLong()).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ingest.dim_article WHERE publisher_code = 'test-pause'", Integer.class)).isEqualTo(1);
+
+        mvc.perform(post("/api/management/news-sources/preview")
+                        .contentType("application/json")
+                        .content("""
+                                {"name":"Loop Desk","website":"http://example.com","feedUrl":"http://example.com/rss","pollIntervalSeconds":900}
+                                """)
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.errors[0]").value("NOT_HTTPS"));
+
+        mvc.perform(post("/api/management/news-sources/preview")
+                        .contentType("application/json")
+                        .content("""
+                                {"name":"Loop Desk","website":"https://127.0.0.1","feedUrl":"https://127.0.0.1/rss.xml","pollIntervalSeconds":900}
+                                """)
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.errors[0]").value("PRIVATE_ADDRESS"));
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ingest.dim_publisher WHERE name = 'Loop Desk'", Integer.class)).isZero();
+    }
+
+    @Test
+    void collectionHistoryStaysEmptyUntilSomethingWasRecorded() throws Exception {
+        MockHttpSession admin = ManagementFixtures.signup(mvc, "admin@example.test");
+        mvc.perform(get("/api/management/news-sources/history").param("metric", "articles_collected").param("range", "1M").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.unavailable").value("NO_HISTORY"))
+                .andExpect(jsonPath("$.points").isEmpty());
     }
 
     private List<JsonNode> testRows(MockHttpSession admin, String tab) throws Exception {

@@ -8,6 +8,7 @@ import { EVALUATION_QUESTION } from '../shared/copy';
 import { ManagementLiveService } from '../shell/management-live.service';
 import { buttonNamed, expectCleanText, textOf } from '../testing/dom-checks';
 import { evaluationBatch, fakeApi, reviewCounts, reviewItem, reviewPage, reviewSide } from '../testing/management-fixtures';
+import { MANAGEMENT_LOADING_MIN_MS } from '../shared/loading-hold';
 import { NeedsReviewComponent } from './needs-review.component';
 
 const URL = '/management/needs-review';
@@ -20,7 +21,7 @@ describe('NeedsReviewComponent', () => {
   function configure(overrides: Record<string, unknown> = {}): void {
     api = fakeApi(overrides);
     TestBed.configureTestingModule({
-      providers: [provideRouter(ROUTES), ManagementLiveService, { provide: StoryApiService, useValue: api }],
+      providers: [provideRouter(ROUTES), ManagementLiveService, { provide: StoryApiService, useValue: api }, { provide: MANAGEMENT_LOADING_MIN_MS, useValue: 0 }],
     });
   }
 
@@ -40,19 +41,32 @@ describe('NeedsReviewComponent', () => {
     harness.detectChanges();
   }
 
-  it('reads plainly when nothing is waiting', async () => {
+  function row(): HTMLButtonElement {
+    return harness.fixture.nativeElement.querySelector('.nr-row') as HTMLButtonElement;
+  }
+
+  it('reads plainly when nothing is waiting and still offers the daily check', async () => {
     const page = await open();
     expect(textOf(page.querySelector('h1'))).toBe('Needs review');
-    expect(textOf(page)).toContain('Nothing needs review.');
-    expect(textOf(page)).toContain('No articles are waiting for review.');
+    expect(textOf(page)).toContain("You're all caught up.");
+    expect(textOf(page)).toContain('No flagged items are waiting for review.');
+    expect(textOf(page)).toContain('An empty list does not mean every story is grouped correctly.');
+    expect(buttonNamed(page, 'Daily accuracy check')).not.toBeNull();
     expect(page.querySelectorAll('h1').length).toBe(1);
-    expect(api['managementReviewItems']).toHaveBeenCalledWith({ category: undefined, cursor: undefined, size: 20 });
+    const request = api['managementReviewItems'].calls.mostRecent().args[0] as ManagementReviewQuery;
+    expect(request.category).toBeUndefined();
+    expect(request.priority).toBeUndefined();
+    expect(request.size).toBe(20);
     expectCleanText(page, { noPercent: true });
   });
 
-  it('shows the two sides and advances to the next item after an answer', async () => {
+  it('opens an item, confirms a change, and moves to the next one', async () => {
     const first = reviewItem({ id: 'held-1', left: reviewSide({ headline: 'First bill' }) });
-    const second = reviewItem({ id: 'held-2', left: reviewSide({ headline: 'Second bill' }), right: reviewSide({ headline: 'House version', kind: 'STORY', articleId: null, storyRef: 's9', articleCount: 2 }) });
+    const second = reviewItem({
+      id: 'held-2',
+      left: reviewSide({ headline: 'Second bill' }),
+      right: reviewSide({ headline: 'House version', kind: 'STORY', articleId: null, storyRef: 's9', articleCount: 2 }),
+    });
     const result: ManagementReviewAnswerResult = {
       itemId: 'held-1',
       answer: 'BELONG_TOGETHER',
@@ -65,37 +79,37 @@ describe('NeedsReviewComponent', () => {
       managementAnswerReview: () => of(result),
     });
     expect(textOf(page)).toContain('First bill');
-    expect(textOf(page)).toContain('Farm bill heads to the House');
+    expect(textOf(page)).toContain('Second bill');
+    row().click();
+    harness.detectChanges();
     expect(textOf(page)).toContain('Why it was flagged.');
-    expect(textOf(page)).toContain('A yes or no is remembered for this story. A later headline with the same subject follows it.');
-    expect(textOf(page)).toContain('0 of 2 done');
-    buttonNamed(page, 'These belong together')!.click();
+    buttonNamed(page, 'Group them')!.click();
+    harness.detectChanges();
+    expect(api['managementAnswerReview']).not.toHaveBeenCalled();
+    buttonNamed(page, 'Confirm')!.click();
     harness.detectChanges();
     expect(api['managementAnswerReview']).toHaveBeenCalledWith('held-1', { answer: 'BELONG_TOGETHER', note: null });
-    expect(textOf(page)).toContain('Second bill');
-    expect(textOf(page)).not.toContain('First bill');
+    expect(textOf(page.querySelector('#nr-panel-title'))).toContain('Second bill');
     expect(textOf(page)).toContain('Done. The website is updated.');
-    expect(textOf(page)).toContain('1 of 2 done');
     expectCleanText(page);
   });
 
-  it('moves review later to the end without saving', async () => {
+  it('skips without saving and keeps the item for later', async () => {
     const first = reviewItem({ id: 'held-1', left: reviewSide({ headline: 'First bill' }) });
     const second = reviewItem({ id: 'held-2', left: reviewSide({ headline: 'Second bill' }) });
     const page = await open(URL, {
       managementReviewItems: () => of(reviewPage([first, second])),
     });
-    buttonNamed(page, 'Review later')!.click();
+    row().click();
+    harness.detectChanges();
+    buttonNamed(page, 'Skip')!.click();
     harness.detectChanges();
     expect(api['managementAnswerReview']).not.toHaveBeenCalled();
-    expect(textOf(page.querySelector('#nr-current'))).toContain('Second bill');
-    expect(textOf(page.querySelector('#nr-current'))).not.toContain('First bill');
-    buttonNamed(page, 'Review later')!.click();
-    harness.detectChanges();
-    expect(textOf(page.querySelector('#nr-current'))).toContain('First bill');
+    expect(textOf(page.querySelector('#nr-panel-title'))).toContain('Second bill');
+    expect(textOf(page)).toContain('Skipped. Nothing was saved.');
   });
 
-  it('appends a newly arrived item without reordering the ones on screen', async () => {
+  it('appends a newly arrived item without moving the selection', async () => {
     const first = reviewItem({ id: 'held-1', left: reviewSide({ headline: 'First bill' }) });
     const second = reviewItem({ id: 'held-2', left: reviewSide({ headline: 'Second bill' }) });
     const third = reviewItem({ id: 'held-3', left: reviewSide({ headline: 'Third bill' }) });
@@ -110,6 +124,7 @@ describe('NeedsReviewComponent', () => {
     expect(textOf(page.querySelector('#nr-current'))).toContain('First bill');
     TestBed.inject(ManagementLiveService).publish({ kind: 'refresh', manual: false });
     harness.detectChanges();
+    expect(textOf(page)).toContain('New items are waiting.');
     expect(textOf(page.querySelector('#nr-current'))).toContain('First bill');
     press('j');
     expect(textOf(page.querySelector('#nr-current'))).toContain('Second bill');
@@ -123,9 +138,11 @@ describe('NeedsReviewComponent', () => {
       managementAnswerReview: () =>
         of({ itemId: 'held-21', answer: 'NOT_SURE' as const, outcome: 'RECORDED' as const, changeId: null, counts: reviewCounts() }),
     });
+    row().click();
+    harness.detectChanges();
     TestBed.inject(ManagementLiveService).readOnly.set(true);
     harness.detectChanges();
-    const keep = buttonNamed(page, 'These belong together');
+    const keep = buttonNamed(page, 'Group them');
     const unsure = buttonNamed(page, "I'm not sure");
     expect(keep?.disabled).toBeTrue();
     expect(unsure?.disabled).toBeFalse();
@@ -147,6 +164,7 @@ describe('NeedsReviewComponent', () => {
                 id: 'rating-wesa',
                 category: 'NEEDS_RATING',
                 reasonCode: 'NO_RATING',
+                priority: 'LOW',
                 right: null,
                 sourceCode: 'wesa',
                 answers: [],
@@ -161,18 +179,19 @@ describe('NeedsReviewComponent', () => {
                 }),
               }),
             ],
-            { counts: reviewCounts({ total: 1, needsRating: 1 }), nextCursor: 'more' },
+            { counts: reviewCounts({ total: 1, needsRating: 1 }) },
           ),
         ),
     });
+    row().click();
+    harness.detectChanges();
     const pair = page.querySelector('.nr-pair') as HTMLElement;
     expect(pair.querySelectorAll('.nr-side').length).toBe(1);
     pair.style.width = '800px';
     expect(getComputedStyle(pair).gridTemplateColumns.split(' ').length).toBe(1);
     const note = page.querySelector('.m-note') as HTMLElement;
     expect(textOf(note)).toContain('demo catalog label');
-    expect(textOf(page)).not.toContain('A yes or no is remembered for this story.');
-    expect(getComputedStyle(note).width).not.toBe(getComputedStyle(page.querySelector('.nr-item') as HTMLElement).width);
+    expectCleanText(page);
   });
 
   it("opens today's pairs when the overview link asks for them", async () => {
@@ -185,5 +204,17 @@ describe('NeedsReviewComponent', () => {
     expect(request.category).toBeUndefined();
     expect(params()['category']).toBe('daily');
     expectCleanText(page, { noPercent: true });
+  });
+
+  it('filters to high priority from the metric', async () => {
+    const page = await open();
+    const high = Array.from(page.querySelectorAll<HTMLButtonElement>('.nr-metric')).find((button) => textOf(button).includes('High priority'));
+    high!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(params()['priority']).toBe('HIGH');
+    expect(params()['tab']).toBeUndefined();
+    const request = api['managementReviewItems'].calls.mostRecent().args[0] as ManagementReviewQuery;
+    expect(request.priority).toBe('HIGH');
   });
 });

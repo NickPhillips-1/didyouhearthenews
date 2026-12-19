@@ -651,8 +651,8 @@ public class ClusterStore {
             PreparedStatement ps = connection.prepareStatement("""
                     INSERT INTO cluster.fact_audit (
                         action, event_key, article_key, actor, detail, occurred_at,
-                        algorithm_version, prior_state, prior_event_key)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        algorithm_version, prior_state, prior_event_key, correlation_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, new String[] {"audit_key"});
             ps.setString(1, action);
             if (eventKey == null) {
@@ -674,6 +674,12 @@ public class ClusterStore {
                 ps.setNull(9, Types.BIGINT);
             } else {
                 ps.setLong(9, priorEventKey);
+            }
+            String correlation = com.newsrater.audit.ActivityCorrelation.get();
+            if (correlation == null || correlation.isBlank()) {
+                ps.setNull(10, Types.VARCHAR);
+            } else {
+                ps.setString(10, correlation);
             }
             return ps;
         }, keys);
@@ -1042,11 +1048,12 @@ public class ClusterStore {
                 INSERT INTO cluster.fact_distribution (
                     event_key, story_key, member_version, left_count, lean_left_count, center_count,
                     lean_right_count, right_count, untracked_count, tracked_total, left_pct, center_pct,
-                    right_pct, reason_code, article_key, outlet_bias, occurred_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    right_pct, reason_code, article_key, outlet_bias, occurred_at, correlation_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 eventKey, storyKey, memberVersion, left, leanLeft, center, leanRight, right, untracked,
-                tracked, leftPct, centerPct, rightPct, reason, articleKey, outletBias, ts(Instant.now()));
+                tracked, leftPct, centerPct, rightPct, reason, articleKey, outletBias, ts(Instant.now()),
+                com.newsrater.audit.ActivityCorrelation.get());
     }
 
     private static SqlParameterValue ts(Instant instant) {

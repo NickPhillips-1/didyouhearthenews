@@ -56,6 +56,8 @@ public class MonitoringJob {
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transactions;
+    private final ManagementHealthService health;
+    private final HealthIncidentService ops;
 
     public MonitoringJob(
             MonitoringStore store,
@@ -68,7 +70,9 @@ public class MonitoringJob {
             JobRecorder jobs,
             JdbcTemplate jdbc,
             ApplicationEventPublisher events,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            ManagementHealthService health,
+            HealthIncidentService ops) {
         this.store = store;
         this.drift = drift;
         this.settings = settings;
@@ -79,6 +83,8 @@ public class MonitoringJob {
         this.jobs = jobs;
         this.jdbc = jdbc;
         this.events = events;
+        this.health = health;
+        this.ops = ops;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -93,6 +99,11 @@ public class MonitoringJob {
         try {
             Integer written = transactions.execute(tx -> run(Instant.now()));
             jobs.succeeded(JobRecorder.MONITORING, started, written == null ? 0 : written);
+            try {
+                ops.sync(health.health().processes(), Instant.now());
+            } catch (RuntimeException ex) {
+                log.warn("monitor.ops.fail code={}", JobRecorder.code(ex));
+            }
         } catch (RuntimeException ex) {
             log.warn("monitor.job.fail job=MONITORING code={}", JobRecorder.code(ex));
             jobs.failed(JobRecorder.MONITORING, started, ex);
@@ -224,12 +235,13 @@ public class MonitoringJob {
     void check(Instant now) {
         DriftDetector.Windows windows = windows(now);
         Map<String, DriftDetector.Reading> readings = drift.readings(windows);
+        boolean baselineComplete = drift.coverage(windows).complete();
         for (String code : DriftDetector.WATCHED) {
             DriftDetector.Reading reading = readings.get(code);
             if (reading == null) {
                 continue;
             }
-            String status = DriftDetector.status(reading, settings);
+            String status = DriftDetector.status(reading, settings, baselineComplete);
             AlertStore.Alert open = alerts.open(code);
             boolean alerting = "WORTH_CHECKING".equals(status) || "NEEDS_ATTENTION".equals(status);
             if (!alerting) {

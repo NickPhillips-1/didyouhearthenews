@@ -49,12 +49,19 @@ class ManagementEndpointAccessTest {
             "/api/management/counts",
             "/api/management/stories",
             "/api/management/stories/s1",
+            "/api/management/stories/s1/development",
             "/api/management/coverage",
             "/api/management/news-sources",
             "/api/management/news-sources/test-desk",
             "/api/management/review-items",
+            "/api/management/review-history",
             "/api/management/recent-activity",
-            "/api/management/health");
+            "/api/management/recent-activity/summary",
+            "/api/management/recent-activity/volume",
+            "/api/management/health",
+            "/api/management/health/series",
+            "/api/management/health/availability",
+            "/api/management/health/services/COLLECTION");
 
     @Autowired
     private MockMvc mvc;
@@ -198,6 +205,12 @@ class ManagementEndpointAccessTest {
                 post("/api/management/changes/1/undo"),
                 post("/api/management/review-items/held-1/answer")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"answer\":\"NOT_SURE\"}"),
-                post("/api/management/news-sources/test-desk/approve"));
+                post("/api/management/news-sources/test-desk/approve"),
+                post("/api/management/health/check")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"confirm\":\"CHECK\"}"),
+                post("/api/management/health/services/COLLECTION/retry")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"confirm\":\"RETRY\",\"jobId\":\"1\"}"),
+                post("/api/management/health/incidents/1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"confirm\":\"UPDATE\",\"status\":\"IDENTIFIED\"}"));
     }
 }

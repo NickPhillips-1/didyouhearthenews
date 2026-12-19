@@ -11,6 +11,7 @@ public record ManagementNewsSourceDetailDto(
         List<ManagementRatingDto> ratings,
         List<ManagementStoryArticleDto> recentArticles,
         List<ManagementCollectionRunDto> recentRuns,
-        List<ManagementApprovalChangeDto> approvalHistory
+        List<ManagementApprovalChangeDto> approvalHistory,
+        List<ManagementRatingChangeDto> ratingHistory
 ) {
 }

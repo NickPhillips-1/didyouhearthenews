@@ -18,6 +18,9 @@ public record ManagementStoryRowDto(
         BiasDistributionDto coverage,
         String createdAt,
         String updatedAt,
-        boolean possibleMistake
+        boolean possibleMistake,
+        Double leftShare,
+        Double centerShare,
+        Double rightShare
 ) {
 }

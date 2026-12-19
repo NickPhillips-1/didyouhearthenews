@@ -1,89 +1,152 @@
-<section class="pair" aria-labelledby="pair-heading">
-  <div class="m-section-head">
-    <h2 class="m-section-title" id="pair-heading">Today's accuracy check</h2>
-  </div>
-
+<section class="pair">
   @if (loading() && !batch()) {
-    <app-mgmt-skeleton [rows]="4" />
+    <app-mgmt-skeleton layout="detail" [rows]="4" />
   } @else if (error() && !batch()) {
     <app-mgmt-error title="Today's pairs couldn't load." [error]="error()" (retry)="retry()" />
   } @else if (batch(); as batch) {
-    @if (progress(); as progress) {
-      <p class="m-small m-muted" aria-live="polite">{{ progress }}</p>
-    }
+    <div class="pair-top">
+      @if (batch.status === 'READY' && availableCount() > 0) {
+        <div class="pair-progress">
+          <p class="pair-count m-num">{{ batch.answered }} of {{ availableCount() }} reviewed</p>
+          <div
+            class="pair-bar"
+            role="progressbar"
+            aria-label="Reviews completed"
+            [attr.aria-valuenow]="batch.answered"
+            [attr.aria-valuemin]="0"
+            [attr.aria-valuemax]="availableCount()"
+          >
+            <span [style.width.%]="progressPct()"></span>
+          </div>
+          <p class="m-xs m-muted">
+            @if (shortfall(); as shortfall) {
+              {{ shortfall }}
+            } @else {
+              Daily target {{ batch.target }}
+            }
+          </p>
+        </div>
+      }
+      @if (showSettings() && settings(); as settings) {
+        <div class="pair-settings-wrap">
+          <button
+            type="button"
+            class="pair-gear m-button m-button--quiet"
+            aria-label="Daily review settings"
+            [attr.aria-expanded]="settingsOpen()"
+            aria-controls="pair-settings"
+            (click)="toggleSettings($event)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6" />
+            </svg>
+          </button>
+          @if (settingsOpen()) {
+            <form id="pair-settings" class="pair-settings" (submit)="$event.preventDefault(); saveSettings()">
+              <div class="m-field">
+                <label for="pair-daily">Pairs to review each day</label>
+                <input
+                  id="pair-daily"
+                  class="m-input"
+                  type="number"
+                  [min]="settings.minimumDailyPairs"
+                  [max]="settings.maximumDailyPairs"
+                  [value]="dailyPairs()"
+                  (input)="onDailyInput($event)"
+                />
+              </div>
+              <p class="m-xs m-muted">Between {{ settings.minimumDailyPairs }} and {{ settings.maximumDailyPairs }}. {{ settings.minimumReviews }} reviews are needed before accuracy is shown.</p>
+              <button type="submit" class="m-button">Save</button>
+              @if (settingsNote(); as note) {
+                <p class="m-small" role="status">{{ note }}</p>
+              }
+            </form>
+          }
+        </div>
+      }
+    </div>
+
     @if (statusText(); as status) {
       <app-mgmt-empty [title]="status" message="Accuracy is measured only from pairs you have answered." />
     } @else if (current(); as pair) {
-      <div class="pair-columns" id="pair-current" tabindex="-1">
-        @for (which of ['left', 'right']; track which) {
-          @let side = sideOf(pair, which === 'left' ? 'left' : 'right');
-          <article class="pair-side">
-            <p class="m-xs m-muted">{{ side.kind }}</p>
-            <h3 class="m-headline">{{ side.headline }}</h3>
-            <p class="m-small">
-              @if (side.source) {
-                <span>{{ side.source }}</span>
+      @for (shown of [pair]; track shown.pairId) {
+      <div class="pair-stage" id="pair-current">
+        <p class="pair-question" id="pair-question" tabindex="-1">{{ question }}</p>
+        <div class="pair-columns">
+          @for (which of ['left', 'right']; track which) {
+            @let article = articleCard(which === 'left' ? shown.left : shown.right);
+            <article class="pair-card">
+              @if (article.source) {
+                <p class="pair-source">{{ article.source }}</p>
               }
-              @if (side.lean) {
-                <span class="m-muted"> · {{ side.lean }}</span>
+              <h3 class="pair-headline">{{ article.headline }}</h3>
+              @if (article.date) {
+                <time class="m-xs m-muted" [attr.datetime]="(which === 'left' ? shown.left : shown.right).publishedAt">{{ article.date }}</time>
               }
-            </p>
-            @if (side.url) {
-              <a class="m-link m-small" [href]="side.url" target="_blank" rel="noopener">Original article</a>
-            }
-          </article>
-        }
-      </div>
-      <p class="pair-question" id="pair-question" tabindex="-1">{{ question }}</p>
-      <div class="pair-actions" role="group" [attr.aria-label]="question">
-        @for (answer of answers; track answer) {
-          <button type="button" class="m-button" [class.m-button--primary]="answer === 'SAME'" [disabled]="saving()" (click)="choose(answer)">
-            {{ answerLabels[answer] }}
+              @if (article.url) {
+                <a class="m-link m-small" [href]="article.url" target="_blank" rel="noopener">Original article</a>
+              }
+            </article>
+          }
+        </div>
+        <div class="pair-actions" role="group" [attr.aria-label]="question" aria-keyshortcuts="Y N U S">
+          <button type="button" class="m-button pair-choice" aria-label="Same event" [disabled]="saving()" (click)="choose('SAME')">
+            Same event <kbd class="m-kbd" aria-hidden="true">Y</kbd>
           </button>
+          <button type="button" class="m-button pair-choice" aria-label="Different events" [disabled]="saving()" (click)="choose('DIFFERENT')">
+            Different events <kbd class="m-kbd" aria-hidden="true">N</kbd>
+          </button>
+        </div>
+        <div class="pair-secondary" role="group" aria-label="Other answers">
+          <button type="button" class="m-button m-button--quiet m-button--small" aria-label="Unsure" [disabled]="saving()" (click)="choose('NOT_SURE')">
+            Unsure <kbd class="m-kbd" aria-hidden="true">U</kbd>
+          </button>
+          <button type="button" class="m-button m-button--quiet m-button--small" aria-label="Skip" [disabled]="saving()" (click)="choose('SKIP')">
+            Skip <kbd class="m-kbd" aria-hidden="true">S</kbd>
+          </button>
+        </div>
+        @if (decisionText(); as decision) {
+          <p class="pair-last m-small m-muted" role="status">Last answer. {{ decision }}</p>
+        }
+        @if (batch.answered > 0) {
+          <details class="pair-results">
+            <summary>Today's results</summary>
+            <ul class="pair-tally">
+              <li><span>Agreed with algorithm</span> <span class="m-num">{{ batch.matched }}</span></li>
+              <li><span>Disagreed with algorithm</span> <span class="m-num">{{ batch.differed }}</span></li>
+              <li><span>Unsure</span> <span class="m-num">{{ batch.unsure }}</span></li>
+              <li><span>Skipped</span> <span class="m-num">{{ batch.skipped }}</span></li>
+            </ul>
+          </details>
         }
       </div>
-      <p class="m-xs m-muted">Y yes, N no, U I'm not sure.</p>
+      }
     } @else {
-      <app-mgmt-empty title="You've answered today's pairs." message="New pairs are prepared each day." />
+      <div class="pair-done">
+        <p class="pair-done-title">You're all caught up.</p>
+        <ul class="pair-tally">
+          <li><span>Reviews completed</span> <span class="m-num">{{ batch.answered }}</span></li>
+          <li><span>Agreements with the algorithm</span> <span class="m-num">{{ batch.matched }}</span></li>
+          <li><span>Disagreements with the algorithm</span> <span class="m-num">{{ batch.differed }}</span></li>
+          <li><span>Unsure decisions</span> <span class="m-num">{{ batch.unsure }}</span></li>
+          <li><span>Skipped reviews</span> <span class="m-num">{{ batch.skipped }}</span></li>
+        </ul>
+        @if (shortfall(); as shortfall) {
+          <p class="m-small m-muted">{{ shortfall }}</p>
+        }
+        @if (decisionText(); as decision) {
+          <p class="m-small m-muted" role="status">{{ decision }}</p>
+        }
+        <a class="m-link m-small" routerLink="/management/algorithm-performance">Algorithm performance</a>
+      </div>
     }
 
-    @if (revealText(); as reveal) {
-      <p class="m-note" role="status">{{ reveal }}</p>
-      <app-mgmt-technical summary="View technical details">
-        <ul class="m-list">
-          @for (line of revealDetails(); track line) {
-            <li>{{ line }}</li>
-          }
-        </ul>
-      </app-mgmt-technical>
-    }
     @if (notice(); as notice) {
       <p class="m-note" role="status">{{ notice }}</p>
     }
     @if (error() && batch) {
       <app-mgmt-error title="That answer couldn't be saved." [error]="error()" (retry)="retry()" />
     }
-  }
-
-  @if (showSettings() && settings(); as settings) {
-    <form class="pair-settings" (submit)="$event.preventDefault(); saveSettings()">
-      <div class="m-field">
-        <label for="pair-daily">Pairs to review each day</label>
-        <input
-          id="pair-daily"
-          class="m-input"
-          type="number"
-          [min]="settings.minimumDailyPairs"
-          [max]="settings.maximumDailyPairs"
-          [value]="dailyPairs()"
-          (input)="onDailyInput($event)"
-        />
-      </div>
-      <p class="m-xs m-muted">Between {{ settings.minimumDailyPairs }} and {{ settings.maximumDailyPairs }}. {{ settings.minimumReviews }} reviews are needed before accuracy is shown.</p>
-      <button type="submit" class="m-button">Save</button>
-      @if (settingsNote(); as note) {
-        <p class="m-small" role="status">{{ note }}</p>
-      }
-    </form>
   }
 </section>

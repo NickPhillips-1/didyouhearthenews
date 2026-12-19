@@ -2,27 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, switchMap, tap } from 'rxjs';
-import {
-  ManagementBucket,
-  ManagementDataset,
-  ManagementMetricCode,
-  ManagementMetricUnit,
-  ManagementPerformance,
-  ManagementPoint,
-  ManagementRange,
-  ManagementStoryRow,
-  ManagementVersion,
-  ManagementVersionComparison,
-} from '../../../models';
+import { ManagementPerformance, ManagementVersion } from '../../../models';
 import { StoryApiService } from '../../../story-api.service';
-import { PairReviewComponent } from '../evaluation/pair-review.component';
-import {
-  DATASET_EXPLANATIONS,
-  DATASET_LABELS,
-  MORE_REVIEWS_NEEDED,
-  RANGE_LABELS,
-  REVIEW_ARTICLES,
-} from '../shared/copy';
+import { MORE_REVIEWS_NEEDED, NOT_ENOUGH_REVIEWED, REVIEW_ARTICLES } from '../shared/copy';
 import { TrendChartComponent } from '../shared/trend-chart.component';
 import {
   EmptyStateComponent,
@@ -30,43 +12,35 @@ import {
   PageHeaderComponent,
   SkeletonComponent,
   StatusPillComponent,
-  TechnicalDetailsComponent,
 } from '../shared/ui';
+import { ManagementLoadingHold } from '../shared/loading-hold';
 import { ManagementLiveService } from '../shell/management-live.service';
 import {
-  PERFORMANCE_RANGES,
-  PERFORMANCE_TABS,
+  DonutSlice,
+  barChart,
+  clusterStanding,
+  driftRows,
+  heroView,
+  kpiTiles,
+  pageStanding,
+  reviewDonut,
+  versionScores,
+} from './performance-dashboard';
+import {
+  CHART_RANGE_LABELS,
+  CHART_RANGES,
   PerformanceQuery,
-  PerformanceTab,
-  PointView,
-  STATUS_SENTENCES,
-  accuracyViews,
-  alertGroups,
-  comparisonView,
-  correctionActions,
-  dateOf,
-  isDateValue,
-  keyFacts,
-  metricGroups,
-  newestFirst,
-  notCounted,
+  ChartMetric,
   performanceApiQuery,
   performanceKey,
-  pointView,
   rangeProblem,
   readPerformanceQuery,
   reviewsDone,
-  statusView,
-  storiesCorrected,
-  versionView,
-  windowLines,
 } from './performance-view';
 
 type Result = { ok: true; key: string; page: ManagementPerformance } | { ok: false; key: string; error: unknown };
 
-const ESTIMATES = ['precision', 'recall', 'f1', 'incorrect_merges', 'incorrect_splits'] as const;
-
-/** Algorithm performance: status, changes over time, accuracy reviews, and model versions. */
+/** Algorithm performance: verified grouping, drift, reviews, behavior, and versions. */
 @Component({
   selector: 'app-mgmt-performance',
   imports: [
@@ -76,9 +50,7 @@ const ESTIMATES = ['precision', 'recall', 'f1', 'incorrect_merges', 'incorrect_s
     SkeletonComponent,
     EmptyStateComponent,
     ErrorStateComponent,
-    TechnicalDetailsComponent,
     TrendChartComponent,
-    PairReviewComponent,
   ],
   templateUrl: './performance.component.html',
   styleUrl: './performance.component.css',
@@ -88,113 +60,84 @@ export class PerformanceComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly live = inject(ManagementLiveService);
+  private readonly hold = inject(ManagementLoadingHold);
 
-  readonly tabs = PERFORMANCE_TABS;
-  readonly ranges = PERFORMANCE_RANGES;
-  readonly rangeLabels = RANGE_LABELS;
-  readonly datasetLabels = DATASET_LABELS;
-  readonly datasetExplanations = DATASET_EXPLANATIONS;
+  readonly ranges = CHART_RANGES;
+  readonly rangeLabels = CHART_RANGE_LABELS;
   readonly moreReviews = MORE_REVIEWS_NEEDED;
+  readonly notEnough = NOT_ENOUGH_REVIEWED;
   readonly reviewArticles = REVIEW_ARTICLES;
   readonly loadFailed = "Algorithm performance couldn't load.";
 
-  readonly query = signal<PerformanceQuery>({ tab: 'overview', range: '7d', from: '', to: '', dataset: 'ROLLING' });
+  readonly query = signal<PerformanceQuery>({
+    tab: 'overview', range: '7d', from: '', to: '', dataset: 'ROLLING', metric: 'precision', baseline: 'ROLLING',
+  });
   readonly page = signal<ManagementPerformance | null>(null);
   readonly error = signal<unknown>(null);
   readonly loading = signal(false);
+  readonly replacing = signal(false);
   readonly versions = signal<ManagementVersion[] | null>(null);
   readonly versionsUnavailable = signal(false);
-  readonly comparison = signal<ManagementVersionComparison | null>(null);
-  readonly compareFirst = signal('');
-  readonly compareSecond = signal('');
-  readonly point = signal<PointView | null>(null);
-  readonly pointLabel = signal('');
-  readonly pointLoading = signal(false);
 
   private started = false;
   private shownKey: string | null = null;
-  private pointCode: ManagementMetricCode | null = null;
-  private pointAt = '';
-  private pointPage = 0;
-  private pointStories: ManagementStoryRow[] = [];
   private readonly requests = new Subject<{ key: string }>();
 
   readonly problem = computed(() => rangeProblem(this.query()));
-
-  readonly status = computed(() => {
+  readonly standing = computed(() => {
     const page = this.page();
-    return page ? statusView(page.status) : null;
+    return page ? pageStanding(page) : null;
   });
-
-  readonly statusSentence = computed(() => {
+  readonly hero = computed(() => {
     const page = this.page();
-    return page ? STATUS_SENTENCES[page.status] : null;
+    return page ? heroView(page, this.query().metric) : null;
   });
-
-  readonly window = computed(() => {
+  readonly drift = computed(() => {
     const page = this.page();
-    return page ? windowLines(page) : null;
+    return page ? driftRows(page) : [];
   });
-
-  readonly facts = computed(() => {
+  readonly histogram = computed(() => barChart(this.page()?.sizeBins));
+  readonly kpis = computed(() => {
     const page = this.page();
-    return page ? keyFacts(page) : [];
+    return page ? kpiTiles(page) : [];
   });
-
-  readonly groups = computed(() => {
+  readonly clusterStatus = computed(() => {
     const page = this.page();
-    return page ? metricGroups(page) : [];
+    return page ? clusterStanding(page, this.query().metric) : null;
   });
-
-  readonly alerts = computed(() => {
+  readonly donut = computed(() => {
     const page = this.page();
-    return page ? alertGroups(page, this.live.now()) : [];
+    return page ? reviewDonut(page.accuracy) : null;
   });
-
-  readonly estimates = computed(() => {
-    const page = this.page();
-    return page ? accuracyViews(page.accuracy, ESTIMATES) : [];
+  readonly visibleDonut = computed(() => {
+    const donut = this.donut();
+    const selected = this.selectedSlice();
+    if (!donut || !selected) {
+      return donut;
+    }
+    const slice = donut.slices.find((entry) => entry.label === selected);
+    return slice ? { ...donut, total: slice.count, slices: [{ ...slice, share: 1, offset: 0 }] } : donut;
   });
-
-  readonly needsReviews = computed(() => {
-    const page = this.page();
-    return page != null && !page.accuracy.precision.enoughData;
-  });
-
   readonly reviews = computed(() => {
     const page = this.page();
-    return page ? reviewsDone(page.accuracy) : null;
+    return page ? reviewsDone(page.accuracy) : '';
   });
-
-  readonly corrected = computed(() => {
-    const page = this.page();
-    return page ? storiesCorrected(page.accuracy.storiesCorrected) : null;
-  });
-
-  readonly actions = computed(() => {
-    const page = this.page();
-    return page ? correctionActions(page.accuracy.correctionActions) : null;
-  });
-
-  readonly aside = computed(() => {
-    const page = this.page();
-    return page ? notCounted(page.accuracy) : null;
-  });
-
-  readonly versionRows = computed(() => newestFirst(this.versions() ?? []).map((version) => versionView(version, this.live.now())));
-
-  readonly compared = computed(() => (this.comparison() ? comparisonView(this.comparison()!) : null));
+  readonly versionRows = computed(() => versionScores(this.versions() ?? []));
+  readonly selectedSlice = signal<string | null>(null);
 
   constructor() {
     this.requests
       .pipe(
         tap(() => this.loading.set(true)),
-        switchMap(({ key }) =>
-          this.api.managementPerformance(performanceApiQuery(this.query())).pipe(
+        switchMap(({ key }) => {
+          const started = Date.now();
+          const show = this.page() == null || this.replacing();
+          return this.api.managementPerformance(performanceApiQuery(this.query())).pipe(
             map((page): Result => ({ ok: true, key, page })),
             catchError((error: unknown) => of<Result>({ ok: false, key, error })),
-          ),
-        ),
+            switchMap((result) => this.hold.hold(result, started, show)),
+          );
+        }),
         takeUntilDestroyed(),
       )
       .subscribe((result) => this.receive(result));
@@ -211,127 +154,46 @@ export class PerformanceComponent {
       this.loading.set(false);
       return;
     }
-    const key = performanceKey(this.query());
-    this.requests.next({ key });
-    if (this.query().tab === 'versions') {
-      this.loadVersions();
+    this.requests.next({ key: performanceKey(this.query()) });
+    this.loadVersions();
+  }
+
+  reviewNow(): void {
+    void this.router.navigate(['/management/needs-review'], { queryParams: { category: 'daily' } });
+  }
+
+  setSpan(range: (typeof CHART_RANGES)[number]): void {
+    this.navigate({ range: range === '7d' ? null : range, from: null, to: null });
+  }
+
+  setMetric(metric: ChartMetric): void {
+    this.navigate({ metric: metric === 'precision' ? null : metric });
+  }
+
+  openSlice(slice: DonutSlice): void {
+    this.selectedSlice.set(this.selectedSlice() === slice.label ? null : slice.label);
+  }
+
+  donutPath(slice: DonutSlice): string {
+    const start = slice.offset * Math.PI * 2 - Math.PI / 2;
+    const end = (slice.offset + slice.share) * Math.PI * 2 - Math.PI / 2;
+    if (slice.share >= 0.999) {
+      return 'M80 12 A68 68 0 1 1 79.9 12 L79.9 38 A42 42 0 1 0 80 38 Z';
     }
-  }
-
-  setTab(tab: PerformanceTab): void {
-    this.navigate({ tab: tab === 'overview' ? null : tab });
-  }
-
-  setRange(event: Event): void {
-    const range = (event.target as HTMLSelectElement).value as ManagementRange;
-    if (range !== 'custom') {
-      this.navigate({ range: range === '7d' ? null : range, from: null, to: null });
-      return;
-    }
-    const page = this.page();
-    this.navigate({
-      range: 'custom',
-      from: page ? dateOf(page.from) || null : null,
-      to: page ? dateOf(page.to, -1) || null : null,
-    });
-  }
-
-  setDate(which: 'from' | 'to', event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    this.navigate({ range: 'custom', [which]: isDateValue(value) ? value : null });
-  }
-
-  setDataset(dataset: ManagementDataset): void {
-    this.navigate({ dataset: dataset === 'ROLLING' ? null : dataset });
-  }
-
-  openPoint(code: ManagementMetricCode, unit: ManagementMetricUnit, label: string, point: ManagementPoint): void {
-    const page = this.page();
-    if (!page) {
-      return;
-    }
-    this.pointCode = code;
-    this.pointAt = point.at;
-    this.pointLabel.set(label);
-    this.pointPage = 0;
-    this.pointStories = [];
-    this.point.set(null);
-    this.fetchPoint(unit, page.bucket, false);
-  }
-
-  moreStories(): void {
-    const page = this.page();
-    const metric = this.metricUnit();
-    if (!page || !metric) {
-      return;
-    }
-    this.pointPage += 1;
-    this.fetchPoint(metric, page.bucket, true);
-  }
-
-  closePoint(): void {
-    this.point.set(null);
-    this.pointCode = null;
-  }
-
-  chooseVersion(which: 'first' | 'second', event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    if (which === 'first') {
-      this.compareFirst.set(value);
-    } else {
-      this.compareSecond.set(value);
-    }
-    this.comparison.set(null);
-  }
-
-  compare(): void {
-    const first = this.compareFirst();
-    const second = this.compareSecond();
-    if (!first || !second || first === second) {
-      return;
-    }
-    this.api.managementCompareVersions(first, second).subscribe({
-      next: (comparison) => this.comparison.set(comparison),
-      error: () => this.versionsUnavailable.set(true),
-    });
-  }
-
-  private metricUnit() {
-    const code = this.pointCode;
-    const page = this.page();
-    if (!code || !page) {
-      return null;
-    }
-    return [...page.incoming, ...page.grouping].find((metric) => metric.code === code)?.unit ?? null;
-  }
-
-  private fetchPoint(unit: ManagementMetricUnit, bucket: ManagementBucket, append: boolean): void {
-    if (!this.pointCode) {
-      return;
-    }
-    this.pointLoading.set(true);
-    this.api.managementMetricPoint(this.pointCode, this.pointAt, bucket, this.pointPage).subscribe({
-      next: (detail) => {
-        this.pointStories = append ? [...this.pointStories, ...detail.stories] : detail.stories;
-        this.point.set(pointView(detail, this.pointStories, unit, bucket));
-        this.pointLoading.set(false);
-      },
-      error: () => {
-        this.pointLoading.set(false);
-        this.point.set({
-          time: 'Unknown time',
-          value: 'Not available',
-          sample: null,
-          stories: [],
-          count: 'The stories behind this point are not available yet.',
-          more: false,
-        });
-      },
-    });
+    const large = slice.share > 0.5 ? 1 : 0;
+    const outerStart = point(68, start);
+    const outerEnd = point(68, end);
+    const innerEnd = point(42, end);
+    const innerStart = point(42, start);
+    return `M${outerStart} A68 68 0 ${large} 1 ${outerEnd} L${innerEnd} A42 42 0 ${large} 0 ${innerStart} Z`;
   }
 
   private loadVersions(): void {
-    this.api.managementVersions().subscribe({
+    const started = Date.now();
+    const show = this.versions() == null;
+    this.api.managementVersions().pipe(
+      switchMap((versions) => this.hold.hold(versions, started, show)),
+    ).subscribe({
       next: (versions) => {
         this.versions.set(versions ?? []);
         this.versionsUnavailable.set(false);
@@ -346,23 +208,25 @@ export class PerformanceComponent {
   private onParams(params: ParamMap): void {
     const query = readPerformanceQuery(params);
     const before = performanceKey(this.query());
-    const tabChanged = query.tab !== this.query().tab;
     this.query.set(query);
-    if (query.tab === 'versions' && (tabChanged || this.versions() == null)) {
-      this.loadVersions();
-    }
     if (this.problem()) {
       this.loading.set(false);
       return;
     }
     if (!this.started || performanceKey(query) !== before) {
+      if (this.started) {
+        this.replacing.set(true);
+      }
       this.started = true;
       this.load();
+    } else if (this.versions() == null) {
+      this.loadVersions();
     }
   }
 
   private receive(result: Result): void {
     this.loading.set(false);
+    this.replacing.set(false);
     if (result.ok) {
       this.page.set(result.page);
       this.shownKey = result.key;
@@ -384,4 +248,8 @@ export class PerformanceComponent {
       queryParamsHandling: 'merge',
     });
   }
+}
+
+function point(radius: number, angle: number): string {
+  return `${(80 + radius * Math.cos(angle)).toFixed(2)} ${(80 + radius * Math.sin(angle)).toFixed(2)}`;
 }

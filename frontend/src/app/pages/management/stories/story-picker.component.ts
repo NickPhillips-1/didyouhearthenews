@@ -103,6 +103,11 @@ export class StoryPickerComponent {
     this.picked.emit(row);
   }
 
+  clearSearch(): void {
+    this.clear();
+    this.field().nativeElement.focus();
+  }
+
   clear(): void {
     const typed = this.text() !== '';
     this.text.set('');

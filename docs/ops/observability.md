@@ -39,6 +39,8 @@ Search those strings in the process log. A create that never logs `story.create`
 
 `GET /actuator/health` returns `{"status":"UP"}` when the process is serving. The verification doctor uses this. It does not prove the home page rendered; `scripts/control-news-rater expect` does. Cluster lag, assignment drift, and Algorithm performance alerts do not change this status.
 
+System health (`/management/system-health`) is the operational view: collection, the grouping pass, publishing, the database check, and live updates. Algorithm performance stays on its own page. A step with no stored reading is null, not zero. Availability counts only monitored time. Operational incidents are separate from algorithm alerts. The monitoring job opens and clears them (`monitor.ops.alert`, `monitor.ops.alert.cleared`) and deletes resolved rows after 90 days. Marking an incident identified does not resolve it. A retry uses the collection lease or the grouping lock.
+
 ## Flags
 
 `news-rater.flags.image-backfill` skips refetching missing lead images on startup when false.
@@ -65,7 +67,7 @@ Clustering is watched on Algorithm performance (`/management/algorithm-performan
 
 `news-rater.flags.monitoring` runs the measurement job, the daily review draw, and the benchmark replay when true. The main file sets it true. The canary profile keeps it false. The job waits `news-rater.monitoring.snapshot-delay` (default `PT5M`) between passes, in its own transaction. It compares the last `news-rater.monitoring.current-days` (7) with the `news-rater.monitoring.baseline-days` (28) before them. Needs attention requires the threshold on at least `news-rater.monitoring.sustained-days` (3) of the last `news-rater.monitoring.sustained-window` (4) complete days, so one spike day is only Worth checking. Fewer than `news-rater.monitoring.min-daily-decisions` (50) decisions a day, fewer than `news-rater.monitoring.min-cohort-stories` (30) groups, or fewer than `news-rater.monitoring.min-history-days` (7) days of history is More data needed. The starting thresholds are `news-rater.monitoring.drift.*` and are not a calibrated baseline. Definitions are in [management.md](../management.md).
 
-`news-rater.evaluation.daily-pairs` (default 15, allowed 10 to 20) is how many pairs the daily review draws. `news-rater.evaluation.sample-time` (default `06:00`, server zone) is when. A process that starts with no pairs for today draws at once. `news-rater.evaluation.check-delay` (default `PT15M`) is how often it looks again. `news-rater.evaluation.benchmark-size` (default 200) freezes the fixed set used to compare algorithm versions. Answering a pair and changing the daily count are monitoring data, so they stay available while `news-rater.flags.management-writes` is false.
+`news-rater.evaluation.daily-pairs` (default 20, allowed 10 to 20) is how many pairs the daily review draws. `news-rater.evaluation.sample-time` (default `06:00`, server zone) is when. A process that starts with no pairs for today draws at once. `news-rater.evaluation.check-delay` (default `PT15M`) is how often it looks again. `news-rater.evaluation.benchmark-size` (default 200) freezes the fixed set used to compare algorithm versions. Answering a pair and changing the daily count are monitoring data, so they stay available while `news-rater.flags.management-writes` is false.
 
 ## Canary
 

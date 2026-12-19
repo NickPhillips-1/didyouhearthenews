@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
 import { defaultArticle, spectrumOrder } from '../../../bias-axis';
 import { BiasBarComponent } from '../../../bias-bar/bias-bar.component';
@@ -25,8 +25,6 @@ import {
   DECISION_LABELS,
   GROUPING_REASON_LABELS,
   LEAN_SOURCE_LABELS,
-  READ_ONLY_NOTE,
-  READ_ONLY_TITLE,
   REVIEW_REASON_LABELS,
   STORY_ORIGIN_LABELS,
   STORY_STATUS_LABELS,
@@ -40,12 +38,15 @@ import { CoverageBarComponent, CoverageMode } from '../shared/coverage-bar.compo
 import { errorStatus, exactTime, shortDate } from '../shared/format';
 import { formatCount, pluralize } from '../shared/plural';
 import { AgoPipe, ErrorStateComponent, ExactTimePipe, SkeletonComponent, StatusPillComponent } from '../shared/ui';
+import { ManagementLoadingHold } from '../shared/loading-hold';
 import { ManagementLiveService } from '../shell/management-live.service';
 import { ChangeDialogComponent } from './change-dialog.component';
 import { APPLIED_MESSAGE, UNDONE_MESSAGE, changeErrorSentence, changeRequest } from './story-change';
+import { StoryDevelopmentComponent } from './story-development.component';
 import { StoryEvidenceComponent } from './story-evidence.component';
 import { StoryLinkDirective, narrowStoriesLayout } from './story-link.directive';
 import { StoryPickerComponent } from './story-picker.component';
+import { reviewOf } from './stories-query';
 
 type Loaded = { ok: true; ref: string; value: ManagementStoryDetail } | { ok: false; ref: string; error: unknown };
 
@@ -59,10 +60,14 @@ const MEMBERSHIP_VALUES: Record<string, string> = {
 
 const STATE_ORDER: ManagementArticleState[] = ['GROUPED', 'PASTED', 'WAITING', 'REJECTED', 'NOT_PROCESSED'];
 
+type DetailTab = 'articles' | 'grouping' | 'preview' | 'history';
+
 interface HeaderView {
   headline: string;
   status: string;
   tone: Tone;
+  review: string;
+  reviewTone: Tone;
   storyId: string;
   origin: string;
   facts: string[];
@@ -85,6 +90,7 @@ interface ArticleView {
   reason: string;
   shared: string | null;
   decision: string | null;
+  score: string | null;
   actionId: number | null;
 }
 
@@ -145,8 +151,10 @@ function historyValues(change: ManagementChange): string | null {
     ErrorStateComponent,
     StoryEvidenceComponent,
     StoryPickerComponent,
+    StoryDevelopmentComponent,
     ChangeDialogComponent,
     StoryLinkDirective,
+    RouterLink,
     AgoPipe,
     ExactTimePipe,
   ],
@@ -160,16 +168,14 @@ export class StoryDetailComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   readonly live = inject(ManagementLiveService);
+  private readonly hold = inject(ManagementLoadingHold);
 
-  readonly readOnlyTitle = READ_ONLY_TITLE;
-  readonly readOnlyNote = READ_ONLY_NOTE;
   readonly loadFailed = "This story couldn't load.";
-  readonly noArticlesSelected = BLOCKED_REASON_LABELS.NO_ARTICLES_SELECTED;
-  readonly emptyHeadline = BLOCKED_REASON_LABELS.EMPTY_HEADLINE;
 
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   readonly ref = signal('');
+  readonly tab = signal<DetailTab>('articles');
   readonly detail = signal<ManagementStoryDetail | null>(null);
   readonly error = signal<unknown>(null);
   readonly notice = signal<string | null>(null);
@@ -177,10 +183,7 @@ export class StoryDetailComponent {
   readonly announcement = signal('');
   readonly coverageMode = signal<CoverageMode>('three');
   readonly selectedPublic = signal<number | null>(null);
-  readonly separating = signal<number[]>([]);
   readonly moving = signal<number | null>(null);
-  readonly addArticleId = signal('');
-  readonly newHeadline = signal('');
   readonly change = signal<ManagementChangeRequest | null>(null);
   readonly confirmUndo = signal<number | null>(null);
   readonly undoing = signal(false);
@@ -216,16 +219,7 @@ export class StoryDetailComponent {
     return {
       remove: !!actions?.canRemoveArticle,
       move: !!actions?.canMoveArticle,
-      separate: !!actions?.canSeparate,
     };
-  });
-
-  readonly blocked = computed(() => {
-    const codes = [...(this.detail()?.actions.blockedReasons ?? [])];
-    if (this.readOnly() && !codes.includes('READ_ONLY')) {
-      codes.unshift('READ_ONLY');
-    }
-    return [...new Set(codes)].map((code) => BLOCKED_REASON_LABELS[code]).filter((label): label is string => !!label);
   });
 
   readonly header = computed<HeaderView | null>(() => {
@@ -237,10 +231,13 @@ export class StoryDetailComponent {
     if (story.waitingCount > 0) {
       facts.push(`${formatCount(story.waitingCount)} waiting for review`);
     }
+    const review = reviewOf(story);
     return {
       headline: story.headline?.trim() || 'Untitled story',
       status: STORY_STATUS_LABELS[story.status] ?? 'Status not recorded',
       tone: STORY_STATUS_TONE[story.status] ?? 'muted',
+      review: review.label,
+      reviewTone: review.tone,
       storyId: story.storyId != null ? `Story ID ${story.storyId}` : 'Not published yet',
       origin: STORY_ORIGIN_LABELS[story.origin] ?? 'Origin not recorded',
       facts,
@@ -271,8 +268,9 @@ export class StoryDetailComponent {
       .join(' · ');
   });
 
-  readonly articleViews = computed<ArticleView[]>(() =>
-    (this.detail()?.articles ?? []).map((article, index) => {
+  readonly articleViews = computed<ArticleView[]>(() => {
+    const evidence = this.detail()?.evidence ?? null;
+    return (this.detail()?.articles ?? []).map((article, index) => {
       const reason = GROUPING_REASON_LABELS[article.reasonCode] ?? 'Not recorded';
       const shared = (article.sharedTerms ?? []).map((term) => term.trim()).filter((term) => term.length > 0);
       return {
@@ -301,10 +299,11 @@ export class StoryDetailComponent {
         decision: article.decision
           ? `${DECISION_LABELS[article.decision] ?? 'Not recorded'} · ${article.decidedAutomatically ? 'Automatic' : 'By an administrator'}`
           : null,
+        score: scoreLine(evidence, article.articleId),
         actionId: article.state === 'GROUPED' && article.articleId != null ? article.articleId : null,
       };
-    }),
-  );
+    });
+  });
 
   readonly suggestionViews = computed<SuggestionView[]>(() => {
     const detail = this.detail();
@@ -350,40 +349,40 @@ export class StoryDetailComponent {
       })),
   );
 
-  readonly addId = computed(() => {
-    const text = this.addArticleId().trim();
-    const id = Number(text);
-    return text && Number.isInteger(id) && id > 0 ? id : null;
-  });
-
-  readonly headlineText = computed(() => this.newHeadline().trim());
-  readonly headlineReady = computed(() => {
-    const text = this.headlineText();
-    return text.length > 0 && text !== this.detail()?.story.headline?.trim();
-  });
-
-  readonly separateHint = computed(() => {
-    const count = this.separating().length;
-    return count === 0 ? this.noArticlesSelected : `${pluralize(count, 'article')} selected`;
-  });
-
   constructor() {
     this.reload
       .pipe(
-        switchMap((ref) =>
-          this.api.managementStory(ref).pipe(
+        switchMap((ref) => {
+          const started = Date.now();
+          const show = this.detail() == null;
+          return this.api.managementStory(ref).pipe(
             map((value): Loaded => ({ ok: true, ref, value })),
             catchError((error: unknown) => of<Loaded>({ ok: false, ref, error })),
-          ),
-        ),
+            switchMap((result) => this.hold.hold(result, started, show)),
+          );
+        }),
         takeUntilDestroyed(),
       )
       .subscribe((result) => this.receive(result));
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => this.open(params.get('ref') ?? ''));
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const detail = params.get('detail');
+      this.tab.set(detail === 'grouping' || detail === 'preview' || detail === 'history' ? detail : 'articles');
+    });
     this.live.updates.pipe(takeUntilDestroyed()).subscribe((update) => {
       if (update.kind === 'refresh' || update.events.some((event) => this.concerns(event.storyRef))) {
         this.load();
       }
+    });
+  }
+
+  setTab(tab: DetailTab): void {
+    this.tab.set(tab);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { detail: tab === 'articles' ? null : tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 
@@ -393,37 +392,13 @@ export class StoryDetailComponent {
     }
   }
 
-  isSelected(articleId: number): boolean {
-    return this.separating().includes(articleId);
-  }
-
-  toggleSeparate(articleId: number, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    this.separating.update((ids) => (checked ? [...ids.filter((id) => id !== articleId), articleId] : ids.filter((id) => id !== articleId)));
-  }
-
   toggleMove(articleId: number, event: Event): void {
     this.moveOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     this.moving.update((current) => (current === articleId ? null : articleId));
   }
 
-  onAddInput(event: Event): void {
-    this.addArticleId.set((event.target as HTMLInputElement).value);
-  }
-
-  onHeadlineInput(event: Event): void {
-    this.newHeadline.set((event.target as HTMLInputElement).value);
-  }
-
   previewArticle(kind: 'ADD_ARTICLE' | 'REMOVE_ARTICLE', articleId: number, event: Event): void {
     this.openChange(kind, { articleId }, event);
-  }
-
-  previewAdd(event: Event): void {
-    const articleId = this.addId();
-    if (articleId !== null) {
-      this.openChange('ADD_ARTICLE', { articleId }, event);
-    }
   }
 
   previewMove(articleId: number, target: ManagementStoryRow): void {
@@ -431,22 +406,6 @@ export class StoryDetailComponent {
     this.moving.set(null);
     this.openChange('MOVE_ARTICLE', { articleId, targetStoryRef: target.ref });
     this.opener = opener;
-  }
-
-  previewCombine(target: ManagementStoryRow): void {
-    this.openChange('COMBINE_STORIES', { targetStoryRef: target.ref });
-  }
-
-  previewSeparate(event: Event): void {
-    if (this.separating().length > 0) {
-      this.openChange('SEPARATE_ARTICLES', { articleIds: [...this.separating()] }, event);
-    }
-  }
-
-  previewHeadline(event: Event): void {
-    if (this.headlineReady()) {
-      this.openChange('EDIT_HEADLINE', { headline: this.headlineText() }, event);
-    }
   }
 
   previewStatus(kind: 'PUBLISH_STORY' | 'HIDE_STORY', event: Event): void {
@@ -603,7 +562,6 @@ export class StoryDetailComponent {
         .filter((article) => article.state === 'GROUPED' && article.articleId != null)
         .map((article) => article.articleId as number),
     );
-    this.separating.update((ids) => ids.filter((id) => movable.has(id)));
     const moving = this.moving();
     if (moving !== null && !movable.has(moving)) {
       this.moving.set(null);
@@ -637,10 +595,28 @@ export class StoryDetailComponent {
   }
 
   private resetForms(): void {
-    this.addArticleId.set('');
-    this.newHeadline.set('');
-    this.separating.set([]);
     this.moving.set(null);
     this.confirmUndo.set(null);
   }
+}
+
+function scoreLine(
+  evidence: { technical: { decisions: { articleId: number | null; similarity: number | null; objectScore: number | null }[] } } | null,
+  articleId: number | null,
+): string | null {
+  if (articleId == null || !evidence) {
+    return null;
+  }
+  const decision = evidence.technical.decisions.find((item) => item.articleId === articleId);
+  if (!decision) {
+    return null;
+  }
+  const parts: string[] = [];
+  if (decision.similarity != null) {
+    parts.push(`Similarity ${decision.similarity.toFixed(2)}`);
+  }
+  if (decision.objectScore != null) {
+    parts.push(`Subject score ${decision.objectScore.toFixed(2)}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
 }

@@ -4,12 +4,21 @@ import {
   ManagementActivityType,
   ManagementArticleState,
   ManagementAttentionCode,
+  ManagementBaselineMethod,
+  ManagementBaselineMethodology,
+  ManagementBaselineVersion,
   ManagementBatchStatus,
   ManagementBlockedReason,
   ManagementBucket,
   ManagementChangeKind,
   ManagementChangeOrigin,
+  ManagementCoverageBasis,
   ManagementCoverageFilter,
+  ManagementCoverageGap,
+  ManagementCoverageMetric,
+  ManagementCoverageRange,
+  ManagementCoverageBase,
+  ManagementCoverageSourceSort,
   ManagementCoverageState,
   ManagementCoverageView,
   ManagementDataset,
@@ -29,20 +38,35 @@ import {
   ManagementMetricCode,
   ManagementMetricUnit,
   ManagementMonitorStatus,
+  ManagementOverviewMetric,
+  ManagementOverviewRange,
   ManagementProcessCode,
+  ManagementAvailabilityStatus,
+  ManagementHealthMetric,
+  ManagementHealthRange,
+  ManagementIncidentSeverity,
+  ManagementIncidentStatus,
+  ManagementOverallStatus,
   ManagementProcessStatus,
   ManagementRange,
   ManagementReviewAnswer,
   ManagementReviewCategory,
+  ManagementReviewPriority,
   ManagementReviewOutcome,
   ManagementReviewReason,
   ManagementReviewSideKind,
   ManagementRunStatus,
   ManagementSamplingMethod,
   ManagementSeverity,
+  ManagementSizeBinCode,
   ManagementSourceApproval,
   ManagementSourceHealth,
+  ManagementSourceHistoryMetric,
+  ManagementSourceHistoryRange,
   ManagementSourceTab,
+  ManagementStoryDevelopmentGap,
+  ManagementStoryDevelopmentMetric,
+  ManagementStoryDevelopmentRange,
   ManagementStoryFilter,
   ManagementStoryOrigin,
   ManagementStorySort,
@@ -61,7 +85,7 @@ import { isAre, joinList, nounFor, pluralize, wasWere } from './plural';
  * union or a value has no entry in ENUM_LABELS.
  */
 
-/** Restrained status colors. Never the only signal: every tone has an icon and a label. */
+/** Restrained status colors. The label still names the state. */
 export type Tone = 'ok' | 'info' | 'warn' | 'bad' | 'muted' | 'busy';
 
 export type ManagementLiveState = 'connecting' | 'live' | 'reconnecting' | 'offline' | 'paused';
@@ -127,26 +151,79 @@ export const COVERAGE_STATE_LABELS: Record<ManagementCoverageState, string> = {
 export const COVERAGE_VIEW_LABELS: Record<ManagementCoverageView, string> = {
   by_article: 'By article',
   by_source: 'By unique news source',
+  by_story: 'By story',
 };
 
 export const COVERAGE_VIEW_EXPLANATIONS: Record<ManagementCoverageView, string> = {
-  by_article: 'Counts every article. A news source with three articles counts three times.',
-  by_source: 'Counts each news source once, however many articles it published.',
+  by_article: 'Each article counts once, using its news source’s rating.',
+  by_source: 'Each news source counts once, however many articles it published.',
+  by_story: 'Each story counts equally, after its own article mix is calculated.',
+};
+
+export const COVERAGE_BASE_LABELS: Record<ManagementCoverageBase, string> = {
+  rated: 'Rated sources',
+  all: 'All articles',
 };
 
 export const COVERAGE_FILTER_LABELS: Record<ManagementCoverageFilter, string> = {
   all: 'All stories',
-  no_ratings: 'No ratings yet',
+  no_ratings: 'No rated sources',
   one_rated_source: 'One rated news source',
   comparable: 'Two or more rated news sources',
-  has_unrated: 'Has unrated news sources',
+  has_unrated: 'Has unrated sources',
+  one_category: 'One political category',
+  two_categories: 'Two political categories',
+  three_categories: 'Three political categories',
+  multiple_categories: 'Multiple political categories',
+  high_concentration: 'High source concentration',
+  front_page: 'Front page',
+};
+
+export const COVERAGE_GAP_LABELS: Record<ManagementCoverageGap, string> = {
+  no_ratings: 'No rated sources',
+  one_category: 'One political category',
+  two_categories: 'Two political categories',
+  three_categories: 'Three political categories',
+  has_unrated: 'Has unrated sources',
+  high_concentration: 'High source concentration',
+};
+
+export const COVERAGE_METRIC_LABELS: Record<ManagementCoverageMetric, string> = {
+  distribution: 'Political coverage',
+  volume: 'Article volume',
+  sources: 'Unique news sources',
+  completeness: 'Rating completeness',
+};
+
+export const COVERAGE_RANGE_LABELS: Record<ManagementCoverageRange, string> = {
+  '1d': '1D',
+  '1w': '1W',
+  '1m': '1M',
+  '3m': '3M',
+  '1y': '1Y',
+  all: 'All',
+};
+
+export const COVERAGE_BASIS_LABELS: Record<ManagementCoverageBasis, string> = {
+  recorded: 'As recorded',
+  current_ratings: "Today's ratings",
+};
+
+export const COVERAGE_SOURCE_SORT_LABELS: Record<ManagementCoverageSourceSort, string> = {
+  articles: 'Articles',
+  name: 'News source',
+  lean: 'Political category',
+  stories: 'Stories',
 };
 
 export const COVERAGE_SORT_LABELS: Record<NonNullable<ManagementCoverageQuery['sort']>, string> = {
   updated: 'Last updated',
-  articles: 'Most articles',
-  sources: 'Most news sources',
-  unrated: 'Most unrated',
+  articles: 'Articles',
+  sources: 'News sources',
+  unrated: 'Unrated articles',
+  headline: 'Headline',
+  rated: 'Rated articles',
+  categories: 'Political categories',
 };
 
 // Monitoring -----------------------------------------------------------------------------------
@@ -471,8 +548,79 @@ export const RANGE_LABELS: Record<ManagementRange, string> = {
   '7d': 'Last 7 days',
   '30d': 'Last 30 days',
   '90d': 'Last 90 days',
+  all: 'All',
   custom: 'Custom range',
 };
+
+export const BASELINE_METHOD_LABELS: Record<ManagementBaselineMethod, string> = {
+  ROLLING: 'Rolling baseline',
+  PREVIOUS: 'Previous period',
+  VERSION: 'Previous algorithm version',
+  BENCHMARK: 'Fixed test set',
+};
+
+export const BASELINE_METHODOLOGY_LABELS: Record<ManagementBaselineMethodology, string> = {
+  ROLLING_WINDOW: 'Pooled stored measurements',
+  PREVIOUS_PERIOD: 'The previous period of the same length',
+  VERSION_WINDOW: 'The previous algorithm version',
+  FROZEN_BENCHMARK: 'The fixed test set',
+};
+
+export const BASELINE_VERSION_LABELS: Record<ManagementBaselineVersion, string> = {
+  ONE: 'One algorithm version',
+  MIXED: 'More than one algorithm version',
+  NONE: 'No algorithm version recorded',
+};
+
+export const SIZE_BIN_LABELS: Record<ManagementSizeBinCode, string> = {
+  ONE: '1',
+  TWO_TO_THREE: '2–3',
+  FOUR_TO_FIVE: '4–5',
+  SIX_TO_TEN: '6–10',
+  ELEVEN_TO_TWENTY: '11–20',
+  TWENTY_ONE_PLUS: '21+',
+};
+
+export const NOT_ENOUGH_REVIEWED = 'Not enough reviewed data.';
+
+export const OVERVIEW_RANGE_LABELS: Record<ManagementOverviewRange, string> = {
+  '24h': '1D',
+  '7d': '1W',
+  '30d': '1M',
+  '90d': '3M',
+  '365d': '1Y',
+  all: 'ALL',
+};
+
+export const OVERVIEW_METRIC_LABELS: Record<ManagementOverviewMetric, string> = {
+  published_stories: 'Published stories',
+  published_articles: 'Published articles',
+  active_news_sources: 'Active news sources',
+  articles_collected: 'Articles collected',
+  political_coverage: 'Political coverage',
+};
+
+export const OVERVIEW_DRIFT_LABELS: Record<ManagementMonitorStatus, string> = {
+  NORMAL: 'Stable',
+  WORTH_CHECKING: 'Needs attention',
+  NEEDS_ATTENTION: 'Significant drift',
+  MORE_DATA_NEEDED: 'Not enough data',
+  NOT_AVAILABLE: 'Not enough data',
+};
+
+export const PIPELINE_STAGE_LABELS: Record<ManagementProcessCode | 'REVIEW', string> = {
+  COLLECTION: 'Collecting articles',
+  PROCESSING: 'Reading headlines',
+  EMBEDDING: 'Fingerprinting headlines',
+  GROUPING: 'Grouping related articles',
+  COVERAGE: 'Checking political coverage',
+  PUBLISHING: 'Publishing stories',
+  LIVE_UPDATES: 'Live updates',
+  DATABASE: 'Database',
+  REVIEW: 'Waiting for review',
+};
+
+export const CHECKING_HEALTH = 'Checking whether the news engine is working.';
 
 export const BUCKET_LABELS: Record<ManagementBucket, string> = {
   HOUR: 'Hourly',
@@ -588,6 +736,12 @@ export const ATTENTION_COPY: Record<ManagementAttentionCode, AttentionCopy> = {
     what: (n) => `${pluralize(n, 'unexpected change')} in algorithm performance ${n === 1 ? 'needs' : 'need'} a look.`,
     why: 'The way articles are grouped may be changing.',
     action: 'See what changed',
+  },
+  PUBLISHING_FAILING: {
+    title: 'Publishing failed',
+    what: () => 'Publishing stories to the website failed.',
+    why: 'New stories may not appear on the website.',
+    action: 'Check system health',
   },
 };
 
@@ -907,12 +1061,19 @@ export const SAMPLING_METHOD_LABELS: Record<ManagementSamplingMethod, string> = 
   POSSIBLE_MISSED_MATCH: 'Possible missed match',
 };
 
-export const EVALUATION_QUESTION = 'Are these articles reporting on the same event?';
+export const EVALUATION_QUESTION = 'Do these articles cover the same event?';
 
 export const EVALUATION_ANSWER_LABELS: Record<ManagementEvaluationAnswer, string> = {
-  SAME: 'Yes, same event',
-  DIFFERENT: 'No, different events',
-  NOT_SURE: "I'm not sure",
+  SAME: 'Same event',
+  DIFFERENT: 'Different events',
+  NOT_SURE: 'Unsure',
+  SKIP: 'Skip',
+};
+
+export const REVIEW_PRIORITY_LABELS: Record<ManagementReviewPriority, string> = {
+  HIGH: 'High',
+  MEDIUM: 'Medium',
+  LOW: 'Low',
 };
 
 export const BATCH_STATUS_LABELS: Record<ManagementBatchStatus, string> = {
@@ -926,30 +1087,37 @@ export const BATCH_STATUS_LABELS: Record<ManagementBatchStatus, string> = {
 export const SOURCE_APPROVAL_LABELS: Record<ManagementSourceApproval, string> = {
   APPROVED: 'Approved',
   WAITING: 'Waiting for approval',
+  REJECTED: 'Rejected',
 };
 
 export const SOURCE_HEALTH_LABELS: Record<ManagementSourceHealth, string> = {
-  WORKING: 'Working normally',
+  HEALTHY: 'Healthy',
   DELAYED: 'Delayed',
   FAILING: 'Failing',
   PAUSED: 'Paused',
-  NOT_COLLECTING: 'Not collecting',
+  NOT_CONFIGURED: 'Not configured',
+  NOT_ENOUGH_DATA: 'Not enough data',
 };
 
 export const SOURCE_HEALTH_TONE: Record<ManagementSourceHealth, Tone> = {
-  WORKING: 'ok',
+  HEALTHY: 'ok',
   DELAYED: 'warn',
   FAILING: 'bad',
   PAUSED: 'muted',
-  NOT_COLLECTING: 'muted',
+  NOT_CONFIGURED: 'muted',
+  NOT_ENOUGH_DATA: 'muted',
 };
 
 export const SOURCE_TAB_LABELS: Record<ManagementSourceTab, string> = {
-  all: 'All',
+  all: 'All sources',
   approved: 'Approved',
-  waiting: 'Waiting for approval',
-  disabled: 'Disabled',
+  collecting: 'Actively collecting',
+  issues: 'Collection issues',
+  waiting: 'Awaiting approval',
   unrated: 'Unrated',
+  paused: 'Paused',
+  disabled: 'Not collecting',
+  rejected: 'Rejected',
 };
 
 export const SOURCE_SORT_LABELS: Record<NonNullable<ManagementSourceQuery['sort']>, string> = {
@@ -957,6 +1125,7 @@ export const SOURCE_SORT_LABELS: Record<NonNullable<ManagementSourceQuery['sort'
   articles: 'Articles collected',
   published: 'Articles published',
   last_article: 'Last article received',
+  last_success: 'Last successful collection',
   health: 'Collection health',
 };
 
@@ -987,8 +1156,8 @@ export const PROCESS_LABELS: Record<ManagementProcessCode, string> = {
 
 export const PROCESS_EXPLANATIONS: Record<ManagementProcessCode, string> = {
   COLLECTION: 'Fetching new articles from each news source.',
-  PROCESSING: 'Reading each new headline so it can be grouped.',
-  EMBEDDING: 'Turning each headline into the word fingerprint used for grouping.',
+  PROCESSING: 'Reading each new headline during the grouping pass.',
+  EMBEDDING: 'Turning each headline into a fingerprint during the grouping pass.',
   GROUPING: 'Placing new articles into stories.',
   COVERAGE: 'Working out which perspectives cover each story.',
   PUBLISHING: 'Putting grouped stories on the website.',
@@ -1025,6 +1194,7 @@ export const ACTIVITY_CATEGORY_LABELS: Record<ManagementActivityCategory, string
   SOURCES: 'News source changes',
   ALGORITHM: 'Algorithm changes',
   ERRORS: 'Errors',
+  CONFIG: 'Configuration changes',
 };
 
 function actorOf(item: ManagementActivityItem): string {
@@ -1047,6 +1217,9 @@ function metricOf(item: ManagementActivityItem): string | null {
 export const ACTIVITY_SENTENCES: Record<ManagementActivityType, (item: ManagementActivityItem) => string> = {
   ARTICLES_COLLECTED: (item) => {
     const count = item.count;
+    if (typeof count === 'number' && Number.isFinite(count) && item.sources != null && item.sources > 1) {
+      return `${pluralize(count, 'article')} collected from ${pluralize(item.sources, 'news source')}.`;
+    }
     if (typeof count !== 'number' || !Number.isFinite(count)) {
       return `New articles from ${sourceOf(item)} were collected.`;
     }
@@ -1058,9 +1231,22 @@ export const ACTIVITY_SENTENCES: Record<ManagementActivityType, (item: Managemen
     item.storyHeadline
       ? `A new story started from ${sourceOf(item)}: ${item.storyHeadline}`
       : `A new story started from ${sourceOf(item)}.`,
-  ARTICLE_JOINED: (item) => `A new article from ${sourceOf(item)} was added to an existing story.`,
+  ARTICLE_JOINED: (item) => {
+    if (typeof item.count === 'number' && item.count > 1) {
+      if (item.sources != null && item.sources > 1) {
+        return `${pluralize(item.count, 'article')} from ${pluralize(item.sources, 'news source')} were added to an existing story.`;
+      }
+      return item.sourceName
+        ? `${pluralize(item.count, 'article')} from ${item.sourceName} were added to an existing story.`
+        : `${pluralize(item.count, 'article')} were added to an existing story.`;
+    }
+    return `A new article from ${sourceOf(item)} was added to an existing story.`;
+  },
   DUPLICATE_JOINED: (item) => `A repeated headline from ${sourceOf(item)} was added to a story.`,
-  ARTICLE_HELD: () => 'A new article is waiting for review.',
+  ARTICLE_HELD: (item) =>
+    typeof item.count === 'number' && item.count > 1
+      ? `${pluralize(item.count, 'article')} are waiting for review.`
+      : 'A new article is waiting for review.',
   ARTICLE_APPROVED: (item) => `${actorOf(item)} approved an article for a story.`,
   ARTICLE_REJECTED: (item) => `${actorOf(item)} left an article out of a story.`,
   STORIES_COMBINED: () => 'Two stories were combined.',
@@ -1074,7 +1260,24 @@ export const ACTIVITY_SENTENCES: Record<ManagementActivityType, (item: Managemen
   STORY_HIDDEN: (item) => `${actorOf(item)} hid a story.`,
   STORY_SHOWN: (item) => `${actorOf(item)} published a story again.`,
   LEAN_CHANGED: (item) => `${actorOf(item)} changed the political leaning of ${sourceOf(item)}.`,
-  SOURCE_APPROVAL_CHANGED: (item) => `Approval changed for ${sourceOf(item)}.`,
+  SOURCE_APPROVAL_CHANGED: (item) => {
+    const name = sourceOf(item);
+    if (item.updatedValue === 'PAUSED') {
+      return `Collection paused for ${name}. Existing articles stay on the website.`;
+    }
+    if (item.updatedValue === 'RESUMED') {
+      return `Collection resumed for ${name}.`;
+    }
+    if (item.updatedValue === 'REJECTED') {
+      return `${name} was rejected. Existing articles stay on the website.`;
+    }
+    if (item.updatedValue === 'APPROVED' && item.previousValue !== 'APPROVED') {
+      return `${name} was approved.`;
+    }
+    return `Approval changed for ${name}.`;
+  },
+  SOURCE_REGISTERED: (item) => `${sourceOf(item)} was added and is waiting for approval.`,
+  SOURCE_EDITED: (item) => `${sourceOf(item)} was edited.`,
   ALGORITHM_CHANGED: () => 'A new version of the grouping algorithm started.',
   PERFORMANCE_ALERT: (item) => {
     const metric = metricOf(item);
@@ -1084,6 +1287,9 @@ export const ACTIVITY_SENTENCES: Record<ManagementActivityType, (item: Managemen
     const metric = metricOf(item);
     return metric ? `${metric} is back to normal.` : 'A change in algorithm performance is back to normal.';
   },
+  EVALUATION_RECORDED: () => 'A review answer was recorded.',
+  JOB_FAILED: (item) => `${sourceOf(item, 'A task')} failed.`,
+  CONFIG_CHANGED: () => 'A configuration setting changed.',
 };
 
 function formatNew(count: number): string {
@@ -1140,12 +1346,151 @@ export function countPhrase(count: number, one: string, many?: string): string {
  * Every union in the Management contract, by its name in models.ts. copy.spec.ts reads models.ts and
  * checks that each union is listed here with an entry for every value.
  */
+export const ACTIVITY_FOCUS_LABELS = {
+  ALL: 'All activity',
+  IMPORTANT: 'Important',
+  MANUAL: 'Manual',
+  ERRORS: 'Errors',
+  STORIES: 'Stories updated',
+  ARTICLES: 'Articles added',
+} as const;
+
+export const ACTIVITY_SEVERITY_LABELS = {
+  ERROR: 'Error',
+  WARNING: 'Warning',
+} as const;
+
+export const ACTIVITY_METRIC_LABELS = {
+  AUTOMATIC: 'Automatic events',
+  MANUAL: 'Manual events',
+  ARTICLES: 'Articles collected',
+  STORIES: 'Stories updated',
+  CORRECTIONS: 'Corrections',
+  ERRORS: 'Errors',
+} as const;
+
+export const ACTIVITY_RANGE_LABELS = {
+  '1h': '1H',
+  '24h': '24H',
+  '7d': '7D',
+  '30d': '30D',
+  all: 'All',
+} as const;
+
+export const ACTIVITY_BUCKET_LABELS = {
+  FIVE_MINUTES: '5 minutes',
+  HOUR: 'Hour',
+  DAY: 'Day',
+  WEEK: 'Week',
+} as const;
+
+export const ACTIVITY_TRACE_LABELS = {
+  DISCOVERED: 'Article discovered',
+  COLLECTED: 'Article collected',
+  PROCESSED: 'Article processed',
+  EMBEDDING: 'Embedding generated',
+  GROUPED: 'Grouping decision made',
+  COVERAGE: 'Political coverage recalculated',
+  REVIEWED: 'Human review recorded',
+  PUBLISHED: 'Story published',
+} as const;
+
+export const SOURCE_HISTORY_METRIC_LABELS: Record<ManagementSourceHistoryMetric, string> = {
+  articles_collected: 'Articles collected',
+  articles_published: 'Articles published',
+  success_rate: 'Successful collections',
+  failed_attempts: 'Failed attempts',
+  active_sources: 'Active news sources',
+};
+
+export const SOURCE_HISTORY_RANGE_LABELS: Record<ManagementSourceHistoryRange, string> = {
+  '1D': '1 day',
+  '1W': '1 week',
+  '1M': '1 month',
+  '3M': '3 months',
+  '1Y': '1 year',
+  ALL: 'All history',
+};
+
+export const STORY_DEVELOPMENT_METRIC_LABELS: Record<ManagementStoryDevelopmentMetric, string> = {
+  articles: 'Articles added',
+  sources: 'Unique news sources',
+  coverage: 'Political coverage',
+  confidence: 'Grouping confidence',
+};
+
+export const STORY_DEVELOPMENT_RANGE_LABELS: Record<ManagementStoryDevelopmentRange, string> = {
+  '1h': '1H',
+  '24h': '24H',
+  '7d': '7D',
+  all: 'ALL',
+};
+
+export const OVERALL_STATUS_LABELS: Record<ManagementOverallStatus, string> = {
+  OPERATIONAL: 'All systems operational',
+  DEGRADED: 'Service degradation',
+  PARTIAL_OUTAGE: 'Partial outage',
+  MAJOR_OUTAGE: 'Major outage',
+  UNKNOWN: 'Status unknown',
+};
+
+export const INCIDENT_STATUS_LABELS: Record<ManagementIncidentStatus, string> = {
+  INVESTIGATING: 'Investigating',
+  IDENTIFIED: 'Identified',
+  MONITORING: 'Monitoring recovery',
+  RESOLVED: 'Resolved',
+};
+
+export const INCIDENT_SEVERITY_LABELS: Record<ManagementIncidentSeverity, string> = {
+  CRITICAL: 'Critical',
+  WARNING: 'Warning',
+};
+
+export const HEALTH_METRIC_LABELS: Record<ManagementHealthMetric, string> = {
+  succeeded: 'Successful tasks',
+  failed: 'Failed tasks',
+  throughput: 'Processing throughput',
+  pending: 'Pending tasks',
+  error_rate: 'Error rate',
+  latency: 'Processing latency',
+  e2e: 'End-to-end time',
+  availability: 'Service availability',
+};
+
+export const HEALTH_RANGE_LABELS: Record<ManagementHealthRange, string> = {
+  '1h': '1H',
+  '24h': '24H',
+  '7d': '7D',
+  '30d': '30D',
+  '90d': '90D',
+  all: 'ALL',
+};
+
+export const AVAILABILITY_STATUS_LABELS: Record<ManagementAvailabilityStatus, string> = {
+  HEALTHY: 'Healthy',
+  DEGRADED: 'Degraded',
+  FAILED: 'Failed',
+  UNKNOWN: 'Not monitored',
+};
+
+export const STORY_DEVELOPMENT_GAP_LABELS: Record<ManagementStoryDevelopmentGap, string> = {
+  NO_HISTORY: 'No recorded history for this yet.',
+  NO_CONFIDENCE: 'The grouping step does not store a confidence score.',
+  NONE_IN_RANGE: 'Nothing was recorded in this range.',
+};
+
 export const ENUM_LABELS = {
   ManagementLean: LEAN_LABELS,
   ManagementLeanSource: LEAN_SOURCE_LABELS,
   ManagementCoverageState: COVERAGE_STATE_LABELS,
   ManagementCoverageView: COVERAGE_VIEW_LABELS,
+  ManagementCoverageBase: COVERAGE_BASE_LABELS,
   ManagementCoverageFilter: COVERAGE_FILTER_LABELS,
+  ManagementCoverageGap: COVERAGE_GAP_LABELS,
+  ManagementCoverageMetric: COVERAGE_METRIC_LABELS,
+  ManagementCoverageRange: COVERAGE_RANGE_LABELS,
+  ManagementCoverageBasis: COVERAGE_BASIS_LABELS,
+  ManagementCoverageSourceSort: COVERAGE_SOURCE_SORT_LABELS,
   ManagementMonitorStatus: MONITOR_STATUS_LABELS,
   ManagementMetricCategory: METRIC_CATEGORY_LABELS,
   ManagementMetricUnit: METRIC_UNIT_LABELS,
@@ -1170,6 +1515,7 @@ export const ENUM_LABELS = {
   ManagementChangeOrigin: CHANGE_ORIGIN_LABELS,
   ManagementBlockedReason: BLOCKED_REASON_LABELS,
   ManagementReviewCategory: REVIEW_CATEGORY_LABELS,
+  ManagementReviewPriority: REVIEW_PRIORITY_LABELS,
   ManagementReviewReason: REVIEW_REASON_LABELS,
   ManagementReviewAnswer: REVIEW_ANSWER_LABELS,
   ManagementReviewOutcome: REVIEW_OUTCOME_LABELS,
@@ -1178,15 +1524,38 @@ export const ENUM_LABELS = {
   ManagementEvaluationAnswer: EVALUATION_ANSWER_LABELS,
   ManagementBatchStatus: BATCH_STATUS_LABELS,
   ManagementDataset: DATASET_LABELS,
+  ManagementBaselineMethod: BASELINE_METHOD_LABELS,
+  ManagementBaselineMethodology: BASELINE_METHODOLOGY_LABELS,
+  ManagementBaselineVersion: BASELINE_VERSION_LABELS,
+  ManagementSizeBinCode: SIZE_BIN_LABELS,
   ManagementRange: RANGE_LABELS,
+  ManagementOverviewRange: OVERVIEW_RANGE_LABELS,
+  ManagementOverviewMetric: OVERVIEW_METRIC_LABELS,
   ManagementBucket: BUCKET_LABELS,
   ManagementFactorCode: FACTOR_SENTENCES,
   ManagementSourceApproval: SOURCE_APPROVAL_LABELS,
   ManagementSourceHealth: SOURCE_HEALTH_LABELS,
   ManagementSourceTab: SOURCE_TAB_LABELS,
+  ManagementSourceHistoryMetric: SOURCE_HISTORY_METRIC_LABELS,
+  ManagementSourceHistoryRange: SOURCE_HISTORY_RANGE_LABELS,
+  ManagementStoryDevelopmentMetric: STORY_DEVELOPMENT_METRIC_LABELS,
+  ManagementStoryDevelopmentRange: STORY_DEVELOPMENT_RANGE_LABELS,
+  ManagementStoryDevelopmentGap: STORY_DEVELOPMENT_GAP_LABELS,
   ManagementRunStatus: RUN_STATUS_LABELS,
   ManagementProcessCode: PROCESS_LABELS,
   ManagementProcessStatus: PROCESS_STATUS_LABELS,
+  ManagementOverallStatus: OVERALL_STATUS_LABELS,
+  ManagementIncidentStatus: INCIDENT_STATUS_LABELS,
+  ManagementIncidentSeverity: INCIDENT_SEVERITY_LABELS,
+  ManagementHealthMetric: HEALTH_METRIC_LABELS,
+  ManagementHealthRange: HEALTH_RANGE_LABELS,
+  ManagementAvailabilityStatus: AVAILABILITY_STATUS_LABELS,
   ManagementActivityType: ACTIVITY_SENTENCES,
   ManagementActivityCategory: ACTIVITY_CATEGORY_LABELS,
+  ManagementActivityFocus: ACTIVITY_FOCUS_LABELS,
+  ManagementActivitySeverity: ACTIVITY_SEVERITY_LABELS,
+  ManagementActivityMetric: ACTIVITY_METRIC_LABELS,
+  ManagementActivityRange: ACTIVITY_RANGE_LABELS,
+  ManagementActivityBucket: ACTIVITY_BUCKET_LABELS,
+  ManagementActivityTraceCode: ACTIVITY_TRACE_LABELS,
 } as const;

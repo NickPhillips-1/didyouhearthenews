@@ -1,61 +1,303 @@
-<div class="mgmt-page">
-  <app-mgmt-page-header title="System health" description="Check whether article collection, grouping, and publishing are working properly." />
+<div class="mgmt-page hl-page">
+  <app-mgmt-page-header title="System health" description="See whether collection, grouping, and publishing are keeping up.">
+    <button type="button" class="m-button m-button--small" (click)="runCheck()">
+      {{ confirming() === 'check' ? 'Confirm health check' : 'Run health check' }}
+    </button>
+  </app-mgmt-page-header>
 
   @if (error() && !health()) {
     <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
   } @else if (loading() && !health()) {
-    <app-mgmt-skeleton [rows]="8" />
+    <app-mgmt-skeleton layout="overview" [rows]="4" />
   } @else {
-    @if (health()?.asOf; as asOf) {
-      <p class="m-small m-muted">
-        Checked
-        <time [attr.datetime]="asOf" [attr.title]="asOf | exactTime">{{ asOf | ago: live.now() }}</time>
-      </p>
+    @if (health()?.summary; as summary) {
+      <section class="hl-kpis" aria-label="Service counts">
+        <div class="hl-kpi" data-tone="ok">
+          <span class="hl-kpi-label">Healthy services</span>
+          <span class="hl-kpi-value">{{ summary.healthy }}</span>
+        </div>
+        <div class="hl-kpi" [attr.data-tone]="summary.degraded > 0 ? 'info' : null">
+          <span class="hl-kpi-label">Delayed services</span>
+          <span class="hl-kpi-value">{{ summary.degraded }}</span>
+        </div>
+        <div class="hl-kpi" [attr.data-tone]="summary.failed > 0 ? 'bad' : null">
+          <span class="hl-kpi-label">Failed services</span>
+          <span class="hl-kpi-value">{{ summary.failed }}</span>
+        </div>
+        <div class="hl-kpi">
+          <span class="hl-kpi-label">Unknown</span>
+          <span class="hl-kpi-value">{{ summary.unknown }}</span>
+        </div>
+      </section>
     }
-    <ul class="hl-list">
-      @for (row of rows(); track row.code) {
-        <li class="hl-row">
-          <div class="hl-head">
-            <h2 class="m-subtitle">{{ row.label }}</h2>
-            <app-mgmt-status [label]="row.status" [tone]="row.tone" />
-          </div>
-          <p class="m-small m-muted">{{ row.explanation }}</p>
-          <dl class="hl-facts">
-            <div>
-              <dt>Last successful update</dt>
-              <dd>
-                @if (row.updated) {
-                  <time [attr.datetime]="row.updated" [attr.title]="row.updated | exactTime">{{ row.updated | ago: live.now() }}</time>
-                } @else {
-                  Not recorded
+
+    <section class="hl-panel-card hl-status" [attr.data-tone]="banner().tone" aria-live="polite">
+      <div class="hl-status-main">
+        <span class="hl-status-icon" aria-hidden="true">
+          @if (banner().tone === 'ok') {
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg>
+          } @else {
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><circle cx="12" cy="16.2" r="0.8" fill="currentColor" stroke="none" /></svg>
+          }
+        </span>
+        <div>
+          <p class="hl-banner">{{ banner().label }}</p>
+          <p class="hl-reason">{{ banner().reason }}</p>
+        </div>
+      </div>
+      <app-mgmt-status [label]="live.label()" [tone]="live.state() === 'live' ? 'ok' : live.state() === 'offline' ? 'bad' : 'muted'" />
+    </section>
+
+    <section class="hl-panel-card" aria-labelledby="hl-pipeline">
+      <h2 class="hl-panel-title" id="hl-pipeline">News processing pipeline</h2>
+      <ol class="hl-pipe">
+        @for (stage of pipeline(); track stage.code; let last = $last) {
+          <li class="hl-stage" [attr.data-tone]="stage.tone">
+            <span class="hl-stage-icon" aria-hidden="true">
+              @if (stage.tone === 'ok' || stage.tone === 'busy') {
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg>
+              } @else if (stage.tone === 'info' || stage.tone === 'bad') {
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><circle cx="12" cy="16.2" r="0.8" fill="currentColor" stroke="none" /></svg>
+              } @else {
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.6 9.4a2.4 2.4 0 1 1 3.5 2.1c-.7.4-1.1.9-1.1 1.7" /><circle cx="12" cy="16.2" r="0.8" fill="currentColor" stroke="none" /></svg>
+              }
+            </span>
+            <div class="hl-stage-copy">
+              <p class="hl-stage-name">{{ stage.label }}</p>
+              <p class="hl-stage-detail">{{ stage.detail }}</p>
+            </div>
+            <app-mgmt-status [label]="stage.status" [tone]="stage.tone" />
+            @if (!last) {
+              <span class="hl-stage-arrow" aria-hidden="true"></span>
+            }
+          </li>
+        }
+      </ol>
+    </section>
+
+    <section class="hl-panel-card hl-history" aria-labelledby="hl-history">
+      <div class="hl-panel-head">
+        <div>
+          <h2 class="hl-panel-title" id="hl-history">{{ chartTitle() }}</h2>
+          <p class="hl-chart-kicker">{{ chartKicker() }}</p>
+          <p class="hl-hero">{{ hero() }}</p>
+        </div>
+        <div class="hl-chart-tools">
+          <label class="hl-pick">
+            <span class="sr-only">Service</span>
+            <select class="m-select" (change)="setChartService($any($event.target).value)">
+              @for (code of services; track code) {
+                <option [value]="code" [selected]="chartService() === code">{{ serviceLabel(code) }}</option>
+              }
+            </select>
+          </label>
+          <label class="hl-pick">
+            <span class="sr-only">Chart metric</span>
+            <select class="m-select" (change)="setMetric($any($event.target).value)">
+              @for (item of metrics; track item) {
+                <option [value]="item" [selected]="metric() === item">{{ metricLabel[item] }}</option>
+              }
+            </select>
+          </label>
+          <button type="button" class="hl-icon-btn" aria-label="Export processing history" [disabled]="!series()" (click)="exportChart()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 18h14" /></svg>
+          </button>
+        </div>
+      </div>
+      @if (seriesError() && (!series() || seriesPending())) {
+        <app-mgmt-error title="History couldn't load." [error]="seriesError()" (retry)="loadHistory(true)" />
+      } @else if (!series() || seriesPending()) {
+        <app-mgmt-skeleton layout="chart" />
+      } @else if (series(); as chart) {
+        <app-mgmt-trend-chart
+          [points]="chart.points"
+          [comparison]="chart.previous"
+          [unit]="chart.unit"
+          [label]="chartTitle()"
+          [bucket]="chart.bucket"
+          [hero]="true"
+          [fill]="false"
+          [axes]="true"
+          [tall]="true"
+          [inspectable]="false"
+          tone="none"
+        />
+        @if (chart.note) {
+          <p class="m-small m-muted">{{ chart.note }}</p>
+        }
+      }
+      <div class="hl-ranges" role="tablist" aria-label="Time range">
+        @for (item of ranges; track item) {
+          <button type="button" class="hl-range" role="tab" [attr.aria-selected]="range() === item" [class.is-on]="range() === item" (click)="setRange(item)">{{ rangeLabel[item] }}</button>
+        }
+      </div>
+    </section>
+
+    <section class="hl-panel-card" aria-labelledby="hl-availability">
+      <h2 class="hl-panel-title" id="hl-availability">Service availability</h2>
+      <p class="hl-chart-kicker">{{ availability()?.rangeLabel || 'Last 14 days' }}</p>
+      @if (availabilityError()) {
+        <p class="m-small m-muted">Availability history couldn't load.</p>
+      } @else if (!availability()) {
+        <app-mgmt-skeleton layout="list" [rows]="3" />
+      } @else if (availabilityRows().length === 0) {
+        <p class="m-small m-muted">No status history has been stored.</p>
+      } @else {
+        <ul class="hl-bars">
+          @for (service of availabilityRows(); track service.service) {
+            <li>
+              <p class="hl-bar-name">{{ serviceLabel(service.service) }}</p>
+              <div class="hl-blocks" role="img" [attr.aria-label]="serviceLabel(service.service) + ' status history'">
+                @for (block of service.intervals; track block.start) {
+                  <span class="hl-block" [attr.data-status]="block.status" [attr.title]="intervalTitle(service.service, block)"></span>
                 }
-              </dd>
-            </div>
-            <div>
-              <dt>Completed tasks</dt>
-              <dd>{{ row.completed }}</dd>
-            </div>
-            <div>
-              <dt>Failed tasks</dt>
-              <dd>{{ row.failed }}</dd>
-            </div>
-            <div>
-              <dt>Items waiting</dt>
-              <dd>{{ row.waiting }}</dd>
-            </div>
-            <div>
-              <dt>Average time</dt>
-              <dd>{{ row.average }}</dd>
-            </div>
+              </div>
+            </li>
+          }
+        </ul>
+        <p class="hl-legend">
+          <span><i class="hl-dot" data-status="HEALTHY"></i> Healthy</span>
+          <span><i class="hl-dot" data-status="DEGRADED"></i> Degraded</span>
+          <span><i class="hl-dot" data-status="FAILED"></i> Failed</span>
+        </p>
+      }
+    </section>
+
+    <section class="hl-panel-card" aria-labelledby="hl-services">
+      <h2 class="hl-panel-title" id="hl-services">Service health</h2>
+      <div class="m-table-wrap">
+        <table class="m-table">
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th class="m-num">Completed</th>
+              <th class="m-num">Failed</th>
+              <th>Waiting</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of shown(); track row.code) {
+              <tr [class.is-blocked]="row.blocked">
+                <th scope="row">
+                  <button type="button" class="hl-name" (click)="select(row.code)">{{ row.label }}</button>
+                </th>
+                <td class="m-num">{{ row.completed }}</td>
+                <td class="m-num">{{ row.failed }}</td>
+                <td>{{ row.waiting }}</td>
+                <td><app-mgmt-status [label]="row.status" [tone]="row.tone" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (selectedRow(); as row) {
+    <button type="button" class="hl-scrim" [class.is-open]="drawerOpen()" [class.is-closing]="closing()" aria-label="Dismiss service panel" (click)="close()"></button>
+    <aside class="hl-drawer" [class.is-open]="drawerOpen()" [class.is-closing]="closing()" role="dialog" aria-labelledby="hl-panel-title">
+      <button type="button" class="hl-close m-button m-button--quiet" aria-label="Close" (click)="close()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <div class="hl-drawer-body">
+      <header class="hl-drawer-head">
+        <p class="hl-kicker">Service</p>
+        <div class="hl-drawer-title">
+          <h2 id="hl-panel-title">{{ row.label }}</h2>
+          <app-mgmt-status [label]="row.status" [tone]="row.tone" />
+        </div>
+      </header>
+      <p class="hl-drawer-lead">{{ row.explanation }}</p>
+      <p class="m-small m-muted">{{ row.failed }} failed tasks · {{ row.errorSummary }}</p>
+      @if (row.oldest) {
+        <p class="m-small m-muted">Oldest waiting item {{ row.oldest }}</p>
+      }
+      @if (actionMessage()) {
+        <p class="m-small">{{ actionMessage() }}</p>
+      }
+      @if (actionError()) {
+        <p class="m-small">{{ actionError() }}</p>
+      }
+      <div class="hl-tabs" role="tablist" aria-label="Service details">
+        <button type="button" class="m-chip" role="tab" [attr.aria-selected]="tab() === 'overview'" (click)="tab.set('overview')">Overview</button>
+        <button type="button" class="m-chip" role="tab" [attr.aria-selected]="tab() === 'jobs'" (click)="tab.set('jobs')">Recent jobs</button>
+        <button type="button" class="m-chip" role="tab" [attr.aria-selected]="tab() === 'errors'" (click)="tab.set('errors')">Errors</button>
+        <button type="button" class="m-chip" role="tab" [attr.aria-selected]="tab() === 'performance'" (click)="tab.set('performance')">Performance</button>
+        <button type="button" class="m-chip" role="tab" [attr.aria-selected]="tab() === 'dependencies'" (click)="tab.set('dependencies')">Dependencies</button>
+      </div>
+      @switch (tab()) {
+        @case ('overview') {
+          <dl class="hl-facts">
+            <div><dt>Completed</dt><dd>{{ row.completed }}</dd></div>
+            <div><dt>Failed</dt><dd>{{ row.failed }}</dd></div>
+            <div><dt>Pending</dt><dd>{{ row.waiting }}</dd></div>
+            <div><dt>In progress</dt><dd>{{ row.inProgress ?? 'Not tracked' }}</dd></div>
+            <div><dt>Error rate</dt><dd>{{ row.errorRate }}</dd></div>
+            <div><dt>Duration</dt><dd>{{ row.duration }}</dd></div>
           </dl>
-          <p class="m-small">{{ row.errorSummary }}</p>
-          @if (row.errors.length > 0 || row.technical) {
+          <div class="hl-actions">
+            <button type="button" class="m-button m-button--small" (click)="showOnChart(row)">Show on the chart</button>
+            @if (row.code === 'COLLECTION' || row.code === 'GROUPING') {
+              <button type="button" class="m-button m-button--small" [disabled]="live.readOnly() !== false" (click)="retry(row)">
+                {{ confirming() === 'retry' ? 'Confirm retry' : 'Retry failed job' }}
+              </button>
+            }
+          </div>
+          @if (confirming() === 'retry') {
+            <p class="m-small">This runs the existing job again. It will not start a second copy while one is already running.</p>
+          }
+        }
+        @case ('jobs') {
+          @if (detail()?.jobsNote) {
+            <p class="m-small m-muted">{{ detail()!.jobsNote }}</p>
+          }
+          @if (!detail()) {
+            <app-mgmt-skeleton layout="list" [rows]="3" />
+          } @else if (detail()!.jobs.length === 0) {
+            <p class="m-small m-muted">No jobs are recorded for this step.</p>
+          } @else {
+            <ul class="hl-jobs">
+              @for (job of detail()!.jobs; track job.id) {
+                <li class="hl-job">
+                  <div class="hl-job-main">
+                    <app-mgmt-status [label]="jobLabel(job.status)" [tone]="jobTone(job.status)" />
+                    @if (job.startedAt) {
+                      <time [attr.datetime]="job.startedAt" [attr.title]="job.startedAt | exactTime">{{ job.startedAt | ago: live.now() }}</time>
+                    }
+                    @if (job.durationMs != null) {
+                      <span class="m-muted">{{ ms(job.durationMs) }}</span>
+                    }
+                  </div>
+                  <div class="hl-job-side">
+                    @if (job.attempts != null) {
+                      <span class="m-small m-muted">{{ job.attempts }} {{ job.attempts === 1 ? 'attempt' : 'attempts' }}</span>
+                    }
+                    <button type="button" class="m-button m-button--small m-button--quiet" (click)="copy(job.id)">
+                      {{ copied() === job.id ? 'Copied' : 'Copy id' }}
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        }
+        @case ('errors') {
+          @if (row.errors.length === 0) {
+            <p class="m-small">No recent errors.</p>
+          } @else {
+            <ul class="hl-jobs">
+              @for (problem of row.errors; track problem.at) {
+                <li class="hl-job">
+                  <div class="hl-job-main">
+                    <p>{{ problem.summary }}</p>
+                    <p class="m-small m-muted"><time [attr.datetime]="problem.at">{{ problem.at | ago: live.now() }}</time></p>
+                  </div>
+                </li>
+              }
+            </ul>
             <app-mgmt-technical>
               @for (problem of row.errors; track problem.at) {
-                <p class="m-small">
-                  <time [attr.datetime]="problem.at" [attr.title]="problem.at | exactTime">{{ problem.at | ago: live.now() }}</time>
-                  · {{ problem.summary }}
-                </p>
                 @if (problem.technical) {
                   <pre class="m-code">{{ problem.technical }}</pre>
                 }
@@ -65,8 +307,40 @@
               }
             </app-mgmt-technical>
           }
-        </li>
+        }
+        @case ('performance') {
+          <dl class="hl-facts">
+            <div><dt>Duration</dt><dd>{{ row.duration }}</dd></div>
+            <div><dt>Error rate</dt><dd>{{ row.errorRate }}</dd></div>
+            <div><dt>Completed</dt><dd>{{ row.completed }}</dd></div>
+            <div><dt>Failed</dt><dd>{{ row.failed }}</dd></div>
+          </dl>
+          <button type="button" class="m-button m-button--small" (click)="showOnChart(row)">Chart this service</button>
+        }
+        @case ('dependencies') {
+          @if (!detail()) {
+            <app-mgmt-skeleton layout="list" [rows]="3" />
+          } @else {
+            @if (detail()!.configuration) {
+              <p>{{ detail()!.configuration }}</p>
+            }
+            @if (detail()!.version) {
+              <p class="m-small m-muted">Version {{ detail()!.version }}</p>
+            }
+            <dl class="hl-facts">
+              <div>
+                <dt>Depends on</dt>
+                <dd>{{ labels(detail()!.upstream) }}</dd>
+              </div>
+              <div>
+                <dt>Used by</dt>
+                <dd>{{ labels(detail()!.downstream) }}</dd>
+              </div>
+            </dl>
+          }
+        }
       }
-    </ul>
+      </div>
+    </aside>
   }
 </div>

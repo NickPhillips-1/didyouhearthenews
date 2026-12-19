@@ -9,6 +9,8 @@ import java.util.List;
  * are 0 when trackedTotal is 0, so the UI shows the no-ratings state instead of printing them.
  * fiveWay and fiveWayBySource list LEFT, LEAN_LEFT, CENTER, LEAN_RIGHT, RIGHT in that order.
  * state is NO_RATINGS, ONE_RATED_SOURCE, or COMPARABLE.
+ * precise and preciseBySource are the same counts as precise percents. They do not hand a remainder
+ * to one side. The integer percents on threeWay stay the public bar.
  */
 public record ManagementCoverageDto(
         BiasDistributionDto threeWay,
@@ -22,6 +24,8 @@ public record ManagementCoverageDto(
         int ratedSources,
         int unratedSources,
         List<String> unratedSourceNames,
-        String state
+        String state,
+        ManagementCoveragePreciseDto precise,
+        ManagementCoveragePreciseDto preciseBySource
 ) {
 }

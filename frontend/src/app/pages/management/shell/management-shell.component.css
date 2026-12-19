@@ -1,8 +1,10 @@
 /* The shell is unencapsulated so the shared Management styles reach every page. Every rule is scoped by .mgmt. */
 
 .mgmt {
+  --mgmt-bar: calc(0.75rem + 2rem);
   display: grid;
   grid-template-columns: 14.5rem minmax(0, 1fr);
+  grid-template-rows: var(--mgmt-bar) minmax(0, 1fr);
   min-height: 100vh;
   background: var(--color-bg-page);
   color: var(--color-text);
@@ -31,9 +33,27 @@
   top: 0.75rem;
 }
 
+.mgmt-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: var(--mgmt-bar);
+  padding: 0.75rem 1.25rem 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-page);
+}
+
 .mgmt-rail {
   position: sticky;
   top: 0;
+  z-index: 25;
+  grid-column: 1;
+  grid-row: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -43,6 +63,7 @@
   overflow-y: auto;
   border-right: 1px solid var(--color-border);
   background: var(--color-bg-page);
+  align-self: start;
 }
 
 .mgmt-rail-head {
@@ -52,10 +73,17 @@
   min-height: 2rem;
 }
 
+.mgmt-logo {
+  display: inline-flex;
+  padding: 0.25rem;
+  border-radius: var(--m-radius);
+  color: inherit;
+  line-height: 0;
+}
+
 .mgmt-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
   min-width: 0;
   padding: 0.25rem;
   border-radius: var(--m-radius);
@@ -63,6 +91,7 @@
   font-family: var(--font-serif);
   font-size: 0.95rem;
   font-weight: 600;
+  line-height: 1.2;
   text-decoration: none;
 }
 
@@ -115,13 +144,67 @@
 }
 
 .mgmt-nav-section {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
   margin: 0.875rem 0 0.25rem;
-  padding: 0 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--m-radius);
+  background: transparent;
   color: var(--color-text-faint);
+  font: inherit;
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.06em;
+  text-align: left;
   text-transform: uppercase;
+}
+
+button.mgmt-nav-section {
+  cursor: pointer;
+}
+
+button.mgmt-nav-section:hover {
+  color: var(--color-text-muted);
+}
+
+.mgmt-nav-chevron {
+  width: 0;
+  height: 0;
+  margin-left: auto;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mgmt-nav-section[aria-expanded='true'] .mgmt-nav-chevron {
+  transform: rotate(90deg);
+}
+
+.mgmt-nav-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 220ms;
+}
+
+.mgmt-nav-panel.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.mgmt-nav-panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mgmt--collapsed .mgmt-nav-panel {
+  display: block;
 }
 
 .mgmt-nav a {
@@ -137,7 +220,7 @@
   text-decoration: none;
 }
 
-/* Hover changes only the text color. Selected bolds the label, so the two never look alike. */
+/* Hover changes only the text color. Selected bolds the label and the icon, so the two never look alike. */
 .mgmt-nav a:hover {
   color: var(--color-text);
 }
@@ -150,13 +233,17 @@
   font-weight: 700;
 }
 
+.mgmt-nav a.is-active svg {
+  stroke-width: 2.4;
+}
+
 .mgmt-badge {
   min-width: 1.25rem;
   margin-left: auto;
   padding: 0 0.375rem;
   border-radius: 999px;
-  background: var(--color-text);
-  color: var(--color-bg-page);
+  background: color-mix(in srgb, var(--m-bad) 14%, transparent);
+  color: var(--m-bad);
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.125rem;
@@ -225,6 +312,8 @@
 }
 
 .mgmt-main {
+  grid-column: 2;
+  grid-row: 2;
   min-width: 0;
   padding: 1.25rem 1.75rem 2.5rem;
   outline: none;
@@ -242,6 +331,10 @@
 
 .mgmt--collapsed .mgmt-rail-head {
   flex-direction: column;
+}
+
+.mgmt--collapsed .mgmt-brand {
+  padding: 0;
 }
 
 .mgmt--collapsed .mgmt-icon-button {
@@ -271,13 +364,29 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.mgmt--narrow .mgmt-top,
+.mgmt--narrow .mgmt-rail,
+.mgmt--narrow .mgmt-main {
+  grid-column: 1;
+}
+
+.mgmt--narrow .mgmt-top {
+  grid-row: 1;
+}
+
 .mgmt--narrow .mgmt-rail {
-  z-index: 20;
+  grid-row: 2;
+  z-index: 25;
+  top: var(--mgmt-bar);
   height: auto;
-  max-height: 100vh;
+  max-height: calc(100vh - var(--mgmt-bar));
   padding: 0.5rem 0.875rem;
   border-right: 0;
   border-bottom: 1px solid var(--color-border);
+}
+
+.mgmt--narrow .mgmt-main {
+  grid-row: 3;
 }
 
 .mgmt-menu-button {

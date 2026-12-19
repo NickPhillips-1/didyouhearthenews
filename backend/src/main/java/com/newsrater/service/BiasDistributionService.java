@@ -43,6 +43,14 @@ public class BiasDistributionService {
             }
         }
 
+        return fromCounts(left, center, right, untracked);
+    }
+
+    /**
+     * The public rounding rule for a count of rated items. Untracked stays outside the base.
+     * The three percents are 0 when nothing is rated, and otherwise sum to 100.
+     */
+    public BiasDistributionDto fromCounts(int left, int center, int right, int untracked) {
         int tracked = left + center + right;
         int leftPct = 0;
         int centerPct = 0;
@@ -63,7 +71,6 @@ public class BiasDistributionService {
                 rightPct = 0;
             }
         }
-
         return new BiasDistributionDto(
                 left, center, right, untracked, tracked,
                 leftPct, centerPct, rightPct

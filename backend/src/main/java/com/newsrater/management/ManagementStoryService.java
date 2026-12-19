@@ -9,7 +9,9 @@ import com.newsrater.dto.ManagementEvidenceDto;
 import com.newsrater.dto.ManagementStoryActionsDto;
 import com.newsrater.dto.ManagementStoryArticleDto;
 import com.newsrater.dto.ManagementStoryCountsDto;
+import com.newsrater.dto.ManagementPointDto;
 import com.newsrater.dto.ManagementStoryDetailDto;
+import com.newsrater.dto.ManagementStoryDevelopmentDto;
 import com.newsrater.dto.ManagementStoryPageDto;
 import com.newsrater.dto.ManagementStoryRowDto;
 import com.newsrater.dto.ManagementSuggestionDto;
@@ -45,6 +47,8 @@ public class ManagementStoryService {
             "all", "published", "front_page", "hidden", "not_published", "waiting_for_review",
             "single_article", "multi_article", "multi_source", "possible_mistakes", "recently_updated");
     static final Set<String> SORTS = Set.of("updated", "created", "articles", "sources", "waiting");
+    static final Set<String> DEVELOPMENT_METRICS = Set.of("articles", "sources", "coverage", "confidence");
+    static final Set<String> DEVELOPMENT_RANGES = Set.of("1h", "24h", "7d", "all");
     static final int MAX_SIZE = 100;
 
     private final ManagementIndex index;
@@ -96,7 +100,7 @@ public class ManagementStoryService {
         String needle = query.q() == null ? null : query.q().trim().toLowerCase(Locale.ROOT);
         List<ManagementIndex.Entry> matched = scoped.stream()
                 .filter(entry -> matches(entry, filter, query.ids(), now))
-                .filter(entry -> needle == null || needle.isEmpty() || entry.searchText().contains(needle))
+                .filter(entry -> needle == null || needle.isEmpty() || matchesQuery(entry, needle))
                 .sorted(order(sort, !"asc".equalsIgnoreCase(query.order())))
                 .toList();
         int fromIndex = Math.min(matched.size(), page * size);
@@ -156,7 +160,10 @@ public class ManagementStoryService {
                 entry.coverage(),
                 Rates.iso(entry.createdAt()),
                 Rates.iso(entry.updatedAt()),
-                entry.possibleMistakes() > 0);
+                entry.possibleMistakes() > 0,
+                CoverageShares.percent(entry.coverage().left(), entry.coverage().trackedTotal()),
+                CoverageShares.percent(entry.coverage().center(), entry.coverage().trackedTotal()),
+                CoverageShares.percent(entry.coverage().right(), entry.coverage().trackedTotal()));
     }
 
     private static boolean inScope(ManagementIndex.Entry entry, StoryQuery query) {
@@ -188,6 +195,181 @@ public class ManagementStoryService {
                     && !entry.updatedAt().isBefore(now.minus(Duration.ofHours(24)));
             default -> true;
         };
+    }
+
+    /** Headline, article title, and news source are in the index text. A story id or ref matches exactly. */
+    static boolean matchesQuery(ManagementIndex.Entry entry, String needle) {
+        if (entry.searchText().contains(needle)) {
+            return true;
+        }
+        if (entry.ref() != null && entry.ref().toLowerCase(Locale.ROOT).equals(needle)) {
+            return true;
+        }
+        return entry.storyKey() != null && Long.toString(entry.storyKey()).equals(needle);
+    }
+
+    /**
+     * Points come from {@code cluster.fact_audit} (articles and news sources) and
+     * {@code cluster.fact_distribution} (political coverage). Nothing is interpolated.
+     */
+    public ManagementStoryDevelopmentDto development(String ref, String metric, String range) {
+        String chosen = metric == null || metric.isBlank() ? "articles" : metric;
+        if (!DEVELOPMENT_METRICS.contains(chosen)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown metric.");
+        }
+        String window = range == null || range.isBlank() ? "all" : range;
+        if (!DEVELOPMENT_RANGES.contains(window)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown range.");
+        }
+        ManagementIndex.Entry entry = resolve(index.snapshot(), ref);
+        if (entry == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Story not found");
+        }
+        if ("confidence".equals(chosen)) {
+            return unavailable(chosen, window, "NO_CONFIDENCE", "SCORE");
+        }
+        if (entry.eventKey() == null) {
+            return unavailable(chosen, window, "NO_HISTORY", "coverage".equals(chosen) ? "RATIO" : "COUNT");
+        }
+        Instant cutoff = cutoff(window, Instant.now());
+        return switch (chosen) {
+            case "sources" -> sources(entry.eventKey(), window, cutoff);
+            case "coverage" -> coverage(entry.eventKey(), window, cutoff);
+            default -> articles(entry.eventKey(), window, cutoff);
+        };
+    }
+
+    private ManagementStoryDevelopmentDto articles(long eventKey, String range, Instant cutoff) {
+        List<Instant> times = jdbc.query("""
+                SELECT occurred_at FROM cluster.fact_audit
+                WHERE event_key = ? AND action IN ('CREATE', 'ASSIGN', 'DEDUPE')
+                ORDER BY occurred_at, audit_key
+                """, (rs, row) -> Rates.instant(rs, "occurred_at"), eventKey);
+        return window("articles", range, cutoff, "COUNT", runningCount(times), List.of(), List.of(), List.of());
+    }
+
+    private ManagementStoryDevelopmentDto sources(long eventKey, String range, Instant cutoff) {
+        List<SourceHit> hits = jdbc.query("""
+                SELECT a.occurred_at,
+                       (SELECT MIN(f.publisher_code) FROM cluster.fact_feature f
+                         WHERE f.article_key = a.article_key) AS publisher_code
+                FROM cluster.fact_audit a
+                WHERE a.event_key = ? AND a.action IN ('CREATE', 'ASSIGN', 'DEDUPE')
+                ORDER BY a.occurred_at, a.audit_key
+                """, (rs, row) -> new SourceHit(Rates.instant(rs, "occurred_at"), rs.getString("publisher_code")), eventKey);
+        List<ManagementPointDto> series = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (SourceHit hit : hits) {
+            if (hit.at() == null || hit.publisher() == null || hit.publisher().isBlank()) {
+                continue;
+            }
+            seen.add(hit.publisher());
+            series.add(point(hit.at(), seen.size()));
+        }
+        return window("sources", range, cutoff, "COUNT", series, List.of(), List.of(), List.of());
+    }
+
+    private ManagementStoryDevelopmentDto coverage(long eventKey, String range, Instant cutoff) {
+        List<CoverageHit> hits = jdbc.query("""
+                SELECT occurred_at, left_count, lean_left_count, center_count, lean_right_count, right_count
+                FROM cluster.fact_distribution
+                WHERE event_key = ?
+                ORDER BY occurred_at, distribution_key
+                """, (rs, row) -> new CoverageHit(
+                Rates.instant(rs, "occurred_at"),
+                rs.getInt("left_count") + rs.getInt("lean_left_count"),
+                rs.getInt("center_count"),
+                rs.getInt("lean_right_count") + rs.getInt("right_count")), eventKey);
+        List<ManagementPointDto> left = new ArrayList<>();
+        List<ManagementPointDto> center = new ArrayList<>();
+        List<ManagementPointDto> right = new ArrayList<>();
+        for (CoverageHit hit : hits) {
+            int tracked = hit.left() + hit.center() + hit.right();
+            if (hit.at() == null || tracked <= 0) {
+                continue;
+            }
+            left.add(ratioPoint(hit.at(), CoverageShares.ratio(hit.left(), tracked)));
+            center.add(ratioPoint(hit.at(), CoverageShares.ratio(hit.center(), tracked)));
+            right.add(ratioPoint(hit.at(), CoverageShares.ratio(hit.right(), tracked)));
+        }
+        return window("coverage", range, cutoff, "RATIO", List.of(), left, center, right);
+    }
+
+    private static ManagementStoryDevelopmentDto window(
+            String metric, String range, Instant cutoff, String unit,
+            List<ManagementPointDto> series,
+            List<ManagementPointDto> left,
+            List<ManagementPointDto> center,
+            List<ManagementPointDto> right) {
+        boolean recorded = !series.isEmpty() || !left.isEmpty() || !center.isEmpty() || !right.isEmpty();
+        if (!recorded) {
+            return unavailable(metric, range, "NO_HISTORY", unit);
+        }
+        List<ManagementPointDto> seriesWindow = after(series, cutoff);
+        List<ManagementPointDto> leftWindow = after(left, cutoff);
+        List<ManagementPointDto> centerWindow = after(center, cutoff);
+        List<ManagementPointDto> rightWindow = after(right, cutoff);
+        boolean inRange = !seriesWindow.isEmpty() || !leftWindow.isEmpty() || !centerWindow.isEmpty() || !rightWindow.isEmpty();
+        if (!inRange) {
+            return unavailable(metric, range, "NONE_IN_RANGE", unit);
+        }
+        return new ManagementStoryDevelopmentDto(
+                metric, range, true, null, unit, seriesWindow, leftWindow, centerWindow, rightWindow);
+    }
+
+    private static ManagementStoryDevelopmentDto unavailable(String metric, String range, String reason, String unit) {
+        return new ManagementStoryDevelopmentDto(metric, range, false, reason, unit, List.of(), List.of(), List.of(), List.of());
+    }
+
+    private static List<ManagementPointDto> runningCount(List<Instant> times) {
+        List<ManagementPointDto> series = new ArrayList<>();
+        int count = 0;
+        for (Instant at : times) {
+            if (at == null) {
+                continue;
+            }
+            count++;
+            series.add(point(at, count));
+        }
+        return series;
+    }
+
+    private static ManagementPointDto point(Instant at, int count) {
+        return new ManagementPointDto(Rates.iso(at), (double) count, null, null, true);
+    }
+
+    /** Stored integer percent, as a ratio. Zero is a real share when anything was rated. */
+    private static ManagementPointDto ratioPoint(Instant at, Double ratio) {
+        return new ManagementPointDto(Rates.iso(at), Rates.finite(ratio), null, null, true);
+    }
+
+    private static List<ManagementPointDto> after(List<ManagementPointDto> points, Instant cutoff) {
+        if (cutoff == null) {
+            return points;
+        }
+        List<ManagementPointDto> kept = new ArrayList<>();
+        for (ManagementPointDto point : points) {
+            Instant at = point.at() == null ? null : Instant.parse(point.at());
+            if (at != null && !at.isBefore(cutoff)) {
+                kept.add(point);
+            }
+        }
+        return kept;
+    }
+
+    private static Instant cutoff(String range, Instant now) {
+        return switch (range) {
+            case "1h" -> now.minus(Duration.ofHours(1));
+            case "24h" -> now.minus(Duration.ofHours(24));
+            case "7d" -> now.minus(Duration.ofDays(7));
+            default -> null;
+        };
+    }
+
+    private record SourceHit(Instant at, String publisher) {
+    }
+
+    private record CoverageHit(Instant at, int left, int center, int right) {
     }
 
     static ManagementStoryCountsDto counts(List<ManagementIndex.Entry> entries, Instant now) {
@@ -290,7 +472,8 @@ public class ManagementStoryService {
                     history != null && history.decision() != null,
                     history == null ? null : Rates.iso(history.decidedAt()),
                     reason(member, history),
-                    shared(member, coreObject)));
+                    shared(member, coreObject),
+                    entry.ref()));
         }
         for (ManagementIndex.PublicArticle shown : entry.articles()) {
             if (placedUrls.contains(shown.url())) {
@@ -317,7 +500,8 @@ public class ManagementStoryService {
                     false,
                     null,
                     "MANUAL".equals(entry.origin()) ? "PASTED" : "NOT_PROCESSED",
-                    List.of()));
+                    List.of(),
+                    entry.ref()));
         }
         return articles;
     }

@@ -1,64 +1,105 @@
-<div class="mgmt-page">
+<div class="mgmt-page ov-page">
   <app-mgmt-page-header title="Overview" description="See what's on the website and what needs your attention." />
 
   @if (dashboard(); as d) {
-    <section class="m-section" aria-labelledby="ov-site">
-      <div class="m-section-head">
-        <h2 class="m-section-title" id="ov-site">What's on the website?</h2>
-      </div>
-      <ul class="ov-metrics">
-        @for (metric of metrics(); track metric.label) {
-          <li>
-            <a class="ov-metric" [routerLink]="metric.link" [queryParams]="metric.query">
-              <span class="ov-metric-label">{{ metric.label }}</span>&ngsp;<strong class="ov-metric-value">{{ metric.value }}</strong>
-              @if (metric.detail) {
-                &ngsp;<span class="ov-metric-detail">{{ metric.detail }}</span>
-              }
-            </a>
-          </li>
-        }
-      </ul>
-      <div class="ov-funnel">
-        <h3 class="m-subtitle" id="ov-funnel">How articles reach the website</h3>
-        <ol aria-labelledby="ov-funnel">
-          @for (step of funnel(); track step.label) {
-            <li [attr.title]="step.meaning">
-              <span class="ov-step-label">{{ step.label }}</span>&ngsp;<strong class="m-num">{{ step.value }}</strong>
-            </li>
+    @if (d.asOf) {
+      <p class="ov-asof m-small m-muted">
+        Last update
+        <time [attr.datetime]="d.asOf" [attr.title]="d.asOf | exactTime">{{ d.asOf | ago: live.now() }}</time>
+      </p>
+    }
+
+    <div class="ov-kpis" role="tablist" aria-label="Website metric">
+      @for (tile of kpis(); track tile.metric) {
+        <button
+          type="button"
+          class="ov-kpi"
+          role="tab"
+          [attr.aria-selected]="siteMetric() === tile.metric"
+          [class.is-on]="siteMetric() === tile.metric"
+          (click)="setSiteMetric(tile.metric)"
+        >
+          <span class="ov-kpi-label">{{ tile.label }}</span>
+          <span class="ov-kpi-value">{{ tile.value }}</span>
+          @if (tile.hint) {
+            <span class="ov-kpi-hint" [attr.data-tone]="tile.tone">{{ tile.hint }}</span>
           }
-        </ol>
-        <ul class="ov-story-facts" aria-label="Stories">
-          @for (fact of storyFacts(); track fact) {
-            <li>{{ fact }}</li>
+        </button>
+      }
+      <a class="ov-kpi ov-kpi--link" routerLink="/management/needs-review" data-tone="bad">
+        <span class="ov-kpi-label">Needs review</span>
+        <span class="ov-kpi-value">{{ d.site.articlesWaitingForReview }}</span>
+        <span class="ov-kpi-hint">{{ d.site.articlesWaitingForReview > 0 ? 'Waiting for you' : 'None waiting' }}</span>
+      </a>
+    </div>
+
+    <section class="ov-panel" aria-labelledby="ov-site">
+      <div class="ov-panel-head">
+        <div>
+          <h2 class="ov-panel-title" id="ov-site">Website performance</h2>
+          <p class="ov-hero-label">{{ siteLabel() }}</p>
+          <p class="ov-hero-value">{{ heroValue() }}</p>
+          @if (heroChange(); as change) {
+            <p class="ov-hero-change" [attr.data-tone]="heroTone()">{{ change }}</p>
           }
-        </ul>
+        </div>
+        <div class="ov-ranges" role="tablist" aria-label="Time range">
+          @for (item of ranges; track item) {
+            <button
+              type="button"
+              class="ov-range"
+              role="tab"
+              [attr.aria-selected]="range() === item"
+              [class.is-on]="range() === item"
+              (click)="setRange(item)"
+            >
+              {{ rangeLabels[item] }}
+            </button>
+          }
+        </div>
       </div>
+      @if (chartsPending()) {
+        <app-mgmt-skeleton layout="chart" />
+      } @else if (heroHasChart()) {
+        <app-mgmt-trend-chart
+          [points]="heroPoints()"
+          [unit]="heroUnit()"
+          [label]="siteLabel()"
+          [bucket]="chart()?.bucket ?? 'DAY'"
+          [inspectable]="false"
+          [hero]="true"
+          [fill]="false"
+          [tone]="heroTone()"
+        />
+      }
     </section>
 
-    <section class="m-section" aria-labelledby="ov-attention">
-      <div class="m-section-head">
-        <h2 class="m-section-title" id="ov-attention">Needs your attention</h2>
+    <section class="ov-panel" aria-labelledby="ov-attention">
+      <div class="ov-panel-head ov-panel-head--row">
+        <h2 class="ov-panel-title" id="ov-attention">Needs your attention</h2>
+        @if (attention().length > 0) {
+          <span class="m-muted m-small">{{ attention().length | plural: 'item' }}</span>
+        }
       </div>
-      @if (attention().length === 0) {
+      @if (!health()) {
+        <p class="m-muted" role="status">{{ checkingHealth }}</p>
+      } @else if (allClear()) {
         <p class="ov-all-clear" role="status">
           <app-mgmt-status [label]="nothingNeedsAttention" tone="ok" />
         </p>
+      } @else if (attention().length === 0) {
+        <p class="m-muted" role="status">Something in the news engine needs a look. Check news processing below.</p>
       } @else {
-        <ul class="m-list">
+        <ul class="ov-attention">
           @for (row of attention(); track row.item.code) {
-            <li class="ov-issue">
-              <app-mgmt-status [label]="row.severity" [tone]="row.tone" />
-              <div class="ov-issue-copy">
-                <p class="ov-issue-title">{{ row.title }}</p>
-                <p>{{ row.what }}</p>
-                <p class="m-muted m-small">{{ row.why }}</p>
-                @if (row.item.since) {
-                  <p class="m-faint m-xs">
-                    Since <time [attr.datetime]="row.item.since" [attr.title]="row.item.since | exactTime">{{ row.item.since | ago: live.now() }}</time>
-                  </p>
-                }
-              </div>
-              <a class="m-button" [routerLink]="row.link" [queryParams]="row.query">{{ row.action }}</a>
+            <li>
+              <a class="ov-issue" [routerLink]="row.link" [queryParams]="row.query">
+                <span class="ov-issue-copy">
+                  <span class="ov-issue-title">{{ row.title }}</span>
+                  <span class="m-muted">{{ row.what }}</span>
+                </span>
+                <span class="ov-issue-count" [attr.data-tone]="row.tone">{{ row.item.count }}</span>
+              </a>
             </li>
           }
         </ul>
@@ -66,83 +107,82 @@
     </section>
 
     <div class="ov-pair">
-      <section class="m-section" aria-labelledby="ov-coverage">
-        <div class="m-section-head">
-          <h2 class="m-section-title" id="ov-coverage">Political coverage</h2>
-          <a class="m-link m-small" routerLink="/management/political-coverage">See the full breakdown</a>
+      <section class="ov-panel" aria-labelledby="ov-coverage">
+        <div class="ov-panel-head ov-panel-head--row">
+          <h2 class="ov-panel-title" id="ov-coverage">Political coverage</h2>
+          <span class="m-muted m-small">All published</span>
         </div>
-        <p class="m-muted m-small">{{ coverageUpdates }}</p>
-        <app-mgmt-coverage-bar [coverage]="d.coverage" scope="site" />
-        <p class="m-muted m-small">
-          {{ d.coverage.ratedArticles | plural: 'published article' }} with a rated news source, out of {{ d.coverage.articles | plural: 'published article' }}.
-        </p>
-      </section>
-
-      <section class="m-section" aria-labelledby="ov-algorithm">
-        <div class="m-section-head">
-          <h2 class="m-section-title" id="ov-algorithm">Algorithm performance</h2>
-          <app-mgmt-status [label]="groupingStatus().label" [tone]="groupingStatus().tone" />
-        </div>
-        @if (accuracy(); as facts) {
-          <dl class="m-facts">
-            @for (fact of facts; track fact.label) {
-              <div [attr.title]="fact.explanation">
-                <dt>{{ fact.label }}</dt>&ngsp;<dd>{{ fact.value }}</dd>&ngsp;<dd class="ov-fact-note">{{ fact.sample }}@if (fact.interval) {<span> · {{ fact.interval }}</span>}</dd>
+        @if (coverageHasRatings()) {
+          <app-mgmt-coverage-bar [coverage]="d.coverage" scope="site" [compact]="true" [pill]="true" />
+          <div class="ov-cov-shares">
+            @for (share of coverageShares(); track share.id) {
+              <div>
+                <span class="ov-cov-name">{{ share.label }}</span>
+                <span class="ov-cov-pct" [attr.data-lean]="share.id">{{ share.pct }}</span>
               </div>
             }
-          </dl>
-        } @else {
-          <div class="ov-reviews">
-            <p>{{ moreReviewsNeeded }}</p>
-            <p class="m-muted m-small">{{ reviewsDone() }}</p>
-            <a class="m-button m-button--primary" routerLink="/management/needs-review" [queryParams]="{ category: 'daily' }">{{ reviewArticles }}</a>
           </div>
-        }
-        <dl class="m-facts">
-          @for (fact of behavior(); track fact.label) {
-            <div [attr.title]="fact.explanation">
-              <dt>{{ fact.label }}</dt>&ngsp;<dd>{{ fact.value }}</dd>
-              @if (fact.sample) {
-                &ngsp;<dd class="ov-fact-note">{{ fact.sample }}</dd>
-              }
-              @if (fact.previous) {
-                &ngsp;<dd class="ov-fact-note">Before: {{ fact.previous }}@if (fact.change) {<span> · {{ fact.change }}</span>}</dd>
-              }
+          @if (coverageMix(); as mix) {
+            <div class="ov-cov-rows">
+              <p class="ov-cov-row"><span>Articles from rated sources</span><strong>{{ mix.rated }}</strong></p>
+              <p class="ov-cov-row"><span>Unrated articles</span><strong>{{ mix.unrated }}</strong></p>
             </div>
           }
-        </dl>
-        <p class="m-small">
-          @if (comparedWith(); as compared) {
-            <span class="m-muted">{{ compared }} · </span>
+        } @else {
+          <p class="ov-empty">{{ noRatingsMessage }}</p>
+        }
+      </section>
+
+      <section class="ov-panel" aria-labelledby="ov-algorithm">
+        <div class="ov-panel-head ov-panel-head--row">
+          <h2 class="ov-panel-title" id="ov-algorithm">Clustering performance</h2>
+          <app-mgmt-status [label]="groupingStatus().label" [tone]="groupingStatus().tone" />
+        </div>
+        @if (performancePending()) {
+          <app-mgmt-skeleton layout="chart" />
+        } @else if (accuracyNote() || clusterHasValue() || clusterHasChart()) {
+          <p class="ov-cluster-kicker">Accuracy on reviewed clusters</p>
+          <p class="ov-cluster-value">{{ clusterValue() }}</p>
+          @if (clusterHasChart()) {
+            <app-mgmt-trend-chart
+              [points]="cluster().points"
+              [unit]="cluster().unit"
+              [label]="'Accuracy on reviewed clusters'"
+              [bucket]="performance()?.bucket ?? 'DAY'"
+              [inspectable]="false"
+              [hero]="true"
+              [fill]="false"
+              [axes]="true"
+            />
           }
-          <a class="m-link" routerLink="/management/algorithm-performance">See algorithm performance</a>
-        </p>
+          <div class="ov-cluster-stats">
+            <div class="ov-cluster-stat">
+              <span>Model drift</span>
+              <strong [attr.data-tone]="groupingStatus().tone">{{ groupingStatus().label }}</strong>
+            </div>
+            <div class="ov-cluster-stat">
+              <span>Clusters reviewed</span>
+              <strong>{{ clusterFacts().reviews }}</strong>
+            </div>
+            <div class="ov-cluster-stat">
+              <span>Incorrectly grouped articles</span>
+              <strong>{{ clusterFacts().incorrect }}</strong>
+            </div>
+            <div class="ov-cluster-stat">
+              <span>Average articles per story</span>
+              <strong>{{ clusterFacts().storySize }}</strong>
+            </div>
+          </div>
+        } @else {
+          <p class="ov-empty">{{ moreReviewsNeeded }}</p>
+          <p class="m-muted m-small">{{ reviewsDone() }}</p>
+          <a class="m-button m-button--primary" routerLink="/management/needs-review" [queryParams]="{ category: 'daily' }">{{ reviewArticles }}</a>
+        }
       </section>
     </div>
-
-    <section class="m-section" aria-labelledby="ov-activity">
-      <div class="m-section-head">
-        <h2 class="m-section-title" id="ov-activity">Recent activity</h2>
-        <a class="m-link m-small" routerLink="/management/recent-activity">See all activity</a>
-      </div>
-      @if (activity().length === 0) {
-        <p class="m-muted" role="status">Nothing has happened yet. Activity appears here as articles are collected and grouped.</p>
-      } @else {
-        <ol class="m-list" aria-live="polite">
-          @for (row of activity(); track row.item.id) {
-            <li class="ov-event">
-              <time class="m-faint m-xs" [attr.datetime]="row.item.at" [attr.title]="row.item.at | exactTime">{{ row.item.at | ago: live.now() }}</time>&ngsp;<p>{{ row.sentence }}</p>&ngsp;<span class="m-tag">{{ row.item.automatic ? 'Automatic' : 'Manual' }}</span>
-              @if (row.item.storyRef) {
-                &ngsp;<a class="m-link m-small" [routerLink]="['/management/stories', row.item.storyRef]">Open story</a>
-              }
-            </li>
-          }
-        </ol>
-      }
-    </section>
   } @else if (error()) {
     <app-mgmt-error [error]="error()" (retry)="load()" />
   } @else {
-    <app-mgmt-skeleton [rows]="8" />
+    <app-mgmt-skeleton layout="overview" [rows]="5" />
   }
 </div>

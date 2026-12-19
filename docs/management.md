@@ -39,18 +39,28 @@ Times are UTC on the wire (ISO-8601). Windows are half-open: `from <= t < to`.
 - **Unique news source of a public article** (`source_identity`), first match wins: the `ingest.dim_article.publisher_code` whose `canonical_url` is the article URL; the publisher whose `dim_publisher_domain` equals the article host or its registrable domain; `outlet:<outlet_key>`; `domain:<fact_article.domain>`. ABC News on two websites and Axios on two feeds are one source each.
 - **Last updated.** The latest of `dim_story.created_at`, the newest `cluster.fact_audit.occurred_at` for its event, and the newest Management change on it.
 - **Waiting count of a story.** Memberships with `state = 'PENDING'` and that `event_key`.
+- **Review status on the Stories desk.** Derived when the list is read, not stored as its own column. Grouping issue: `possibleMistakes > 0`. Needs review: `waitingCount > 0` and no grouping issue. Not reviewed: everything else. Published does not imply reviewed. There is no Reviewed status until an administrator records a verdict; marking a story reviewed is not a separate switch.
+- **Grouping confidence.** Not recorded. `dim_event.confidence` is a constant and is not shown. The Stories column says it is not recorded. Similarity and subject scores appear only where `cluster.fact_trace` or the membership row stored them.
+- **Story development.** `GET /api/management/stories/{ref}/development` with `metric` `articles`, `sources`, `coverage`, or `confidence`, and `range` `1h`, `24h`, `7d`, or `all`. Articles and unique news sources are running totals of `cluster.fact_audit` rows with action `CREATE`, `ASSIGN`, or `DEDUPE` for that event, ordered by `occurred_at`. A news source counts only when `cluster.fact_feature.publisher_code` is stored. Political coverage is the precise Left/Center/Right share of the stored five-way counts (`left_count + lean_left_count`, and the same for Right) when `tracked` is positive, returned as a ratio. The stored whole-number percents are not used. Rows with nothing rated are omitted, not drawn as zero. `confidence` is always unavailable (`NO_CONFIDENCE`). A story with no event, or no matching rows, is `NO_HISTORY`. A range that contains none of the recorded points is `NONE_IN_RANGE`. Points are not interpolated.
+- **Front page placement.** Still the home page selection. The desk can filter to it. It is not an administrator switch.
 
 ## News sources
 
 - **News source.** One current `ingest.dim_publisher` (`publisher_code`). Its feeds are current `ingest.dim_source` rows; its websites are `ingest.dim_publisher_domain` rows. A feed is not a news source: Axios has two feeds and is one news source.
-- **Approved.** At least one current feed with `approved = TRUE`. A new source starts from `news-rater.ingest.sources[n].approved`. An administrator can approve from `/management/news-sources`. Restarting the API does not take that approval back.
-- **Waiting for approval.** Current feeds exist and none is approved.
+- **Approved.** At least one current feed with `approved = TRUE`. A new source starts from `news-rater.ingest.sources[n].approved`, or stays unapproved when an administrator adds it. An administrator can approve from `/management/news-sources`. Restarting the API does not take that approval back. Rejected means an administrator turned the feed down (`rejected_at`). Existing articles stay.
+- **Waiting for approval.** Current feeds exist, none is approved, and none is rejected.
 - **Disabled.** No current feed has `enabled = TRUE`.
 - **Collecting.** A current feed with `approved` and `enabled` (the `ClusterStore.granted` and `IngestFeedService` rule). Only these articles can be published.
+- **Paused.** The ingest flag is off, or an administrator paused the source (`paused_by_admin`). Pausing does not delete or unpublish articles. A pause is kept when the API restarts.
 - **Active.** Collecting, and at least one article collected in the last 24 hours.
-- **Rated.** At least one website has a counted lean: a `PUBLIC.dim_outlet` row with a Left, Center, or Right side, else the latest non-abstain `lean.proposal` (the `BiasDistributionService.countedBias` order). Unrated otherwise. A proposal is labeled as one and is not a measurement.
+- **Rated.** The publication's counted lean: a `PUBLIC.dim_outlet` row with a Left, Center, or Right side for one of its websites, else the latest non-abstain `lean.proposal`. Unrated otherwise. A proposal is labeled as one and is not a measurement. An administrator review stores evidence in `ingest.fact_source_rating` and, when it names a side, writes that side on `dim_outlet`. Leaving a source unrated does not invent a Center rating.
 - **Possible duplicate.** Two different `publisher_code` values whose websites share a registrable domain, or whose names match after case-folding and dropping a leading "the". Feeds and websites of one publisher are never duplicates. Nothing is merged automatically.
-- **Collection health.** Paused when `news-rater.flags.ingest` is off. Not collecting when no feed is approved and enabled. Failing when the newest finished run of any collecting feed failed and the one before it failed too. Delayed when a collecting feed has had no successful run for three poll intervals (`news-rater.ingest.poll-delay`). Working otherwise.
+- **Articles collected.** Rows in `ingest.dim_article` for the publication.
+- **Articles discovered, duplicates skipped, articles rejected.** Counts of `ingest.fact_article_observation` outcomes (`UPDATED` + `UNCHANGED` + `REJECT`, then `UNCHANGED`, then `REJECT`). Null when no observation was recorded. They are not forced to equal the collected count.
+- **Articles published.** Public articles on a published story whose collected copy (`canonical_url`) belongs to this publication. A public article matched only by website is **attributed**, not published and not collected.
+- **Articles unpublished.** Collected copies that sit on a hidden story. There is no separate deletion log.
+- **Contribution.** Published articles from this publication divided by every public article on published stories. Null when the site has none. The busiest publication's share of collected articles is `topSharePct`. `sourcesForHalf` is how many publications, largest first, cover half of collected articles. Volume is not a credibility score.
+- **Collection health.** `NOT_CONFIGURED` when no feed has an endpoint. `PAUSED` when ingest is off or the source is paused. `NOT_ENOUGH_DATA` when it is not on a schedule yet, or it is collecting and has never finished a run. `FAILING` when a collecting feed's consecutive finished failures reach `news-rater.management.source-health.failure-streak` (default 2). `DELAYED` when a collecting feed's last success is older than `delay-intervals` (default 3) of that feed's own `poll_interval_seconds`, or the platform poll when the feed has none. `HEALTHY` otherwise, including a success that stored no new article. Thresholds are per schedule, not per silence.
 
 ## Overview: what's on the website
 
@@ -63,21 +73,28 @@ Times are UTC on the wire (ISO-8601). Windows are half-open: `from <= t < to`.
 | Articles waiting for review | Count of `PENDING` memberships. |
 | Active news sources | Count of active news sources, shown with the approved count. |
 
-The funnel under these is collected, grouped, waiting for review, left out, published. A published-article count close to the published-story count is a real signal (most stories have one article), not a counting error.
+The Overview page is a wide monitoring desk: live totals across the top, a full-width Website performance chart, then attention, political coverage, and clustering. News processing lives on System health. Recent activity is its own page. The chart under the totals is a running total, not the old funnel. A published-article count close to the published-story count is a real signal (most stories have one article), not a counting error.
+
+`GET /api/management/dashboard/chart` is the Overview line. `published_stories` and `published_articles` are running totals of published stories (and their public articles) that existed by each bucket, from `created_at`. `articles_collected` is a running total of `ingest.dim_article`. `active_news_sources` uses stored monitoring points when they exist and leaves gaps when a bucket was not measured. `political_coverage` is the Left/Center/Right share of articles on stories that existed by each bucket, using current publication ratings and precise ratios (`count / rated`). It is not the recorded snapshot series. Equal shares are not a measure of accuracy. `changePct` is omitted when the previous value is zero.
 
 ## Political coverage
 
-The lean belongs to the news source. It does not describe the article.
+The lean belongs to the news source. It does not describe the article. An even mix is not evidence of neutrality, accuracy, or unbiased reporting.
 
-- **Counted lean of an article.** `BiasDistributionService.countedBias(article, proposals.latestNonAbstain())`. Null means unrated.
-- **Three-way fold.** Left = `LEFT` + `LEAN_LEFT`. Center = `CENTER`. Right = `LEAN_RIGHT` + `RIGHT` (`Bias.side()`).
-- **By article.** `BiasDistributionService.compute(public articles of the story, proposals)`. This is the call `StoryService.get` makes, so Management equals the public bar by construction.
-- **By unique news source.** One entry per `source_identity`, counted with the lean of its first article in story order, then the same rounding. It answers "how many different news sources from each side", where by article answers "how much of the coverage".
-- **Unrated.** Outside the percentage base in both views and counted separately.
-- **Rounding.** Three-way is the public rule: Left and Center are rounded, Right takes the remainder, and an overflow goes back to Center, then Left. So a zero count is 0% and the three percents sum to 100 whenever anything is rated (`BiasDistributionServiceTest`, `BiasDistributionPropertiesTest`). Five-way nests inside it: the Left percent is split between `LEFT` and `LEAN_LEFT` in proportion to their counts by largest remainder (only a lean with a nonzero count can receive a leftover point; ties go to the larger count, then `LEFT`), Center is unchanged, and the Right percent is split between `LEAN_RIGHT` and `RIGHT` the same way. The five sum to 100, each pair sums to its side, and a zero count is 0%. Five-way `pct` is null only when nothing is rated.
-- **States.** No rated news source: "No political ratings are available for these news sources yet." One: "Only one rated news source is covering this story. More sources are needed to compare perspectives." Two or more: the bars.
-- **Whole site.** The same computation over every public article on published stories.
-- **When it changes.** Coverage is computed when it is read, from current public articles, the catalog, and proposals. It changes whenever membership, visibility, or a rating changes. `cluster.fact_distribution` is the history of changes and is not the current value. Stories published before V11 have no history row; the monitoring job writes one `BASELINE` row for each when it first runs.
+- **Counted lean of an article.** `BiasDistributionService.countedBias(article, proposals.latestNonAbstain())`. Null means unrated. The same article id, or the same URL when it has no id, is counted once.
+- **Three-way fold.** Left = `LEFT` + `LEAN_LEFT`. Center = `CENTER`. Right = `LEAN_RIGHT` + `RIGHT`. Lean is combined only for that presentation.
+- **By article.** Each article counts once, using its publication rating.
+- **By unique news source.** One entry per `source_identity` in the selected scope. A source that publishes many articles still counts once.
+- **By story.** Each story’s article mix is calculated first, then those mixes are averaged with equal weight. A story with nothing in the denominator is left out. It is not treated as Center. On the rated base, a partially rated story uses only its rated articles. On the all-articles base, unrated is part of that story’s mix.
+- **Denominators.** `rated` (the default) leaves unrated items out of the percentages and reports them beside the bar. `all` includes unrated as its own category. Unrated is never folded into Center.
+- **Precise percents.** Management display uses `precise-v1`: `count / denominator * 100`, full precision on the wire, one decimal only in the UI. Equal counts stay equal. Displayed percents may add to 99.9 or 100.1. Nothing is given an extra point so the total becomes 100. A zero denominator is null, and the UI says “Not enough data”.
+- **Public bar.** `BiasDistributionDto` still uses whole percents that sum to 100, with the remainder on Right. That is what readers see. The Stories list prints `leftShare`, `centerShare`, and `rightShare` from the same counts when those fields are present. The Overview chart uses the same precise ratio. Story development reads the stored five-way counts and folds them, instead of the stored whole percents.
+- **Integer five-way.** `fiveWay.pct` is still nested inside the public three-way percents. `precise` is the display value.
+- **States.** No rated news source: not enough data. One rated source and two or more still use `NO_RATINGS`, `ONE_RATED_SOURCE`, and `COMPARABLE`.
+- **Gaps.** Counts of stories with no rated articles, one, two, or three political categories, any unrated source, or high source concentration (at least three articles and one source at least half of them). A story can be in more than one. These are coverage characteristics, not a finding of bias.
+- **History.** `GET /api/management/coverage/history` reads `cluster.fact_distribution`. `recorded` uses the counts stored at the time and does not change when a publication rating changes later. `current_ratings` is only the live reading; past days are not rebuilt from today’s ratings. Unique-source history was not stored, so that metric is `NOT_RECORDED`. `method_version` on the snapshot row stays `public-remainder-v1` for the integer percent columns.
+- **Whole site.** The same computation over every public article on the stories in scope. Summing story article counts equals the scoped article total. Unique sources are the set of identities, so they are not the sum of per-story source counts.
+- **When it changes.** Coverage is computed when it is read. `cluster.fact_distribution` is the history, not the current value. Rating changes are already written as administrator actions and a new distribution snapshot; older snapshots stay as they were.
 
 ## Algorithm performance
 
@@ -127,10 +144,10 @@ The Overview shows the current state instead: of published stories, the share wi
 
 ### Verified accuracy
 
-Accuracy comes only from administrator answers in the daily review. "Are these articles reporting on the same event?" Yes, same event; No, different events; or I'm not sure.
+Accuracy comes only from administrator answers in the daily review. "Do these articles cover the same event?" Same event, different events, unsure, or skip. Skip is stored, counts toward the day's progress, and is excluded from precision and recall the same way unsure is. The day's correct and incorrect counts compare those answers with the prediction stored when the pair was drawn. They describe that sample only. They are not precision or recall.
 
-- **Sampling.** Each day the sampler draws `news-rater.evaluation.daily-pairs` pairs (default 15, allowed 10 to 20) from the last 7 days of decisions. About two thirds are representative: `RANDOM_GROUPED` is a uniform random pair of articles in the same group; `RANDOM_SEPARATED` is a uniform random pair of an article and a candidate group core the engine scored (`fact_trace` rank ≥ 1) and did not assign. The rest are targeted: `BORDERLINE`, `LOW_CONFIDENCE` (held), and `POSSIBLE_MISSED_MATCH`. Each pair stores both article ids, the prediction (same group or not), the hashing-v1 cosine, the object score, the algorithm version, the sampling method, and the stratum population that day.
-- **What counts.** Only representative pairs answered same or different. "I'm not sure" is stored and excluded. Targeted pairs are reported apart and never enter precision or recall. An unreviewed decision is never counted as correct. The prediction is hidden until the pair is answered.
+- **Sampling.** Each day the sampler draws `news-rater.evaluation.daily-pairs` pairs (default 20, allowed 10 to 20) from the last 7 days of decisions. About two thirds are representative: `RANDOM_GROUPED` is a uniform random pair of articles in the same group; `RANDOM_SEPARATED` is a uniform random pair of an article and a candidate group core the engine scored (`fact_trace` rank ≥ 1) and did not assign. The rest are targeted: `BORDERLINE`, `LOW_CONFIDENCE` (held), and `POSSIBLE_MISSED_MATCH`. Each pair stores both article ids, the prediction (same group or not), the hashing-v1 cosine, the object score, the algorithm version, the sampling method, and the stratum population that day.
+- **What counts.** Only representative pairs answered same or different. "Unsure" and "Skip" are stored and excluded. Targeted pairs are reported apart and never enter precision or recall. An unreviewed decision is never counted as correct. The prediction is hidden until the pair is answered. A similarity score is not a correct or incorrect mark.
 - **Estimates.** For stratum s and day d, with population N, answered n, and same-event answers y: T_s = Σ_d N·y/n.
   - Correctly grouped articles (pairwise precision) = T_grouped / Σ_d N_grouped.
   - Recall = T_grouped / (T_grouped + T_separated). Missed matches = 1 − recall.
@@ -154,8 +171,8 @@ The verdict, the original algorithm decision, its scores, and the version are st
 
 Each metric is compared with a rolling baseline and gets one status: Working normally, Worth checking, Needs attention, or More data needed.
 
-- **Windows.** Current is the selected range (default 7 days). Baseline is the 28 days before it (`news-rater.monitoring.baseline-days`). Ratios are pooled (sum of numerators over sum of denominators), so a busy day weighs more than a quiet one. Volume metrics compare each day with the median of the same weekday over the baseline, which absorbs weekends.
-- **More data needed.** The current window or the baseline has fewer than `min-daily-decisions` (50) decisions per day on average, fewer than `min-cohort-stories` (30) groups, fewer than 7 days of history, or fewer than `min-reviews` answers for an accuracy metric.
+- **Windows.** Current is the selected range (default 7 days, or 1D, 1W, 1M, 3M, or all on the page). The rolling baseline asks for the 28 days before it (`news-rater.monitoring.baseline-days`). Previous period uses the equal-length span before the current window. Previous algorithm version uses that version's time on the clock. The fixed test set is not a time baseline. Ratios are pooled (sum of numerators over sum of denominators). A baseline is complete only when stored measurements cover the whole requested span. A shorter history is reported as the days it actually covers and is never called stable.
+- **More data needed.** The baseline is incomplete, the current window or the baseline has fewer than `min-daily-decisions` (50) decisions per day on average, fewer than `min-cohort-stories` (30) groups, fewer than 7 days of history, or fewer than `min-reviews` answers for an accuracy metric.
 - **Worth checking.** The current window crosses its threshold, but fewer than `sustained-days` (3) of the last `sustained-window` (4) complete days cross it.
 - **Needs attention.** The current window crosses its threshold and at least 3 of the last 4 complete days cross it. A single breaking-news day cannot trigger it.
 - **Initial thresholds** (`news-rater.monitoring.drift.*`, to be calibrated on real history):
@@ -189,6 +206,22 @@ One status per process, checked in this order: Paused, Failed, Delayed, Running,
 | Real-time updates | `ManagementEvents` | Failed when sends to every open browser failed in the last 5 minutes. Waiting for data with no event yet. Shows open connections. |
 | Database | `SELECT 1` | Failed on error. Delayed above one second. |
 
+## Needs review
+
+The inbox is every item a person still has to look at: a held article (`MAY_BELONG_TOGETHER`), a borderline member (`MAY_BE_WRONG`), a possible duplicate pair (`POSSIBLE_DUPLICATES`), a news source blocking grouped articles (`WAITING_FOR_APPROVAL`), and a collecting news source with no political rating (`NEEDS_RATING`). One id is one issue. The id is `held-<membership>`, `borderline-<membership>`, `similar-<event>-<event>`, `approval-<code>`, or `rating-<code>`.
+
+Priority is the kind of issue and whether a published story is involved. A published story ref starts with `s`. It is not a similarity score and it is not a claim that the grouping is wrong.
+
+| Priority | Rule |
+| --- | --- |
+| High | `MAY_BE_WRONG` on a published story. `POSSIBLE_DUPLICATES` when at least one story is published. |
+| Medium | The same two kinds before anything is published. `MAY_BELONG_TOGETHER` when the candidate story is published. `WAITING_FOR_APPROVAL`. |
+| Low | `MAY_BELONG_TOGETHER` on a group readers cannot open. `NEEDS_RATING`. A missing rating does not change which articles were grouped. |
+
+The inbox is ordered by that priority, then flagged time, then id. `reviewedToday` counts `fact_correction` rows with `review_verdict` since local midnight, ignoring reversed rows. `correctionsToday` counts `grouping_correction` rows the same way. Completed reviews are those rows, newest first. A later decision inserts a new row. Nothing rewrites the earlier one.
+
+An empty inbox means nothing is flagged. It does not mean the grouping is accurate. Accuracy stays on Algorithm performance and still requires the minimum number of representative answers.
+
 ## Real-time
 
 `GET /api/management/events` is a server-sent event stream for an administrator. It sends `ready` as soon as it opens, so the browser knows it is connected, a comment every 15 seconds so proxies keep it open, and `change` events whose data is a `ManagementLiveEvent`. Sends run on a separate executor and never block collection or grouping. The page shows one state at a time: Connecting, Live, Trying to reconnect, Offline, or Paused. Pausing stops page updates only; article collection and publishing keep running.
@@ -209,8 +242,8 @@ One status per process, checked in this order: Paused, Failed, Delayed, Running,
 | Articles collected | headlines stored | The text is not stored |
 | Read-only mode | production changes are off | |
 | Stories I corrected | manual correction rate | Only with the definition above |
-| Recent activity | activity logs | |
-| Algorithm performance, Changes in performance | model performance, model drift | |
+| Recent activity | activity logs | The timeline groups records that share a stored correlation id or ingest run. It does not group by time. A political-coverage row is omitted when every stored count and percent matches the previous row. `cluster.fact_config_audit` and the other audit tables are append-only; the page cannot edit or delete them. Diagnostic task rows in `cluster.fact_job_run` are not the audit history. |
+| Algorithm performance, Model drift | model performance | Model drift is the tab for input, grouping behavior, and verified performance. It is not one drift score. |
 | Last updated, Last successful update | last successful execution | |
 | Items waiting, Failed tasks, Completed tasks | queue depth, failed jobs, successful runs | |
 | More reviews needed | insufficient evaluation data | |

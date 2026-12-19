@@ -9,8 +9,13 @@ import {
   ManagementActionRequest,
   ManagementActionResult,
   ManagementActivityCategory,
+  ManagementActivityDetail,
   ManagementActivityFeed,
+  ManagementActivityFocus,
   ManagementActivityPage,
+  ManagementActivitySeverity,
+  ManagementActivitySummary,
+  ManagementActivityVolume,
   ManagementArticle,
   ManagementBias,
   ManagementBucket,
@@ -19,20 +24,40 @@ import {
   ManagementChangeResult,
   ManagementCluster,
   ManagementClusterDetail,
+  ManagementCoverageBase,
+  ManagementCoverageBasis,
   ManagementCoverageFilter,
+  ManagementCoverageHistory,
+  ManagementCoverageMetric,
   ManagementCoveragePage,
+  ManagementCoverageRange,
   ManagementCoverageView,
   ManagementDashboard,
+  ManagementDashboardChart,
   ManagementDataset,
   ManagementEvaluationBatch,
   ManagementEvaluationLabelRequest,
   ManagementEvaluationLabelResult,
   ManagementEvaluationSettings,
   ManagementEvaluationSettingsRequest,
+  ManagementAvailabilityReport,
   ManagementHealth,
+  ManagementHealthActionResult,
+  ManagementHealthConfirmRequest,
+  ManagementHealthRange,
+  ManagementHealthRetryRequest,
+  ManagementHealthSeries,
+  ManagementIncident,
+  ManagementIncidentUpdateRequest,
+  ManagementServiceDetail,
   ManagementLiveCounts,
   ManagementMetricCode,
+  ManagementOverviewMetric,
+  ManagementOverviewRange,
   ManagementNewsSourceDetail,
+  ManagementSourceDraft,
+  ManagementSourceHistory,
+  ManagementSourcePreview,
   ManagementOverview,
   ManagementPerformance,
   ManagementPointDetail,
@@ -42,12 +67,17 @@ import {
   ManagementReviewAnswerRequest,
   ManagementReviewAnswerResult,
   ManagementReviewCategory,
+  ManagementReviewHistoryPage,
   ManagementReviewPage,
+  ManagementReviewPriority,
   ManagementSeries,
   ManagementSource,
   ManagementSourcePage,
   ManagementSourceTab,
   ManagementStoryDetail,
+  ManagementStoryDevelopment,
+  ManagementStoryDevelopmentMetric,
+  ManagementStoryDevelopmentRange,
   ManagementStoryFilter,
   ManagementStoryPage,
   ManagementStorySort,
@@ -77,6 +107,23 @@ export interface ManagementStoryQuery {
 /** Needs review query. cursor comes from the previous page. */
 export interface ManagementReviewQuery {
   category?: ManagementReviewCategory;
+  priority?: ManagementReviewPriority;
+  status?: 'new' | 'answered';
+  q?: string;
+  from?: string;
+  to?: string;
+  cursor?: string;
+  size?: number;
+}
+
+/** Completed reviews, newest first. scope=today uses the server's local day. */
+export interface ManagementReviewHistoryQuery {
+  category?: ManagementReviewCategory;
+  q?: string;
+  from?: string;
+  to?: string;
+  scope?: 'today';
+  corrections?: boolean;
   cursor?: string;
   size?: number;
 }
@@ -84,29 +131,44 @@ export interface ManagementReviewQuery {
 /** Political coverage query. */
 export interface ManagementCoverageQuery {
   view?: ManagementCoverageView;
+  base?: ManagementCoverageBase;
   filter?: ManagementCoverageFilter;
   q?: string;
-  sort?: 'updated' | 'articles' | 'sources' | 'unrated';
+  sort?: 'updated' | 'articles' | 'sources' | 'unrated' | 'headline' | 'rated' | 'categories';
+  source?: string;
+  from?: string;
+  to?: string;
+  ids?: number[];
   page?: number;
   size?: number;
+}
+
+/** Political coverage history. Recorded snapshots are separate from today's ratings. */
+export interface ManagementCoverageHistoryQuery {
+  metric?: ManagementCoverageMetric;
+  range?: ManagementCoverageRange;
+  basis?: ManagementCoverageBasis;
+  view?: ManagementCoverageView;
+  base?: ManagementCoverageBase;
 }
 
 /** News sources query. */
 export interface ManagementSourceQuery {
   tab?: ManagementSourceTab;
   q?: string;
-  sort?: 'name' | 'articles' | 'published' | 'last_article' | 'health';
+  sort?: 'name' | 'articles' | 'published' | 'last_article' | 'last_success' | 'health';
   order?: 'asc' | 'desc';
   page?: number;
   size?: number;
 }
 
-/** Algorithm performance query. from and to are required when range is custom. */
+/** Algorithm performance query. from and to are required when range is custom. baseline is rolling, previous, version, or benchmark. */
 export interface ManagementPerformanceQuery {
   range?: ManagementRange;
   from?: string;
   to?: string;
   dataset?: ManagementDataset;
+  baseline?: string;
 }
 
 /** Recent activity query. before is the nextCursor of the previous page. */
@@ -117,6 +179,14 @@ export interface ManagementActivityQuery {
   automatic?: boolean;
   before?: string;
   size?: number;
+  focus?: ManagementActivityFocus;
+  from?: string;
+  to?: string;
+  severity?: ManagementActivitySeverity;
+  service?: ManagementActivityCategory;
+  source?: string;
+  algorithm?: string;
+  technical?: boolean;
 }
 
 type ManagementParam = string | number | boolean | number[] | null | undefined;
@@ -282,6 +352,16 @@ export class StoryApiService {
     return this.http.get<ManagementDashboard>('/api/management/dashboard', { withCredentials: true });
   }
 
+  managementDashboardChart(
+    metric: ManagementOverviewMetric = 'published_stories',
+    range: ManagementOverviewRange = '7d',
+  ): Observable<ManagementDashboardChart> {
+    return this.http.get<ManagementDashboardChart>('/api/management/dashboard/chart', {
+      params: managementParams({ metric, range }),
+      withCredentials: true,
+    });
+  }
+
   managementCounts(): Observable<ManagementLiveCounts> {
     return this.http.get<ManagementLiveCounts>('/api/management/counts', { withCredentials: true });
   }
@@ -300,6 +380,18 @@ export class StoryApiService {
 
   managementStory(ref: string): Observable<ManagementStoryDetail> {
     return this.http.get<ManagementStoryDetail>(`/api/management/stories/${encodeURIComponent(ref)}`, {
+      withCredentials: true,
+    });
+  }
+
+  /** Stored history for one story. Grouping confidence is never filled in by the server. */
+  managementStoryDevelopment(
+    ref: string,
+    metric: ManagementStoryDevelopmentMetric = 'articles',
+    range: ManagementStoryDevelopmentRange = 'all',
+  ): Observable<ManagementStoryDevelopment> {
+    return this.http.get<ManagementStoryDevelopment>(`/api/management/stories/${encodeURIComponent(ref)}/development`, {
+      params: { metric, range },
       withCredentials: true,
     });
   }
@@ -331,8 +423,22 @@ export class StoryApiService {
     );
   }
 
+  managementReviewHistory(query: ManagementReviewHistoryQuery = {}): Observable<ManagementReviewHistoryPage> {
+    return this.http.get<ManagementReviewHistoryPage>('/api/management/review-history', {
+      params: managementParams(query),
+      withCredentials: true,
+    });
+  }
+
   managementCoverage(query: ManagementCoverageQuery = {}): Observable<ManagementCoveragePage> {
     return this.http.get<ManagementCoveragePage>('/api/management/coverage', {
+      params: managementParams(query),
+      withCredentials: true,
+    });
+  }
+
+  managementCoverageHistory(query: ManagementCoverageHistoryQuery = {}): Observable<ManagementCoverageHistory> {
+    return this.http.get<ManagementCoverageHistory>('/api/management/coverage/history', {
       params: managementParams(query),
       withCredentials: true,
     });
@@ -345,16 +451,81 @@ export class StoryApiService {
     });
   }
 
+  managementSourceHistory(query: {
+    metric?: string;
+    range?: string;
+    code?: string;
+  } = {}): Observable<ManagementSourceHistory> {
+    return this.http.get<ManagementSourceHistory>('/api/management/news-sources/history', {
+      params: managementParams(query),
+      withCredentials: true,
+    });
+  }
+
   managementNewsSource(code: string): Observable<ManagementNewsSourceDetail> {
     return this.http.get<ManagementNewsSourceDetail>(`/api/management/news-sources/${encodeURIComponent(code)}`, {
       withCredentials: true,
     });
   }
 
+  previewNewsSource(body: ManagementSourceDraft): Observable<ManagementSourcePreview> {
+    return this.http.post<ManagementSourcePreview>('/api/management/news-sources/preview', body, { withCredentials: true });
+  }
+
+  createNewsSource(body: ManagementSourceDraft): Observable<ManagementNewsSourceDetail> {
+    return this.http.post<ManagementNewsSourceDetail>('/api/management/news-sources', body, { withCredentials: true });
+  }
+
   approveNewsSource(code: string): Observable<ManagementNewsSourceDetail> {
     return this.http.post<ManagementNewsSourceDetail>(
       `/api/management/news-sources/${encodeURIComponent(code)}/approve`,
       {},
+      { withCredentials: true },
+    );
+  }
+
+  rejectNewsSource(code: string): Observable<ManagementNewsSourceDetail> {
+    return this.http.post<ManagementNewsSourceDetail>(
+      `/api/management/news-sources/${encodeURIComponent(code)}/reject`,
+      {},
+      { withCredentials: true },
+    );
+  }
+
+  pauseNewsSource(code: string): Observable<ManagementNewsSourceDetail> {
+    return this.http.post<ManagementNewsSourceDetail>(
+      `/api/management/news-sources/${encodeURIComponent(code)}/pause`,
+      {},
+      { withCredentials: true },
+    );
+  }
+
+  resumeNewsSource(code: string): Observable<ManagementNewsSourceDetail> {
+    return this.http.post<ManagementNewsSourceDetail>(
+      `/api/management/news-sources/${encodeURIComponent(code)}/resume`,
+      {},
+      { withCredentials: true },
+    );
+  }
+
+  testNewsSource(code: string): Observable<ManagementSourcePreview> {
+    return this.http.post<ManagementSourcePreview>(
+      `/api/management/news-sources/${encodeURIComponent(code)}/test`,
+      {},
+      { withCredentials: true },
+    );
+  }
+
+  editNewsSource(code: string, body: ManagementSourceDraft): Observable<ManagementNewsSourceDetail> {
+    return this.http.put<ManagementNewsSourceDetail>(`/api/management/news-sources/${encodeURIComponent(code)}`, body, {
+      withCredentials: true,
+    });
+  }
+
+  rateNewsSource(code: string, body: ManagementSourceDraft): Observable<ManagementNewsSourceDetail> {
+    return this.http.put<ManagementNewsSourceDetail>(
+      `/api/management/news-sources/${encodeURIComponent(code)}/rating`,
+      body,
       { withCredentials: true },
     );
   }
@@ -413,9 +584,58 @@ export class StoryApiService {
     return this.http.get<ManagementHealth>('/api/management/health', { withCredentials: true });
   }
 
+  managementHealthSeries(service: string, metric: string, range: ManagementHealthRange): Observable<ManagementHealthSeries> {
+    return this.http.get<ManagementHealthSeries>('/api/management/health/series', {
+      params: { service, metric, range },
+      withCredentials: true,
+    });
+  }
+
+  managementHealthAvailability(): Observable<ManagementAvailabilityReport> {
+    return this.http.get<ManagementAvailabilityReport>('/api/management/health/availability', { withCredentials: true });
+  }
+
+  managementHealthService(code: string): Observable<ManagementServiceDetail> {
+    return this.http.get<ManagementServiceDetail>(`/api/management/health/services/${code}`, { withCredentials: true });
+  }
+
+  managementHealthCheck(body: ManagementHealthConfirmRequest): Observable<ManagementHealth> {
+    return this.http.post<ManagementHealth>('/api/management/health/check', body, { withCredentials: true });
+  }
+
+  managementHealthRetry(code: string, body: ManagementHealthRetryRequest): Observable<ManagementHealthActionResult> {
+    return this.http.post<ManagementHealthActionResult>(`/api/management/health/services/${code}/retry`, body, {
+      withCredentials: true,
+    });
+  }
+
+  managementHealthIncident(id: number, body: ManagementIncidentUpdateRequest): Observable<ManagementIncident> {
+    return this.http.post<ManagementIncident>(`/api/management/health/incidents/${id}`, body, { withCredentials: true });
+  }
+
   managementRecentActivity(query: ManagementActivityQuery = {}): Observable<ManagementActivityFeed> {
     return this.http.get<ManagementActivityFeed>('/api/management/recent-activity', {
       params: managementParams(query),
+      withCredentials: true,
+    });
+  }
+
+  managementActivitySummary(from?: string, to?: string): Observable<ManagementActivitySummary> {
+    return this.http.get<ManagementActivitySummary>('/api/management/recent-activity/summary', {
+      params: managementParams({ from, to }),
+      withCredentials: true,
+    });
+  }
+
+  managementActivityVolume(metric?: string, range?: string): Observable<ManagementActivityVolume> {
+    return this.http.get<ManagementActivityVolume>('/api/management/recent-activity/volume', {
+      params: managementParams({ metric, range }),
+      withCredentials: true,
+    });
+  }
+
+  managementActivityDetail(id: string): Observable<ManagementActivityDetail> {
+    return this.http.get<ManagementActivityDetail>(`/api/management/recent-activity/${encodeURIComponent(id)}`, {
       withCredentials: true,
     });
   }

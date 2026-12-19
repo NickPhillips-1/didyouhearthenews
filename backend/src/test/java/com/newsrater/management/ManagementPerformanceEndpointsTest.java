@@ -122,6 +122,14 @@ class ManagementPerformanceEndpointsTest {
                 .andExpect(jsonPath("$.accuracy.precision.minimum").value(30))
                 .andExpect(jsonPath("$.accuracy.storiesCorrected.ratio").doesNotExist())
                 .andExpect(jsonPath("$.accuracy.storiesCorrected.denominator").value(0))
+                // A fresh database has no 28-day baseline, so the comparison says so instead of calling it stable.
+                .andExpect(jsonPath("$.baseline.method").value("ROLLING"))
+                .andExpect(jsonPath("$.baseline.complete").value(false))
+                .andExpect(jsonPath("$.baseline.requestedDays").value(28))
+                .andExpect(jsonPath("$.baseline.measuredDays").value(0))
+                .andExpect(jsonPath("$.sizeBins").isEmpty())
+                .andExpect(jsonPath("$.accuracyMetrics").isArray())
+                .andExpect(jsonPath("$.algorithmVersion").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(body).doesNotContain("NaN").doesNotContain("Infinity");
@@ -147,10 +155,21 @@ class ManagementPerformanceEndpointsTest {
     void theRangePickerAcceptsOnlyTheRangesThePageOffers() throws Exception {
         MockHttpSession admin = ManagementFixtures.signup(mvc, "admin@example.test");
 
-        for (String range : new String[] {"24h", "7d", "30d", "90d"}) {
+        for (String range : new String[] {"24h", "7d", "30d", "90d", "all"}) {
             mvc.perform(get("/api/management/performance").param("range", range).session(admin))
                     .andExpect(status().isOk());
         }
+        mvc.perform(get("/api/management/performance").param("baseline", "previous").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.baseline.method").value("PREVIOUS"))
+                .andExpect(jsonPath("$.baseline.complete").value(false));
+        mvc.perform(get("/api/management/performance").param("baseline", "benchmark").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.baseline.method").value("BENCHMARK"))
+                .andExpect(jsonPath("$.baseline.complete").value(false))
+                .andExpect(jsonPath("$.accuracy.dataset").value("BENCHMARK"));
+        mvc.perform(get("/api/management/performance").param("baseline", "forever").session(admin))
+                .andExpect(status().isBadRequest());
         mvc.perform(get("/api/management/performance").param("range", "custom")
                         .param("from", "2026-12-10T00:00:00Z").param("to", "2026-12-17T00:00:00Z").session(admin))
                 .andExpect(status().isOk())
@@ -173,7 +192,9 @@ class ManagementPerformanceEndpointsTest {
                 .andExpect(jsonPath("$.status").value("NO_DATA"))
                 .andExpect(jsonPath("$.pairs").isEmpty())
                 .andExpect(jsonPath("$.answered").value(0))
-                .andExpect(jsonPath("$.target").value(15));
+                .andExpect(jsonPath("$.target").value(20))
+                .andExpect(jsonPath("$.matched").value(0))
+                .andExpect(jsonPath("$.skipped").value(0));
         mvc.perform(post("/api/management/evaluation/pairs/999/label").session(admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"answer\":\"SAME\"}"))
                 .andExpect(status().isNotFound());
@@ -185,7 +206,7 @@ class ManagementPerformanceEndpointsTest {
 
         mvc.perform(get("/api/management/evaluation/settings").session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.dailyPairs").value(15))
+                .andExpect(jsonPath("$.dailyPairs").value(20))
                 .andExpect(jsonPath("$.minimumDailyPairs").value(10))
                 .andExpect(jsonPath("$.maximumDailyPairs").value(20))
                 .andExpect(jsonPath("$.minimumReviews").value(30))

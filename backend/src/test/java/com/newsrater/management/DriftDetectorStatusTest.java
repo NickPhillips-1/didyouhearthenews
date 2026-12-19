@@ -65,6 +65,21 @@ class DriftDetectorStatusTest {
     }
 
     @Test
+    void anIncompleteBaselineIsNotWorkingNormally() {
+        DriftDetector.Reading reading = reading("single_article_share", 0.28, 0.24, 120, true,
+                0.26, 0.27, 0.28, 0.29);
+
+        assertThat(DriftDetector.status(reading, settings(), false)).isEqualTo("MORE_DATA_NEEDED");
+    }
+
+    @Test
+    void processingFailuresStillAlertWithoutABaseline() {
+        DriftDetector.Reading reading = reading("processing_failures", 0.02, null, 120, true, 0.02, 0.02, 0.02, 0.02);
+
+        assertThat(DriftDetector.status(reading, settings(), false)).isEqualTo("NEEDS_ATTENTION");
+    }
+
+    @Test
     void aMissingBaselineAsksForMoreData() {
         DriftDetector.Reading reading = reading("average_story_size", 1.0, null, 120, true, 1.0, 1.0, 1.0, 1.0);
 

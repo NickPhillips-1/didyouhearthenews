@@ -1,5 +1,5 @@
 import { Component, Input } from '@angular/core';
-import { OfficeChamber, OfficeHolder } from '../../models';
+import { OfficeChamber, OfficeHolder, OfficePartyCount } from '../../models';
 import { partyName, partyTone } from './office-party';
 
 interface SeatDot {
@@ -17,6 +17,8 @@ interface SeatDot {
 export class SeatChartComponent {
   @Input({ required: true }) chamber!: OfficeChamber;
   @Input() people: OfficeHolder[] = [];
+  /** Voting members the party and state dropdowns keep. Null leaves the full chamber. */
+  @Input() matched: OfficeHolder[] | null = null;
 
   tip: { name: string; meta: string; imageUrl: string | null; initials: string; x: number; y: number } | null = null;
 
@@ -43,7 +45,38 @@ export class SeatChartComponent {
       return [];
     }
     const marks = this.marks();
-    return seatSpots(marks.length).map((spot, index) => ({ ...spot, ...marks[index] }));
+    const keep = this.matched ? new Set(this.matched.map((person) => person.id)) : null;
+    return seatSpots(marks.length).flatMap((spot, index) => {
+      const mark = marks[index];
+      if (keep && (mark.person == null || !keep.has(mark.person.id))) {
+        return [];
+      }
+      return [{ ...spot, ...mark }];
+    });
+  }
+
+  total(): number {
+    return this.matched ? this.matched.length : this.chamber.votingSeats;
+  }
+
+  legend(): OfficePartyCount[] {
+    if (!this.matched) {
+      return this.chamber.parties;
+    }
+    const totals = new Map<string, number>();
+    for (const person of this.matched) {
+      const party = person.party?.trim() || 'Not listed';
+      totals.set(party, (totals.get(party) ?? 0) + 1);
+    }
+    const listed = new Set(this.chamber.parties.map((party) => party.party));
+    const known = this.chamber.parties
+      .map((party) => ({ party: party.party, count: totals.get(party.party) ?? 0 }))
+      .filter((party) => party.count > 0);
+    const extras = [...totals.entries()]
+      .filter(([party]) => !listed.has(party))
+      .map(([party, count]) => ({ party, count }))
+      .sort((a, b) => a.party.localeCompare(b.party));
+    return [...known, ...extras];
   }
 
   show(event: MouseEvent, dot: SeatDot): void {
@@ -69,7 +102,10 @@ export class SeatChartComponent {
   }
 
   partialLine(): string {
-    const count = this.chamber.seatedVoting;
+    const count = this.matched ? this.matched.length : this.chamber.seatedVoting;
+    if (this.matched && count === 0) {
+      return '';
+    }
     const senate = this.chamber.body === 'SENATE';
     if (count === 0) {
       return senate ? 'No senators are on this roster.' : 'No representatives are on this roster.';
@@ -81,6 +117,9 @@ export class SeatChartComponent {
   }
 
   majorityLine(): string {
+    if (this.matched) {
+      return '';
+    }
     const threshold = `${this.chamber.majorityThreshold} of ${this.chamber.votingSeats} seats`;
     const party = this.chamber.majorityParty;
     if (!party || party === 'Not listed') {
@@ -90,6 +129,9 @@ export class SeatChartComponent {
   }
 
   vacantLine(): string {
+    if (this.matched) {
+      return '';
+    }
     const count = this.chamber.vacant;
     if (count <= 0) {
       return '';
@@ -100,7 +142,11 @@ export class SeatChartComponent {
   }
 
   caption(): string {
-    return this.chamber.body === 'SENATE' ? 'Senate seats' : 'House seats';
+    const noun = this.chamber.body === 'SENATE' ? 'Senate seats' : 'House seats';
+    if (this.matched) {
+      return `of ${this.chamber.votingSeats} ${noun}`;
+    }
+    return noun;
   }
 
   label(party: string, count: number): string {

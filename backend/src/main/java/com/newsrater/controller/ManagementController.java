@@ -3,7 +3,10 @@ package com.newsrater.controller;
 import com.newsrater.dto.ManagementAccessDto;
 import com.newsrater.dto.ManagementActionRequest;
 import com.newsrater.dto.ManagementActionResultDto;
+import com.newsrater.dto.ManagementActivityDetailDto;
 import com.newsrater.dto.ManagementActivityFeedDto;
+import com.newsrater.dto.ManagementActivitySummaryDto;
+import com.newsrater.dto.ManagementActivityVolumeDto;
 import com.newsrater.dto.ManagementActivityPageDto;
 import com.newsrater.dto.ManagementArticleDto;
 import com.newsrater.dto.ManagementBiasDto;
@@ -12,9 +15,19 @@ import com.newsrater.dto.ManagementChangeRequest;
 import com.newsrater.dto.ManagementChangeResultDto;
 import com.newsrater.dto.ManagementClusterDetailDto;
 import com.newsrater.dto.ManagementClusterDto;
+import com.newsrater.dto.ManagementCoverageHistoryDto;
 import com.newsrater.dto.ManagementCoveragePageDto;
+import com.newsrater.dto.ManagementDashboardChartDto;
 import com.newsrater.dto.ManagementDashboardDto;
+import com.newsrater.dto.ManagementAvailabilityReportDto;
+import com.newsrater.dto.ManagementHealthActionResultDto;
+import com.newsrater.dto.ManagementHealthConfirmRequest;
 import com.newsrater.dto.ManagementHealthDto;
+import com.newsrater.dto.ManagementHealthRetryRequest;
+import com.newsrater.dto.ManagementHealthSeriesDto;
+import com.newsrater.dto.ManagementIncidentDto;
+import com.newsrater.dto.ManagementIncidentUpdateRequest;
+import com.newsrater.dto.ManagementServiceDetailDto;
 import com.newsrater.dto.ManagementLiveCountsDto;
 import com.newsrater.dto.ManagementNewsSourceDetailDto;
 import com.newsrater.dto.ManagementOverviewDto;
@@ -22,22 +35,32 @@ import com.newsrater.dto.ManagementPreviewDto;
 import com.newsrater.dto.ManagementQueueDto;
 import com.newsrater.dto.ManagementReviewAnswerRequest;
 import com.newsrater.dto.ManagementReviewAnswerResultDto;
+import com.newsrater.dto.ManagementReviewHistoryPageDto;
 import com.newsrater.dto.ManagementReviewPageDto;
 import com.newsrater.dto.ManagementSeriesDto;
 import com.newsrater.dto.ManagementSourceDto;
+import com.newsrater.dto.ManagementSourceDraftRequest;
+import com.newsrater.dto.ManagementSourceHistoryDto;
 import com.newsrater.dto.ManagementSourcePageDto;
+import com.newsrater.dto.ManagementSourcePreviewDto;
 import com.newsrater.dto.ManagementStoryDetailDto;
+import com.newsrater.dto.ManagementStoryDevelopmentDto;
 import com.newsrater.dto.ManagementStoryPageDto;
 import com.newsrater.management.ManagementActions;
 import com.newsrater.management.ManagementActivityService;
 import com.newsrater.management.ManagementChangeService;
 import com.newsrater.management.ManagementCoverageService;
 import com.newsrater.management.ManagementDashboardService;
+import com.newsrater.management.OverviewChartService;
 import com.newsrater.management.ManagementEvents;
+import com.newsrater.management.HealthActionService;
+import com.newsrater.management.ManagementHealthHistoryService;
 import com.newsrater.management.ManagementHealthService;
 import com.newsrater.management.ManagementReviewService;
 import com.newsrater.management.ManagementService;
 import com.newsrater.management.ManagementSourceService;
+import com.newsrater.management.SourceHistoryService;
+import com.newsrater.management.SourceOnboardingService;
 import com.newsrater.management.ManagementStoryService;
 import com.newsrater.management.StoryQuery;
 import com.newsrater.model.ReaderAccount;
@@ -53,6 +76,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -73,13 +97,18 @@ public class ManagementController {
     private final ManagementActions actions;
     private final ManagementEvents events;
     private final ManagementDashboardService dashboard;
+    private final OverviewChartService charts;
     private final ManagementStoryService stories;
     private final ManagementChangeService changes;
     private final ManagementReviewService reviews;
     private final ManagementCoverageService coverage;
     private final ManagementSourceService sources;
+    private final SourceHistoryService history;
+    private final SourceOnboardingService onboarding;
     private final ManagementActivityService activity;
     private final ManagementHealthService health;
+    private final ManagementHealthHistoryService healthHistory;
+    private final HealthActionService healthActions;
 
     public ManagementController(
             AdminGate gate,
@@ -87,25 +116,35 @@ public class ManagementController {
             ManagementActions actions,
             ManagementEvents events,
             ManagementDashboardService dashboard,
+            OverviewChartService charts,
             ManagementStoryService stories,
             ManagementChangeService changes,
             ManagementReviewService reviews,
             ManagementCoverageService coverage,
             ManagementSourceService sources,
+            SourceHistoryService history,
+            SourceOnboardingService onboarding,
             ManagementActivityService activity,
-            ManagementHealthService health) {
+            ManagementHealthService health,
+            ManagementHealthHistoryService healthHistory,
+            HealthActionService healthActions) {
         this.gate = gate;
         this.management = management;
         this.actions = actions;
         this.events = events;
         this.dashboard = dashboard;
+        this.charts = charts;
         this.stories = stories;
         this.changes = changes;
         this.reviews = reviews;
         this.coverage = coverage;
         this.sources = sources;
+        this.history = history;
+        this.onboarding = onboarding;
         this.activity = activity;
         this.health = health;
+        this.healthHistory = healthHistory;
+        this.healthActions = healthActions;
     }
 
     @GetMapping("/access")
@@ -217,6 +256,14 @@ public class ManagementController {
         return dashboard.counts();
     }
 
+    @GetMapping("/dashboard/chart")
+    public ManagementDashboardChartDto dashboardChart(
+            @RequestParam(defaultValue = "published_stories") String metric,
+            @RequestParam(defaultValue = "7d") String range) {
+        gate.requireAdmin();
+        return charts.chart(metric, range);
+    }
+
     @GetMapping("/stories")
     public ManagementStoryPageDto stories(
             @RequestParam(required = false) String filter,
@@ -240,6 +287,16 @@ public class ManagementController {
         return stories.detail(ref);
     }
 
+    /** Stored history for one story. Confidence is never filled in. */
+    @GetMapping("/stories/{ref}/development")
+    public ManagementStoryDevelopmentDto storyDevelopment(
+            @PathVariable String ref,
+            @RequestParam(defaultValue = "articles") String metric,
+            @RequestParam(defaultValue = "all") String range) {
+        gate.requireAdmin();
+        return stories.development(ref, metric, range);
+    }
+
     @PostMapping("/changes/preview")
     public ManagementChangePreviewDto previewChange(@RequestBody ManagementChangeRequest request) {
         gate.requireAdmin();
@@ -261,10 +318,30 @@ public class ManagementController {
     @GetMapping("/review-items")
     public ManagementReviewPageDto reviewItems(
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) String priority,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int size) {
         gate.requireAdmin();
-        return reviews.page(category, cursor, size);
+        return reviews.page(category, priority, status, q, from, to, cursor, size);
+    }
+
+    /** Completed reviews. Rows are kept when a decision changes. */
+    @GetMapping("/review-history")
+    public ManagementReviewHistoryPageDto reviewHistory(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) String scope,
+            @RequestParam(defaultValue = "false") boolean corrections,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "50") int size) {
+        gate.requireAdmin();
+        return reviews.history(category, q, from, to, scope, corrections, cursor, size);
     }
 
     /** An answer that changes the website needs the write flag; the service answers BLOCKED_READ_ONLY. */
@@ -278,13 +355,50 @@ public class ManagementController {
     @GetMapping("/coverage")
     public ManagementCoveragePageDto coverage(
             @RequestParam(required = false) String view,
+            @RequestParam(required = false) String base,
             @RequestParam(required = false) String filter,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String source,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) String ids,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
         gate.requireAdmin();
-        return coverage.page(view, filter, q, sort, page, size);
+        return coverage.page(view, base, filter, q, sort, source, from, to, ids, page, size);
+    }
+
+    @GetMapping("/coverage/history")
+    public ManagementCoverageHistoryDto coverageHistory(
+            @RequestParam(required = false) String metric,
+            @RequestParam(required = false) String range,
+            @RequestParam(required = false) String basis,
+            @RequestParam(required = false) String view,
+            @RequestParam(required = false) String base) {
+        gate.requireAdmin();
+        return coverage.history(metric, range, basis, view, base);
+    }
+
+    @GetMapping("/news-sources/history")
+    public ManagementSourceHistoryDto newsSourceHistory(
+            @RequestParam(required = false) String metric,
+            @RequestParam(required = false) String range,
+            @RequestParam(required = false) String code) {
+        gate.requireAdmin();
+        return history.history(metric, range, code);
+    }
+
+    @PostMapping("/news-sources/preview")
+    public ManagementSourcePreviewDto previewNewsSource(@RequestBody ManagementSourceDraftRequest request) {
+        gate.requireAdmin();
+        return onboarding.preview(request);
+    }
+
+    @PostMapping("/news-sources")
+    public ManagementNewsSourceDetailDto createNewsSource(@RequestBody ManagementSourceDraftRequest request) {
+        ReaderAccount account = gate.requireWriter();
+        return onboarding.create(request, account.getEmail());
     }
 
     @GetMapping("/news-sources")
@@ -311,6 +425,44 @@ public class ManagementController {
         return sources.approve(code, account.getEmail());
     }
 
+    @PostMapping("/news-sources/{code}/reject")
+    public ManagementNewsSourceDetailDto rejectNewsSource(@PathVariable String code) {
+        ReaderAccount account = gate.requireWriter();
+        return onboarding.reject(code, account.getEmail());
+    }
+
+    @PostMapping("/news-sources/{code}/pause")
+    public ManagementNewsSourceDetailDto pauseNewsSource(@PathVariable String code) {
+        ReaderAccount account = gate.requireWriter();
+        return onboarding.pause(code, account.getEmail());
+    }
+
+    @PostMapping("/news-sources/{code}/resume")
+    public ManagementNewsSourceDetailDto resumeNewsSource(@PathVariable String code) {
+        ReaderAccount account = gate.requireWriter();
+        return onboarding.resume(code, account.getEmail());
+    }
+
+    @PostMapping("/news-sources/{code}/test")
+    public ManagementSourcePreviewDto testNewsSource(@PathVariable String code) {
+        gate.requireAdmin();
+        return onboarding.test(code);
+    }
+
+    @PutMapping("/news-sources/{code}")
+    public ManagementNewsSourceDetailDto editNewsSource(
+            @PathVariable String code, @RequestBody ManagementSourceDraftRequest request) {
+        ReaderAccount account = gate.requireWriter();
+        return onboarding.edit(code, request, account.getEmail());
+    }
+
+    @PutMapping("/news-sources/{code}/rating")
+    public ManagementNewsSourceDetailDto rateNewsSource(
+            @PathVariable String code, @RequestBody ManagementSourceDraftRequest request) {
+        ReaderAccount account = gate.requireWriter();
+        return onboarding.rate(code, request, account.getEmail());
+    }
+
     @GetMapping("/recent-activity")
     public ManagementActivityFeedDto recentActivity(
             @RequestParam(required = false) String category,
@@ -318,15 +470,88 @@ public class ManagementController {
             @RequestParam(required = false) String storyRef,
             @RequestParam(required = false) Boolean automatic,
             @RequestParam(required = false) String before,
-            @RequestParam(defaultValue = "50") int size) {
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(required = false) String focus,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) String severity,
+            @RequestParam(required = false) String service,
+            @RequestParam(required = false) String source,
+            @RequestParam(required = false) String algorithm,
+            @RequestParam(defaultValue = "false") boolean technical) {
         gate.requireAdmin();
-        return activity.feed(category, q, storyRef, automatic, before, size);
+        return activity.search(
+                category, q, storyRef, automatic, before, size, focus,
+                instant(from, "from"), instant(to, "to"), severity, service, source, algorithm, technical);
+    }
+
+    @GetMapping("/recent-activity/summary")
+    public ManagementActivitySummaryDto recentActivitySummary(
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        gate.requireAdmin();
+        return activity.summary(instant(from, "from"), instant(to, "to"));
+    }
+
+    @GetMapping("/recent-activity/volume")
+    public ManagementActivityVolumeDto recentActivityVolume(
+            @RequestParam(required = false) String metric,
+            @RequestParam(required = false) String range) {
+        gate.requireAdmin();
+        return activity.volume(metric, range);
+    }
+
+    @GetMapping("/recent-activity/{id}")
+    public ManagementActivityDetailDto recentActivityDetail(@PathVariable String id) {
+        gate.requireAdmin();
+        return activity.detail(id);
     }
 
     @GetMapping("/health")
     public ManagementHealthDto health() {
         gate.requireAdmin();
         return health.health();
+    }
+
+    @GetMapping("/health/series")
+    public ManagementHealthSeriesDto healthSeries(
+            @RequestParam(required = false) String service,
+            @RequestParam(required = false) String metric,
+            @RequestParam(required = false) String range) {
+        gate.requireAdmin();
+        return healthHistory.series(service, metric, range);
+    }
+
+    @GetMapping("/health/availability")
+    public ManagementAvailabilityReportDto healthAvailability() {
+        gate.requireAdmin();
+        return healthHistory.availability();
+    }
+
+    @GetMapping("/health/services/{code}")
+    public ManagementServiceDetailDto healthService(@PathVariable String code) {
+        gate.requireAdmin();
+        return healthHistory.detail(code);
+    }
+
+    @PostMapping("/health/check")
+    public ManagementHealthDto healthCheck(@RequestBody ManagementHealthConfirmRequest request) {
+        ReaderAccount account = gate.requireAdmin();
+        return healthActions.check(account.getEmail(), request);
+    }
+
+    @PostMapping("/health/services/{code}/retry")
+    public ManagementHealthActionResultDto healthRetry(
+            @PathVariable String code, @RequestBody ManagementHealthRetryRequest request) {
+        ReaderAccount account = gate.requireWriter();
+        return healthActions.retry(code, request, account.getEmail());
+    }
+
+    @PostMapping("/health/incidents/{id}")
+    public ManagementIncidentDto healthIncident(
+            @PathVariable long id, @RequestBody ManagementIncidentUpdateRequest request) {
+        ReaderAccount account = gate.requireWriter();
+        return healthActions.incident(id, request, account.getEmail());
     }
 
     /** Story ids for the front-page filter, as the browser sends them: a comma-separated list. */

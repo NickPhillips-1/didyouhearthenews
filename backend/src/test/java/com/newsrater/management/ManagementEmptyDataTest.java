@@ -48,7 +48,10 @@ class ManagementEmptyDataTest {
             "/api/management/coverage",
             "/api/management/news-sources",
             "/api/management/review-items",
+            "/api/management/review-history",
             "/api/management/recent-activity",
+            "/api/management/recent-activity/summary",
+            "/api/management/recent-activity/volume",
             "/api/management/health");
 
     @Autowired
@@ -158,6 +161,21 @@ class ManagementEmptyDataTest {
 
         JsonNode evidence = read("/api/management/stories/s" + story, admin).get("evidence");
         assertThat(names(evidence.get("reasons"))).containsExactly("SINGLE_ARTICLE");
+
+        JsonNode confidence = read("/api/management/stories/s" + story + "/development?metric=confidence&range=all", admin);
+        assertThat(confidence.get("available").asBoolean()).isFalse();
+        assertThat(confidence.get("unavailable").asText()).isEqualTo("NO_CONFIDENCE");
+        assertThat(confidence.get("series")).isEmpty();
+        assertThat(confidence.get("left")).isEmpty();
+
+        JsonNode history = read("/api/management/stories/s" + story + "/development?metric=articles&range=all", admin);
+        assertThat(history.get("available").asBoolean()).isFalse();
+        assertThat(history.get("unavailable").asText()).isEqualTo("NO_HISTORY");
+        assertThat(history.get("series")).isEmpty();
+
+        JsonNode byId = read("/api/management/stories?q=" + story, admin);
+        assertThat(byId.get("total").asInt()).isEqualTo(1);
+        assertThat(byId.get("items").get(0).get("ref").asText()).isEqualTo("s" + story);
     }
 
     private JsonNode read(String path, MockHttpSession admin) throws Exception {

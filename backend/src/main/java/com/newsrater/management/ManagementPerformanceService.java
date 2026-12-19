@@ -2,11 +2,14 @@ package com.newsrater.management;
 
 import com.newsrater.dto.ManagementAccuracyDto;
 import com.newsrater.dto.ManagementAlertDto;
+import com.newsrater.dto.ManagementBaselineDto;
 import com.newsrater.dto.ManagementEstimateDto;
 import com.newsrater.dto.ManagementEvaluationPairDto;
 import com.newsrater.dto.ManagementGroupingSummaryDto;
 import com.newsrater.dto.ManagementMetricDto;
 import com.newsrater.dto.ManagementPerformanceDto;
+import com.newsrater.dto.ManagementSizeBinDto;
+import com.newsrater.dto.ManagementTargetsDto;
 import com.newsrater.dto.ManagementPointDetailDto;
 import com.newsrater.dto.ManagementPointDto;
 import com.newsrater.dto.ManagementStoryRowDto;
@@ -17,6 +20,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -74,8 +79,13 @@ public class ManagementPerformanceService {
         this.index = index;
     }
 
-    /** Resolves 24h, 7d, 30d, 90d, or a custom from and to. A custom range over 90 days is refused. */
+    /** Resolves 24h, 7d, 30d, 90d, all, or a custom from and to. A custom range over 90 days is refused. */
     DriftDetector.Windows windows(String code, String from, String to, Instant now) {
+        return windows(code, from, to, now, BaselineCoverage.ROLLING);
+    }
+
+    /** Resolves the chart range and the requested baseline window. An unknown baseline is refused. */
+    DriftDetector.Windows windows(String code, String from, String to, Instant now, String baselineMethod) {
         String selected = code == null || code.isBlank() ? "7d" : code.trim();
         Instant end;
         Instant start;
@@ -90,6 +100,15 @@ public class ManagementPerformanceService {
                 int days = Integer.parseInt(selected.substring(0, selected.length() - 1));
                 end = MonitoringStore.floor(now, MonitoringStore.DAY).plus(Duration.ofDays(1));
                 start = end.minus(Duration.ofDays(days));
+                bucket = MonitoringStore.DAY;
+            }
+            case "all" -> {
+                end = MonitoringStore.floor(now, MonitoringStore.DAY).plus(Duration.ofDays(1));
+                Instant first = store.historyStart();
+                start = first == null ? end.minus(Duration.ofDays(1)) : MonitoringStore.floor(first, MonitoringStore.DAY);
+                if (!start.isBefore(end)) {
+                    start = end.minus(Duration.ofDays(1));
+                }
                 bucket = MonitoringStore.DAY;
             }
             case "custom" -> {
@@ -115,42 +134,120 @@ public class ManagementPerformanceService {
             }
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown range.");
         }
-        Instant baselineFrom = start.minus(Duration.ofDays(settings.getBaselineDays()));
-        return new DriftDetector.Windows(start, end, baselineFrom, start, bucket);
+        Instant[] baseline = baselineWindow(baselineMethod, start, end);
+        return new DriftDetector.Windows(start, end, baseline[0], baseline[1], bucket);
+    }
+
+    /** The requested baseline, which may be shorter than the chart window or empty when it cannot be formed. */
+    private Instant[] baselineWindow(String method, Instant start, Instant end) {
+        return switch (method) {
+            case BaselineCoverage.PREVIOUS -> {
+                Duration length = Duration.between(start, end);
+                if (length.isZero() || length.isNegative()) {
+                    length = Duration.ofDays(1);
+                }
+                yield new Instant[] {start.minus(length), start};
+            }
+            case BaselineCoverage.VERSION -> versionWindow(start);
+            case BaselineCoverage.BENCHMARK -> new Instant[] {start, start};
+            default -> new Instant[] {start.minus(Duration.ofDays(settings.getBaselineDays())), start};
+        };
+    }
+
+    /** The previous algorithm version's time on the clock, or an empty window when there is no previous one. */
+    private Instant[] versionWindow(Instant start) {
+        List<AlgorithmVersionRegistry.Row> history = versions.history();
+        if (history.size() < 2
+                || history.get(1).firstSeenAt() == null
+                || history.get(0).firstSeenAt() == null
+                || !history.get(1).firstSeenAt().isBefore(history.get(0).firstSeenAt())) {
+            return new Instant[] {start, start};
+        }
+        return new Instant[] {history.get(1).firstSeenAt(), history.get(0).firstSeenAt()};
     }
 
     public ManagementPerformanceDto performance(String rangeCode, String from, String to, String dataset) {
+        return performance(rangeCode, from, to, dataset, BaselineCoverage.ROLLING);
+    }
+
+    public ManagementPerformanceDto performance(
+            String rangeCode, String from, String to, String dataset, String baselineMethod) {
+        String method = BaselineCoverage.normalize(baselineMethod);
+        if (method == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown baseline.");
+        }
         Instant now = Instant.now();
-        DriftDetector.Windows windows = windows(rangeCode, from, to, now);
+        DriftDetector.Windows windows = windows(rangeCode, from, to, now, method);
+        BaselineCoverage.Result measured = drift.coverage(windows);
+        BaselineCoverage.Result noted = versionNote(windows);
+        long observations = BaselineCoverage.BENCHMARK.equals(method)
+                ? evaluationStore.benchmarkCount() : measured.observations();
+        BaselineCoverage.Result coverage = BaselineCoverage.cover(
+                method,
+                windows.baselineFrom(),
+                windows.baselineTo(),
+                store.historyStart(),
+                observations,
+                noted.versionScope(),
+                noted.versionId());
         Map<String, DriftDetector.Reading> readings = drift.readings(windows);
         Map<String, TreeMap<Instant, MonitoringStore.Stored>> points =
                 store.points(windows.bucket(), MonitoringStore.floor(windows.from(), windows.bucket()), windows.to());
-        Map<String, TreeMap<Instant, MonitoringStore.Stored>> baseline =
+        Map<String, TreeMap<Instant, MonitoringStore.Stored>> baselinePoints =
                 store.points(MonitoringStore.DAY,
                         MonitoringStore.floor(windows.baselineFrom(), MonitoringStore.DAY), windows.baselineTo());
+        CohortCache cohorts = new CohortCache(store);
         List<ManagementMetricDto> incoming =
-                metrics(MetricCatalog.INCOMING, windows, readings, points, baseline);
+                metrics(MetricCatalog.INCOMING, windows, readings, points, baselinePoints, coverage.complete(), cohorts);
         List<ManagementMetricDto> grouping =
-                metrics(MetricCatalog.GROUPING, windows, readings, points, baseline);
+                metrics(MetricCatalog.GROUPING, windows, readings, points, baselinePoints, coverage.complete(), cohorts);
+        List<ManagementMetricDto> accuracyMetrics =
+                metrics(MetricCatalog.ACCURACY, windows, readings, points, baselinePoints, coverage.complete(), cohorts);
+        String accuracyDataset = BaselineCoverage.BENCHMARK.equals(method) || EvaluationService.BENCHMARK.equals(dataset)
+                ? EvaluationService.BENCHMARK : EvaluationService.ROLLING;
         ManagementAccuracyDto accuracy = evaluations.accuracy(
-                EvaluationService.BENCHMARK.equals(dataset) ? EvaluationService.BENCHMARK : EvaluationService.ROLLING,
-                windows.from(), windows.to(), windows.bucket());
+                accuracyDataset, windows.from(), windows.to(), windows.bucket());
         List<ManagementAlertDto> open = alerts(windows);
         List<ManagementMetricDto> all = new ArrayList<>(incoming);
         all.addAll(grouping);
+        all.addAll(accuracyMetrics);
+        List<ManagementSizeBinDto> sizeBins = StorySizeBins.of(cohorts.get(windows.from(), windows.to()));
         return new ManagementPerformanceDto(
                 Rates.iso(windows.from()),
                 Rates.iso(windows.to()),
                 windows.bucket(),
                 Rates.iso(windows.baselineFrom()),
                 Rates.iso(windows.baselineTo()),
-                status(all, open, accuracy),
+                status(all, open, coverage.complete()),
                 Rates.iso(store.historyStart()),
                 List.copyOf(incoming),
                 List.copyOf(grouping),
                 accuracy,
                 open,
-                versions.markers(windows.from(), windows.to()));
+                versions.markers(windows.from(), windows.to()),
+                versions.currentId(),
+                baselineDto(coverage),
+                targets(),
+                sizeBins,
+                List.copyOf(accuracyMetrics));
+    }
+
+    /** Which recorded version, if any, covers the whole baseline window. */
+    private BaselineCoverage.Result versionNote(DriftDetector.Windows windows) {
+        List<AlgorithmVersionRegistry.Row> oldest = new ArrayList<>(versions.history());
+        Collections.reverse(oldest);
+        List<BaselineCoverage.Span> spans = new ArrayList<>();
+        Instant horizon = Instant.now().plus(Duration.ofDays(1));
+        for (int i = 0; i < oldest.size(); i++) {
+            AlgorithmVersionRegistry.Row row = oldest.get(i);
+            Instant opened = row.firstSeenAt();
+            Instant closed = i + 1 < oldest.size() && oldest.get(i + 1).firstSeenAt() != null
+                    ? oldest.get(i + 1).firstSeenAt() : horizon;
+            if (opened != null && closed != null) {
+                spans.add(new BaselineCoverage.Span(row.versionId(), opened, closed));
+            }
+        }
+        return BaselineCoverage.versionOf(spans, windows.baselineFrom(), windows.baselineTo());
     }
 
     private List<ManagementMetricDto> metrics(
@@ -158,11 +255,13 @@ public class ManagementPerformanceService {
             DriftDetector.Windows windows,
             Map<String, DriftDetector.Reading> readings,
             Map<String, TreeMap<Instant, MonitoringStore.Stored>> points,
-            Map<String, TreeMap<Instant, MonitoringStore.Stored>> baseline) {
+            Map<String, TreeMap<Instant, MonitoringStore.Stored>> baseline,
+            boolean baselineComplete,
+            CohortCache cohorts) {
         List<ManagementMetricDto> metrics = new ArrayList<>(catalog.size());
         for (MetricCatalog.Metric metric : catalog) {
             metrics.add(metric(metric, windows, readings.get(metric.code()),
-                    points.get(metric.code()), baseline.get(metric.code())));
+                    points.get(metric.code()), baseline.get(metric.code()), baselineComplete, cohorts));
         }
         return List.copyOf(metrics);
     }
@@ -172,7 +271,9 @@ public class ManagementPerformanceService {
             DriftDetector.Windows windows,
             DriftDetector.Reading watched,
             TreeMap<Instant, MonitoringStore.Stored> series,
-            TreeMap<Instant, MonitoringStore.Stored> baselineSeries) {
+            TreeMap<Instant, MonitoringStore.Stored> baselineSeries,
+            boolean baselineComplete,
+            CohortCache cohorts) {
         if (!metric.available()) {
             return new ManagementMetricDto(
                     metric.code(), metric.category(), metric.unit(), false, metric.unavailableReason(),
@@ -180,15 +281,15 @@ public class ManagementPerformanceService {
         }
         Value current = watched != null
                 ? new Value(watched.current(), watched.currentNumerator(), watched.currentSample())
-                : value(metric, series, windows, windows.from(), windows.to());
+                : value(metric, series, windows, windows.from(), windows.to(), cohorts);
         Value before = watched != null
                 ? new Value(watched.baseline(), watched.baselineNumerator(), watched.baselineSample())
-                : value(metric, baselineSeries, windows, windows.baselineFrom(), windows.baselineTo());
+                : value(metric, baselineSeries, windows, windows.baselineFrom(), windows.baselineTo(), cohorts);
         Double change = current.value() == null || before.value() == null
                 ? null : Rates.finite(current.value() - before.value());
         String status = watched != null
-                ? DriftDetector.status(watched, settings)
-                : plainStatus(current, before);
+                ? DriftDetector.status(watched, settings, baselineComplete)
+                : plainStatus(current, before, baselineComplete);
         return new ManagementMetricDto(
                 metric.code(),
                 metric.category(),
@@ -224,7 +325,8 @@ public class ManagementPerformanceService {
             TreeMap<Instant, MonitoringStore.Stored> series,
             DriftDetector.Windows windows,
             Instant from,
-            Instant to) {
+            Instant to,
+            CohortCache cohorts) {
         return switch (metric.kind()) {
             case COUNT -> {
                 if (series == null || series.isEmpty()) {
@@ -271,13 +373,13 @@ public class ManagementPerformanceService {
                 MonitoringStore.Stored newest = series.lastEntry().getValue();
                 yield new Value(newest.value(), newest.numerator(), newest.sample());
             }
-            case WINDOW -> windowValue(metric.code(), windows, from, to);
+            case WINDOW -> windowValue(metric.code(), windows, from, to, cohorts);
             case MISSING -> Value.NONE;
         };
     }
 
     /** Measurements read over the whole window from the rows themselves. */
-    private Value windowValue(String code, DriftDetector.Windows windows, Instant from, Instant to) {
+    private Value windowValue(String code, DriftDetector.Windows windows, Instant from, Instant to, CohortCache cohorts) {
         switch (code) {
             case "active_sources", "articles_per_source", "top_source_share" -> {
                 Map<String, Long> counts = store.publisherCounts(from, to);
@@ -305,12 +407,12 @@ public class ManagementPerformanceService {
                 return fresh == null ? Value.NONE : new Value(fresh, null, null);
             }
             case "median_story_size" -> {
-                List<MonitoringStore.Cohort> cohorts = store.cohorts(from, to);
-                if (cohorts.isEmpty()) {
+                List<MonitoringStore.Cohort> groups = cohorts.get(from, to);
+                if (groups.isEmpty()) {
                     return Value.NONE;
                 }
-                List<Integer> sizes = new ArrayList<>(cohorts.size());
-                for (MonitoringStore.Cohort cohort : cohorts) {
+                List<Integer> sizes = new ArrayList<>(groups.size());
+                for (MonitoringStore.Cohort cohort : groups) {
                     sizes.add(cohort.size());
                 }
                 return new Value(MonitoringStore.median(sizes), null, (long) sizes.size());
@@ -332,9 +434,12 @@ public class ManagementPerformanceService {
         }
     }
 
-    /** A metric with no configured threshold still reports whether it has enough history to read. */
-    private String plainStatus(Value current, Value baseline) {
-        if (current.value() == null || baseline.value() == null) {
+    /**
+     * A metric with no configured threshold still reports whether it has enough history to read.
+     * An incomplete baseline is never "Working normally".
+     */
+    private String plainStatus(Value current, Value baseline, boolean baselineComplete) {
+        if (!baselineComplete || current.value() == null || baseline.value() == null) {
             return "MORE_DATA_NEEDED";
         }
         return "NORMAL";
@@ -371,9 +476,12 @@ public class ManagementPerformanceService {
         return List.copyOf(points);
     }
 
-    /** The worst status on the page, with an open alert outranking a quiet metric. */
+    /**
+     * The worst status on the page, with an open alert outranking a quiet metric. A current value
+     * alone is not "Working normally": the baseline it was compared with has to be complete.
+     */
     private static String status(
-            List<ManagementMetricDto> metrics, List<ManagementAlertDto> alerts, ManagementAccuracyDto accuracy) {
+            List<ManagementMetricDto> metrics, List<ManagementAlertDto> alerts, boolean baselineComplete) {
         for (ManagementAlertDto alert : alerts) {
             if (alert.clearedAt() == null && "NEEDS_ATTENTION".equals(alert.status())) {
                 return "NEEDS_ATTENTION";
@@ -384,12 +492,77 @@ public class ManagementPerformanceService {
                 return "WORTH_CHECKING";
             }
         }
+        boolean anyNormal = false;
+        String worst = "MORE_DATA_NEEDED";
         for (ManagementMetricDto metric : metrics) {
-            if (metric.available() && metric.current() != null) {
-                return "NORMAL";
+            if (!metric.available()) {
+                continue;
+            }
+            if ("NEEDS_ATTENTION".equals(metric.status())) {
+                worst = "NEEDS_ATTENTION";
+            } else if ("WORTH_CHECKING".equals(metric.status()) && !"NEEDS_ATTENTION".equals(worst)) {
+                worst = "WORTH_CHECKING";
+            } else if ("NORMAL".equals(metric.status())) {
+                anyNormal = true;
             }
         }
-        return accuracy.completedReviews() > 0 ? "NORMAL" : "MORE_DATA_NEEDED";
+        if (!"MORE_DATA_NEEDED".equals(worst)) {
+            return worst;
+        }
+        return anyNormal && baselineComplete ? "NORMAL" : "MORE_DATA_NEEDED";
+    }
+
+    private static ManagementBaselineDto baselineDto(BaselineCoverage.Result result) {
+        return new ManagementBaselineDto(
+                result.method(),
+                result.methodology(),
+                Rates.iso(result.requestedFrom()),
+                Rates.iso(result.requestedTo()),
+                Rates.iso(result.measuredFrom()),
+                Rates.iso(result.measuredTo()),
+                result.requestedDays(),
+                result.measuredDays(),
+                result.observations(),
+                result.complete(),
+                result.versionScope(),
+                result.versionId());
+    }
+
+    private ManagementTargetsDto targets() {
+        MonitoringSettings.Targets configured = settings.getTargets();
+        return new ManagementTargetsDto(
+                ratioTarget(configured.getPrecision()),
+                ratioTarget(configured.getRecall()),
+                ratioTarget(configured.getF1()),
+                ratioTarget(configured.getMaxIncorrectGrouping()),
+                ratioTarget(configured.getMaxMissedConnection()),
+                ratioTarget(configured.getMaxCorrectionRate()));
+    }
+
+    /** A configured ratio in [0, 1], or null when it is unset or not a ratio. */
+    private static Double ratioTarget(Double value) {
+        if (value == null || value.isNaN() || value.isInfinite() || value < 0 || value > 1) {
+            return null;
+        }
+        return value;
+    }
+
+    /** One cohort lookup per window, shared by the median and the histogram. */
+    private static final class CohortCache {
+        private final MonitoringStore store;
+        private final Map<String, List<MonitoringStore.Cohort>> values = new HashMap<>();
+
+        private CohortCache(MonitoringStore store) {
+            this.store = store;
+        }
+
+        private List<MonitoringStore.Cohort> get(Instant from, Instant to) {
+            if (from == null || to == null || !from.isBefore(to)) {
+                return List.of();
+            }
+            return values.computeIfAbsent(from.toEpochMilli() + ":" + to.toEpochMilli(),
+                    ignored -> store.cohorts(from, to));
+        }
     }
 
     private List<ManagementAlertDto> alerts(DriftDetector.Windows windows) {
@@ -596,14 +769,16 @@ public class ManagementPerformanceService {
                 store.points(MonitoringStore.DAY,
                         MonitoringStore.floor(windows.baselineFrom(), MonitoringStore.DAY), windows.baselineTo());
         List<ManagementMetricDto> metrics = new ArrayList<>();
+        CohortCache cohorts = new CohortCache(store);
+        boolean baselineComplete = drift.coverage(windows).complete();
         for (String code : List.of("single_article_share", "average_story_size", "stories_corrected")) {
             MetricCatalog.Metric metric = MetricCatalog.metric(code);
-            metrics.add(metric(metric, windows, readings.get(code), points.get(code), baseline.get(code)));
+            metrics.add(metric(metric, windows, readings.get(code), points.get(code), baseline.get(code), baselineComplete, cohorts));
         }
         ManagementAccuracyDto accuracy = evaluations.accuracy(
                 EvaluationService.ROLLING, windows.from(), windows.to(), windows.bucket());
         return new ManagementGroupingSummaryDto(
-                status(metrics, alerts(windows), accuracy),
+                status(metrics, alerts(windows), baselineComplete),
                 accuracy.completedReviews(),
                 accuracy.precision(),
                 accuracy.recall(),

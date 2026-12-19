@@ -1,7 +1,8 @@
 package com.newsrater.dto;
 
 /**
- * One feed of a news source. endpoint is technical detail.
+ * One feed of a news source. endpoint is technical detail. pollIntervalSeconds is null when the
+ * feed uses the platform poll. paused is an administrator pause and does not delete articles.
  */
 public record ManagementFeedDto(
         String code,
@@ -12,6 +13,8 @@ public record ManagementFeedDto(
         String reviewedAt,
         String lastSuccessAt,
         String lastFailureAt,
-        long articles
+        long articles,
+        Integer pollIntervalSeconds,
+        boolean paused
 ) {
 }

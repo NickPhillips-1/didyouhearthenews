@@ -41,8 +41,11 @@ final class ActivityTypes {
                     "HEADLINE_EDITED", "STORY_HIDDEN", "STORY_SHOWN" -> automatic ? "GROUPING" : "CORRECTIONS";
             case "HEADLINE_WITHDRAWN", "STORY_UPDATED", "STORY_UNPUBLISHED" -> "PUBLISHING";
             case "COVERAGE_UPDATED" -> "COVERAGE";
-            case "LEAN_CHANGED", "SOURCE_APPROVAL_CHANGED" -> "SOURCES";
+            case "LEAN_CHANGED", "SOURCE_APPROVAL_CHANGED", "SOURCE_REGISTERED", "SOURCE_EDITED" -> "SOURCES";
             case "ALGORITHM_CHANGED", "PERFORMANCE_ALERT", "PERFORMANCE_ALERT_CLEARED" -> "ALGORITHM";
+            case "EVALUATION_RECORDED" -> "CORRECTIONS";
+            case "JOB_FAILED" -> "ERRORS";
+            case "CONFIG_CHANGED" -> "CONFIG";
             default -> null;
         };
     }

@@ -30,25 +30,27 @@
         </div>
       }
       <div class="chart-center">
-        <p class="chart-total">{{ chamber.votingSeats }}</p>
+        <p class="chart-total">{{ total() }}</p>
         <p class="chart-caption">{{ caption() }}</p>
       </div>
     </div>
     <figcaption>
       <ul class="legend">
-        @for (party of chamber.parties; track party.party) {
+        @for (party of legend(); track party.party) {
           <li>
             <span class="swatch {{ tone(party.party) }}" aria-hidden="true"></span>
             {{ label(party.party, party.count) }}
           </li>
         }
       </ul>
-      <p class="majority">{{ majorityLine() }}</p>
+      @if (majorityLine(); as majority) {
+        <p class="majority">{{ majority }}</p>
+      }
       @if (vacantLine(); as vacant) {
         <p class="vacant">{{ vacant }}</p>
       }
     </figcaption>
   </figure>
-} @else {
-  <p class="partial">{{ partialLine() }}</p>
+} @else if (partialLine(); as partial) {
+  <p class="partial">{{ partial }}</p>
 }

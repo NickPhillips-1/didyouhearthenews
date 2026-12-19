@@ -33,6 +33,8 @@
   --shadow-menu: 0 12px 32px rgba(10, 10, 10, 0.08);
   --font-serif: 'Newsreader', Georgia, serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Chart axes. Tick labels stay regular weight. Do not bold an x or y axis. */
+  --font-axis-weight: 400;
 }
 
 :root[data-theme='dark'] {

@@ -2,6 +2,7 @@ import { ParamMap } from '@angular/router';
 import {
   ManagementAccuracy,
   ManagementAlert,
+  ManagementBaselineMethod,
   ManagementBucket,
   ManagementDataset,
   ManagementEstimate,
@@ -63,14 +64,47 @@ export const NOT_RECORDED = 'Not recorded';
 
 // URL query ------------------------------------------------------------------------------------
 
-export type PerformanceTab = 'overview' | 'changes' | 'reviews' | 'versions';
+export type PerformanceTab = 'overview' | 'drift' | 'reviews' | 'behavior' | 'versions';
 
 export const PERFORMANCE_TABS: readonly { id: PerformanceTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'changes', label: 'Changes over time' },
+  { id: 'drift', label: 'Model drift' },
   { id: 'reviews', label: 'Accuracy reviews' },
+  { id: 'behavior', label: 'Grouping behavior' },
   { id: 'versions', label: 'Model versions' },
 ];
+
+const TAB_ALIASES: Record<string, PerformanceTab> = {
+  overview: 'overview',
+  drift: 'drift',
+  changes: 'drift',
+  reviews: 'reviews',
+  behavior: 'behavior',
+  versions: 'versions',
+};
+
+export type ChartMetric = 'precision' | 'recall' | 'f1' | 'incorrect_merges' | 'incorrect_splits' | 'stories_corrected';
+
+export const CHART_METRICS: readonly { id: ChartMetric; label: string }[] = [
+  { id: 'precision', label: 'Precision' },
+  { id: 'recall', label: 'Recall' },
+  { id: 'f1', label: 'F1 score' },
+  { id: 'incorrect_merges', label: 'Incorrect grouping rate' },
+  { id: 'incorrect_splits', label: 'Missed connection rate' },
+  { id: 'stories_corrected', label: 'Manual correction rate' },
+];
+
+export const CHART_RANGES = ['24h', '7d', '30d', '90d', 'all'] as const;
+
+export const CHART_RANGE_LABELS: Record<(typeof CHART_RANGES)[number], string> = {
+  '24h': '1D',
+  '7d': '1W',
+  '30d': '1M',
+  '90d': '3M',
+  all: 'ALL',
+};
+
+const BASELINE_METHODS: readonly ManagementBaselineMethod[] = ['ROLLING', 'PREVIOUS', 'VERSION', 'BENCHMARK'];
 
 export const PERFORMANCE_RANGES = Object.keys(RANGE_LABELS) as ManagementRange[];
 
@@ -81,6 +115,8 @@ export interface PerformanceQuery {
   from: string;
   to: string;
   dataset: ManagementDataset;
+  metric: ChartMetric;
+  baseline: ManagementBaselineMethod;
 }
 
 export const MAX_CUSTOM_DAYS = 90;
@@ -98,12 +134,16 @@ export function readPerformanceQuery(params: ParamMap): PerformanceQuery {
   const custom = range === 'custom';
   const from = params.get('from');
   const to = params.get('to');
+  const metric = params.get('metric');
+  const baseline = (params.get('baseline') ?? '').toUpperCase();
   return {
-    tab: PERFORMANCE_TABS.find((entry) => entry.id === tab)?.id ?? 'overview',
+    tab: (tab && TAB_ALIASES[tab]) || 'overview',
     range: range && PERFORMANCE_RANGES.includes(range) ? range : '7d',
     from: custom && isDateValue(from) ? from : '',
     to: custom && isDateValue(to) ? to : '',
     dataset: params.get('dataset') === 'BENCHMARK' ? 'BENCHMARK' : 'ROLLING',
+    metric: CHART_METRICS.some((entry) => entry.id === metric) ? (metric as ChartMetric) : 'precision',
+    baseline: BASELINE_METHODS.includes(baseline as ManagementBaselineMethod) ? (baseline as ManagementBaselineMethod) : 'ROLLING',
   };
 }
 
@@ -129,11 +169,12 @@ export function rangeProblem(query: PerformanceQuery): string | null {
  * Accuracy reviews tab; the other tabs always read recent answers.
  */
 export function performanceApiQuery(query: PerformanceQuery): ManagementPerformanceQuery {
-  const dataset: ManagementDataset = query.tab === 'reviews' ? query.dataset : 'ROLLING';
+  const dataset: ManagementDataset = query.baseline === 'BENCHMARK' || query.dataset === 'BENCHMARK' ? 'BENCHMARK' : 'ROLLING';
+  const baseline = query.baseline.toLowerCase();
   if (query.range !== 'custom') {
-    return { range: query.range, dataset };
+    return { range: query.range, dataset, baseline };
   }
-  return { range: 'custom', from: dayStart(query.from, 0), to: dayStart(query.to, 1), dataset };
+  return { range: 'custom', from: dayStart(query.from, 0), to: dayStart(query.to, 1), dataset, baseline };
 }
 
 export function performanceKey(query: PerformanceQuery): string {
@@ -776,11 +817,14 @@ export function correctionActions(count: number): string {
   return count > 0 ? `${pluralize(count, 'correction action')} in this period.` : 'No correction actions in this period.';
 }
 
-/** "5 “I'm not sure” answers and 8 targeted checks aren't counted in accuracy." Null when both are zero. */
+/** "5 “I'm not sure” answers and 8 targeted checks aren't counted in accuracy." Null when all are zero. */
 export function notCounted(accuracy: ManagementAccuracy): string | null {
   const parts: string[] = [];
   if (accuracy.notSureReviews > 0) {
     parts.push(pluralize(accuracy.notSureReviews, "“I'm not sure” answer"));
+  }
+  if (accuracy.skippedReviews > 0) {
+    parts.push(pluralize(accuracy.skippedReviews, 'skipped check'));
   }
   if (accuracy.targetedReviews > 0) {
     parts.push(pluralize(accuracy.targetedReviews, 'targeted check'));
@@ -788,7 +832,8 @@ export function notCounted(accuracy: ManagementAccuracy): string | null {
   if (parts.length === 0) {
     return null;
   }
-  const single = parts.length === 1 && accuracy.notSureReviews + accuracy.targetedReviews === 1;
+  const aside = accuracy.notSureReviews + accuracy.skippedReviews + accuracy.targetedReviews;
+  const single = parts.length === 1 && aside === 1;
   return `${joinList(parts)} ${single ? "isn't" : "aren't"} counted in accuracy.`;
 }
 

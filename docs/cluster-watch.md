@@ -75,18 +75,28 @@ The redesigned Management section reads the same rows through `/api/management`.
 | Method | Path | Serves |
 | --- | --- | --- |
 | GET | `/api/management/dashboard` | Overview: what is on the website, what needs attention, the whole-site coverage bar, the grouping summary, the newest ten activity items |
+| GET | `/api/management/dashboard/chart` | Overview line chart for a site metric (`published_stories`, `published_articles`, `articles_collected`, `active_news_sources`, `political_coverage`) and range (`24h`, `7d`, `30d`, `90d`, `365d`, `all`) |
 | GET | `/api/management/counts` | The sidebar badge and the live header |
 | GET | `/api/management/stories` | The Stories list, filtered, sorted, and paged on the server, with a true total |
 | GET | `/api/management/stories/{ref}` | One story: the public story, coverage, articles in every state, evidence, suggestions, history, allowed actions |
 | POST | `/api/management/changes/preview` | What readers would see before and after; `allowed=false` with `blockedReason` instead of an error |
 | POST | `/api/management/changes` | Applies the change (writer) |
 | POST | `/api/management/changes/{id}/undo` | Reverses it (writer); combine and separate answer `NOT_REVERSIBLE` |
-| GET | `/api/management/review-items` | Needs review, five categories in a stable order, cursor paged |
-| POST | `/api/management/review-items/{id}/answer` | One answer; an answer that changes the site in read-only mode returns `BLOCKED_READ_ONLY` |
+| GET | `/api/management/review-items` | Needs review. Optional `category`, `priority` (`HIGH`, `MEDIUM`, `LOW`), `status` (`new`, `answered`), `q`, `from`, `to`. Ordered by impact, then flagged time. Cursor paged |
+| POST | `/api/management/review-items/{id}/answer` | One answer; an answer that changes the site in read-only mode returns `BLOCKED_READ_ONLY`. A later answer is a new row |
+| GET | `/api/management/review-history` | Completed reviews, newest first. Optional `scope=today`, `corrections=true`, `category`, `q`, `from`, `to` |
 | GET | `/api/management/coverage` | Political coverage for every published story, equal to the public bar |
-| GET | `/api/management/news-sources`, `/news-sources/{code}` | Publications with their feeds nested, with possible duplicates flagged |
+| GET | `/api/management/news-sources`, `/news-sources/{code}` | Publications with their feeds nested, with possible duplicates flagged. The list includes political composition of registered and approved sources |
+| GET | `/api/management/news-sources/history` | Collection history for `articles_collected`, `articles_published`, `success_rate`, `failed_attempts`, or `active_sources`, over `1D`, `1W`, `1M`, `3M`, `1Y`, or `ALL`. `NO_HISTORY` when nothing was recorded |
+| POST | `/api/management/news-sources/preview`, `/news-sources/{code}/test` | Checks a feed without storing articles or approving the source |
+| POST | `/api/management/news-sources` | Adds an unapproved source (writer) |
 | POST | `/api/management/news-sources/{code}/approve` | Approves the publication's current feeds (writer) |
-| GET | `/api/management/recent-activity` | The merged activity feed, cursor paged |
+| POST | `/api/management/news-sources/{code}/reject`, `/pause`, `/resume` | Stops, pauses, or resumes collection without deleting articles (writer) |
+| PUT | `/api/management/news-sources/{code}`, `/news-sources/{code}/rating` | Edits the source or records a publication rating (writer) |
+| GET | `/api/management/recent-activity` | The merged activity feed, cursor paged. Related records that share a stored correlation id or ingest run are grouped. `focus`, `from`, `to`, `severity`, `service`, `source`, `algorithm`, and `technical` filter the page |
+| GET | `/api/management/recent-activity/summary` | Underlying counts since `from` (events, stories, articles, corrections, errors) |
+| GET | `/api/management/recent-activity/volume` | Recorded event counts for `metric` and `range` |
+| GET | `/api/management/recent-activity/{id}` | One event, its stored related records, and any trace steps that have rows |
 | GET | `/api/management/health` | Eight processes with their statuses |
 | GET | `/api/management/events` | The live stream: `ready` on connect, named `change` events, a heartbeat every `news-rater.management.heartbeat` (default 15s) |
 | GET | `/api/management/performance` | Algorithm performance: incoming articles, grouping behavior, and verified accuracy, for 24h, 7d, 30d, 90d, or a custom range of at most 90 days |
@@ -94,7 +104,7 @@ The redesigned Management section reads the same rows through `/api/management`.
 | GET | `/api/management/performance/versions` | Algorithm versions, newest first |
 | GET | `/api/management/performance/versions/compare` | Two versions scored on the same frozen benchmark pairs |
 | GET | `/api/management/evaluation/today` | Today's review pairs. Reading never draws a pair |
-| POST | `/api/management/evaluation/pairs/{id}/label` | Yes, same event; No, different events; or I'm not sure. A second answer supersedes the first and both stay |
+| POST | `/api/management/evaluation/pairs/{id}/label` | Same event, different events, unsure, or skip. A second answer supersedes the first and both stay. Skip is excluded from accuracy |
 | GET, PUT | `/api/management/evaluation/settings` | Pairs per day, between 10 and 20 |
 
 Clustering shows up as the Article grouping and Article processing rows of `/api/management/health`, and as the measurements on Algorithm performance. The legacy `/api/management` paths (`/overview`, `/clusters`, `/bias`, `/sources`, `/queue`, `/activity`, `/series`, `/preview`, `/actions`) still answer until the UI stops calling them. `/series` still returns the string "Insufficient evaluation data" for its nine accuracy fields. `/performance` sends null instead.
@@ -129,7 +139,7 @@ A grouping change is a grouping alert. An accuracy change is an accuracy alert. 
 
 ## Verified accuracy
 
-Accuracy comes only from human labels. The sampler draws `news-rater.evaluation.daily-pairs` pairs a day (default 15, allowed 10 to 20) from the last 7 days of decisions. About two thirds are representative: a random pair from the same story (`RANDOM_GROUPED`) or a random pair the engine scored and left apart (`RANDOM_SEPARATED`). The rest are targeted (`BORDERLINE`, `LOW_CONFIDENCE`, `POSSIBLE_MISSED_MATCH`) and are reported apart so hard examples never move the headline numbers. A labeled pair is not drawn again. An article with no stored features is skipped. The prediction stays hidden until the pair is answered.
+Accuracy comes only from human labels. The sampler draws `news-rater.evaluation.daily-pairs` pairs a day (default 20, allowed 10 to 20) from the last 7 days of decisions. About two thirds are representative: a random pair from the same story (`RANDOM_GROUPED`) or a random pair the engine scored and left apart (`RANDOM_SEPARATED`). The rest are targeted (`BORDERLINE`, `LOW_CONFIDENCE`, `POSSIBLE_MISSED_MATCH`) and are reported apart so hard examples never move the headline numbers. A labeled pair is not drawn again. An article with no stored features is skipped. The prediction stays hidden until the pair is answered.
 
 Only representative pairs answered same or different count. "I'm not sure" is stored and excluded. An unreviewed decision is never counted as correct. For each stratum and day, answers are weighted by the population they were drawn from: T = Σ N · same / answered.
 

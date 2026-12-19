@@ -5,7 +5,12 @@ import { exactTime, formatAxis, formatMetric, hourLabel, parseTime, shortDate } 
 import { pluralize } from './plural';
 
 const HEIGHT = 180;
+const HERO_HEIGHT = 280;
 const PAD = { top: 12, right: 14, bottom: 26, left: 52 };
+const HERO_PAD = { top: 16, right: 8, bottom: 8, left: 8 };
+const AXES_PAD = { top: 10, right: 8, bottom: 4, left: 46 };
+const AXES_HEIGHT = 168;
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
 const MIN_WIDTH = 280;
 
 interface PlotPoint {
@@ -22,11 +27,14 @@ interface Segment {
   x2: number;
   y2: number;
   dashed: boolean;
+  /** Green when the value rose or held after a rise. Red when it fell or held after a fall. */
+  tone: 'up' | 'down';
 }
 
 interface Tick {
   position: number;
   label: string;
+  anchor?: 'start' | 'middle' | 'end';
 }
 
 interface MarkerLine {
@@ -55,15 +63,31 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
   readonly markers = input<ManagementVersionMarker[]>([]);
   /** The usual value, drawn as a dashed line. */
   readonly baseline = input<number | null>(null);
+  /** A configured performance target, drawn in green. Null means no target is set. */
+  readonly target = input<number | null>(null);
+  /** A taller plot for the algorithm performance chart. */
+  readonly tall = input(false);
   readonly sampleNoun = input('item');
   /** Off when the page has nothing to show behind a point. */
   readonly inspectable = input(true);
+  /** Robinhood-style: large line, faint grid, fill, crosshair. */
+  readonly hero = input(false);
+  readonly fill = input(false);
+  /** Y-axis labels and a dot on each point, for the clustering card. */
+  readonly axes = input(false);
+  /** Up paints the line and fill green. Down paints them red. Flat stays ink. */
+  readonly tone = input<'up' | 'down' | 'flat' | 'none'>('none');
+  /** The previous period, aligned by index with points. Missing values leave a gap. */
+  readonly comparison = input<ManagementPoint[]>([]);
   readonly pointSelected = output<ManagementPoint>();
 
   private readonly host = viewChild<ElementRef<HTMLElement>>('frame');
   private observer: ResizeObserver | null = null;
   readonly width = signal(640);
-  readonly height = HEIGHT;
+  readonly height = computed(() => (this.tall() ? 280 : this.axes() ? AXES_HEIGHT : this.hero() ? HERO_HEIGHT : HEIGHT));
+  readonly fillId = `ov-fill-${Math.random().toString(36).slice(2, 9)}`;
+  readonly fillUpId = `${this.fillId}-up`;
+  readonly fillDownId = `${this.fillId}-down`;
   readonly active = signal<number | null>(null);
 
   private readonly times = computed(() => this.points().map((point) => parseTime(point.at)));
@@ -83,9 +107,10 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
   });
 
   private readonly yMax = computed(() => {
-    const values = this.points().map((point) => point.value).filter(isNumber);
+    const values = [...this.points(), ...this.comparison()].map((point) => point.value).filter(isNumber);
     const baseline = this.baseline();
-    const top = Math.max(0, ...values, isNumber(baseline) ? baseline : 0);
+    const target = this.target();
+    const top = Math.max(0, ...values, isNumber(baseline) ? baseline : 0, isNumber(target) ? target : 0);
     return niceCeiling(top, this.unit());
   });
 
@@ -105,25 +130,58 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
   readonly segments = computed<Segment[]>(() => {
     const segments: Segment[] = [];
     const plotted = new Map(this.plot().map((entry) => [entry.index, entry]));
+    let tone: 'up' | 'down' = 'up';
     for (let index = 1; index < this.points().length; index += 1) {
       const from = plotted.get(index - 1);
       const to = plotted.get(index);
       if (from && to) {
+        if (to.value > from.value) {
+          tone = 'up';
+        } else if (to.value < from.value) {
+          tone = 'down';
+        }
         segments.push({
           x1: from.x,
           y1: from.y,
           x2: to.x,
           y2: to.y,
           dashed: from.point.backfilled || to.point.backfilled,
+          tone,
         });
       }
     }
     return segments;
   });
 
+  readonly comparisonSegments = computed<Segment[]>(() => {
+    const current = this.plot();
+    const earlier = this.comparison();
+    const segments: Segment[] = [];
+    let previous: { x: number; y: number } | null = null;
+    current.forEach((entry) => {
+      const value = earlier[entry.index]?.value;
+      if (!isNumber(value)) {
+        previous = null;
+        return;
+      }
+      const point = { x: entry.x, y: this.y(value) };
+      if (previous) {
+        segments.push({ x1: previous.x, y1: previous.y, x2: point.x, y2: point.y, dashed: true, tone: 'up' });
+      }
+      previous = point;
+    });
+    return segments;
+  });
+
   readonly yTicks = computed<Tick[]>(() => {
-    const max = this.yMax();
-    return [0, 0.5, 1].map((share) => ({ position: this.y(max * share), label: formatAxis(max * share, this.unit()) }));
+    const { min, max } = this.ySpan();
+    const shares = this.axes() ? [0, 1 / 3, 2 / 3, 1] : this.hero() ? [0.5] : [0, 0.5, 1];
+    const tight = this.axes() && this.unit() === 'RATIO' && max - min < 0.1;
+    return shares.map((share) => {
+      const value = min + (max - min) * share;
+      const label = tight ? `${(value * 100).toFixed(1)}%` : formatAxis(value, this.unit());
+      return { position: this.y(value), label };
+    });
   });
 
   readonly xTicks = computed<Tick[]>(() => {
@@ -131,12 +189,26 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
     if (plot.length === 0) {
       return [];
     }
-    const wanted = Math.max(2, Math.min(6, Math.floor((this.width() - PAD.left - PAD.right) / 110)));
-    const step = Math.max(1, Math.ceil(plot.length / wanted));
+    if (this.hero()) {
+      return this.clockTicks();
+    }
+    const pad = this.pad();
+    const wanted = Math.max(2, Math.min(5, Math.floor((this.width() - pad.left - pad.right) / 140)));
+    const step = Math.max(1, Math.ceil((plot.length - 1) / (wanted - 1)));
     const ticks: Tick[] = [];
     for (let index = 0; index < plot.length; index += step) {
       ticks.push({ position: plot[index].x, label: this.timeLabel(plot[index].point.at) });
     }
+    const last = plot[plot.length - 1];
+    if (ticks[ticks.length - 1]?.position !== last.x) {
+      ticks.push({ position: last.x, label: this.timeLabel(last.point.at) });
+    }
+    if (ticks.length === 1) {
+      ticks[0] = { ...ticks[0], anchor: 'middle' };
+      return ticks;
+    }
+    ticks[0] = { ...ticks[0], anchor: 'start' };
+    ticks[ticks.length - 1] = { ...ticks[ticks.length - 1], anchor: 'end' };
     return ticks;
   });
 
@@ -159,10 +231,45 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
     return isNumber(baseline) ? this.y(baseline) : null;
   });
 
-  readonly plotLeft = PAD.left;
-  readonly plotTop = PAD.top;
-  readonly plotBottom = HEIGHT - PAD.bottom;
-  readonly plotRight = computed(() => this.width() - PAD.right);
+  readonly targetY = computed(() => {
+    const target = this.target();
+    return isNumber(target) ? this.y(target) : null;
+  });
+
+  private readonly pad = computed(() => (this.axes() ? AXES_PAD : this.hero() ? HERO_PAD : PAD));
+  /** Zero at the bottom, except the clustering chart, which frames the values it actually has. */
+  private readonly ySpan = computed(() => {
+    if (!this.axes()) {
+      return { min: 0, max: this.yMax() || 1 };
+    }
+    const values = this.points().map((point) => point.value).filter(isNumber);
+    const guides = [this.baseline(), this.target()].filter(isNumber);
+    if (values.length === 0 && guides.length === 0) {
+      return { min: 0, max: 1 };
+    }
+    let min = Math.min(...values, ...guides);
+    let max = Math.max(...values, ...guides);
+    const pad = min === max ? (this.unit() === 'RATIO' ? 0.02 : Math.max(max * 0.08, 1)) : (max - min) * 0.25;
+    min = Math.max(0, min - pad);
+    max = this.unit() === 'RATIO' ? Math.min(1, max + pad) : max + pad;
+    if (max <= min) {
+      max = min + (this.unit() === 'RATIO' ? 0.05 : 1);
+    }
+    return { min, max };
+  });
+  readonly plotLeft = computed(() => this.pad().left);
+  readonly plotTop = computed(() => this.pad().top);
+  readonly plotBottom = computed(() => this.height() - this.pad().bottom);
+  readonly plotRight = computed(() => this.width() - this.pad().right);
+  readonly areaPath = computed(() => {
+    const plot = this.plot();
+    if (plot.length === 0) {
+      return '';
+    }
+    const bottom = this.plotBottom();
+    const line = plot.map((entry, index) => `${index === 0 ? 'M' : 'L'}${entry.x.toFixed(2)} ${entry.y.toFixed(2)}`).join(' ');
+    return `${line} L${plot[plot.length - 1].x.toFixed(2)} ${bottom} L${plot[0].x.toFixed(2)} ${bottom} Z`;
+  });
 
   readonly activePoint = computed(() => {
     const index = this.active();
@@ -171,7 +278,16 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
 
   readonly tooltip = computed(() => {
     const entry = this.activePoint();
-    return entry ? this.describe(entry.point) : null;
+    if (!entry) {
+      return null;
+    }
+    const base = this.describe(entry.point);
+    const earlier = this.comparison()[entry.index];
+    if (!earlier || !isNumber(earlier.value)) {
+      return base;
+    }
+    const formatted = formatMetric(earlier.value, this.unit());
+    return formatted ? `${base} Previous period ${formatted}.` : base;
   });
 
   readonly summary = computed(() => {
@@ -264,6 +380,11 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  segmentFill(segment: Segment): string {
+    const bottom = this.plotBottom();
+    return `M${segment.x1.toFixed(2)} ${segment.y1.toFixed(2)} L${segment.x2.toFixed(2)} ${segment.y2.toFixed(2)} L${segment.x2.toFixed(2)} ${bottom} L${segment.x1.toFixed(2)} ${bottom} Z`;
+  }
+
   tooltipLeft(): number {
     const entry = this.activePoint();
     if (!entry) {
@@ -279,10 +400,11 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
       return 'center';
     }
     const inset = Math.min(160, this.width() * 0.22);
-    if (entry.x <= PAD.left + inset) {
+    const pad = this.pad();
+    if (entry.x <= pad.left + inset) {
       return 'start';
     }
-    if (entry.x >= this.width() - PAD.right - inset) {
+    if (entry.x >= this.width() - pad.right - inset) {
       return 'end';
     }
     return 'center';
@@ -316,7 +438,52 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
     if (point.backfilled) {
       parts.push('worked out later from stored records');
     }
+    const target = this.target();
+    if (isNumber(target)) {
+      parts.push(`Target ${formatMetric(target, this.unit()) ?? ''}`.trim());
+    }
     return parts.join(' · ');
+  }
+
+  /** Even clock marks under a hero chart, instead of a label on whatever bucket the index step lands on. */
+  private clockTicks(): Tick[] {
+    const [min, max] = this.xDomain();
+    const pad = this.pad();
+    const inner = Math.max(1, this.width() - pad.left - pad.right);
+    const wanted = Math.max(2, Math.min(5, Math.floor(inner / 128)));
+    const marks = this.bucket() === 'HOUR' ? hourMarks(min, max, wanted) : dayMarks(min, max, wanted);
+    const times = boundMarks(marks, min, max);
+    const ticks = times.map((time) => ({
+      position: this.x(time),
+      label: this.axisLabel(time),
+    }));
+    const gap = 72;
+    const kept: Tick[] = [];
+    ticks.forEach((tick, index) => {
+      const previous = kept[kept.length - 1];
+      const isLast = index === ticks.length - 1;
+      if (!previous || tick.position - previous.position >= gap) {
+        kept.push(tick);
+      } else if (isLast && kept.length > 1) {
+        kept[kept.length - 1] = tick;
+      }
+    });
+    const edge = 40;
+    return kept.map((tick) => ({
+      ...tick,
+      anchor: tick.position < pad.left + edge ? 'start' : tick.position > this.width() - pad.right - edge ? 'end' : 'middle',
+    }));
+  }
+
+  private axisLabel(time: number): string {
+    if (this.bucket() === 'HOUR') {
+      return hourLabel(time);
+    }
+    const [min, max] = this.xDomain();
+    if (this.axes() && max - min <= 8 * 24 * 60 * 60 * 1000) {
+      return WEEKDAY_FORMAT.format(time);
+    }
+    return shortDate(new Date(time).toISOString()) ?? 'Unknown time';
   }
 
   private timeLabel(iso: string, long = false): string {
@@ -340,12 +507,15 @@ export class TrendChartComponent implements AfterViewInit, OnDestroy {
   private x(time: number): number {
     const [min, max] = this.xDomain();
     const span = max - min || 1;
-    return PAD.left + ((time - min) / span) * (this.width() - PAD.left - PAD.right);
+    const pad = this.pad();
+    return pad.left + ((time - min) / span) * (this.width() - pad.left - pad.right);
   }
 
   private y(value: number): number {
-    const max = this.yMax() || 1;
-    return HEIGHT - PAD.bottom - (value / max) * (HEIGHT - PAD.top - PAD.bottom);
+    const { min, max } = this.ySpan();
+    const span = max - min || 1;
+    const pad = this.pad();
+    return this.height() - pad.bottom - ((value - min) / span) * (this.height() - pad.top - pad.bottom);
   }
 }
 
@@ -374,6 +544,57 @@ function niceCeiling(value: number, unit: ManagementMetricUnit): number {
   return 10 * magnitude;
 }
 
+/** Local hours on a fixed step, so a day reads 6 PM, 12 AM, 6 AM, 12 PM rather than the last bucket. */
+function hourMarks(min: number, max: number, wanted: number): number[] {
+  const spanHours = Math.max(1, (max - min) / 3600000);
+  const steps = [1, 2, 3, 4, 6, 12];
+  const step = steps.find((candidate) => spanHours / candidate <= Math.max(1, wanted - 1)) ?? 12;
+  const cursor = new Date(min);
+  cursor.setMinutes(0, 0, 0);
+  const remainder = cursor.getHours() % step;
+  if (remainder !== 0) {
+    cursor.setHours(cursor.getHours() + (step - remainder));
+  } else if (cursor.getTime() < min) {
+    cursor.setHours(cursor.getHours() + step);
+  }
+  const marks: number[] = [];
+  while (cursor.getTime() <= max) {
+    marks.push(cursor.getTime());
+    cursor.setHours(cursor.getHours() + step);
+  }
+  return marks.length >= 2 ? marks : [min, max];
+}
+
+/** Local midnights on a fixed step, so a week reads every day or every other day. */
+function dayMarks(min: number, max: number, wanted: number): number[] {
+  const spanDays = Math.max(1, (max - min) / 86400000);
+  const steps = [1, 2, 3, 7, 14, 30];
+  const step = steps.find((candidate) => spanDays / candidate <= Math.max(1, wanted - 1)) ?? 30;
+  const cursor = new Date(min);
+  cursor.setHours(0, 0, 0, 0);
+  if (cursor.getTime() < min) {
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  const marks: number[] = [];
+  while (cursor.getTime() <= max + 1000) {
+    marks.push(cursor.getTime());
+    cursor.setDate(cursor.getDate() + step);
+  }
+  return marks.length >= 2 ? marks : [min, max];
+}
+
+/** Keep the first and last moment when a round mark does not already sit on them. */
+function boundMarks(marks: number[], min: number, max: number): number[] {
+  const result = [...marks];
+  if (result.length === 0 || result[0] - min > 60 * 1000) {
+    result.unshift(min);
+  }
+  if (max - result[result.length - 1] > 60 * 1000) {
+    result.push(max);
+  }
+  return result;
+}
+
 function shortVersion(versionId: string): string {
-  return versionId.length > 14 ? `${versionId.slice(0, 13)}…` : versionId;
+  return versionId;
 }

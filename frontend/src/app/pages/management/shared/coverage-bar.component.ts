@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { BiasDistribution, ManagementCoverage, ManagementCoverageSlice, ManagementCoverageView, ManagementLean } from '../../../models';
 import { LEAN_LABELS, NO_RATINGS_MESSAGE, ONE_RATED_SOURCE_MESSAGE, ONE_RATED_SOURCE_SITE_MESSAGE } from './copy';
-import { formatPct } from './format';
+import { formatPct, formatShare } from './format';
 import { joinList, pluralize } from './plural';
 
 export type CoverageMode = 'three' | 'five';
@@ -30,7 +30,10 @@ const SIDES: { id: string; label: string; leans: ManagementLean[]; pct: (d: Bias
   selector: 'app-mgmt-coverage-bar',
   templateUrl: './coverage-bar.component.html',
   styleUrl: './coverage-bar.component.css',
-  host: { '[class.is-five]': "mode() === 'five'" },
+  host: {
+    '[class.is-five]': "mode() === 'five'",
+    '[class.is-pill]': 'pill()',
+  },
 })
 export class CoverageBarComponent {
   readonly coverage = input.required<ManagementCoverage>();
@@ -40,6 +43,8 @@ export class CoverageBarComponent {
   readonly scope = input<'story' | 'site'>('story');
   /** Bar only, for list rows. */
   readonly compact = input(false);
+  /** One rounded bar, with no gap between the sides. */
+  readonly pill = input(false);
   readonly showSources = input(false);
 
   readonly noRatingsMessage = NO_RATINGS_MESSAGE;
@@ -67,6 +72,10 @@ export class CoverageBarComponent {
   });
 
   readonly segments = computed<Segment[]>(() => {
+    const precise = this.preciseSegments();
+    if (precise) {
+      return precise;
+    }
     const unit = this.bySource() ? 'news source' : 'article';
     if (this.mode() === 'five') {
       return this.slices().map((slice) => ({
@@ -94,6 +103,25 @@ export class CoverageBarComponent {
       .map((segment) => `${segment.label} ${segment.pctText}`)
       .join(', ')}`,
   );
+
+  private preciseSegments(): Segment[] | null {
+    const block = this.bySource() ? this.coverage().preciseBySource : this.coverage().precise;
+    const shares = this.mode() === 'five' ? block?.fiveRated : block?.threeRated;
+    if (!shares?.some((item) => item.share != null)) {
+      return null;
+    }
+    const unit = this.bySource() ? 'news source' : 'article';
+    return shares
+      .filter((item) => item.lean !== 'UNRATED')
+      .map((item) => ({
+        id: item.lean.toLowerCase(),
+        label: item.lean in LEAN_LABELS ? LEAN_LABELS[item.lean as ManagementLean] : item.lean,
+        pct: item.share ?? 0,
+        pctText: formatShare(item.share) ?? '0%',
+        countText: pluralize(item.count, unit),
+        sources: '',
+      }));
+  }
 
   private sourcesFor(leans: ManagementLean[]): string[] {
     const names: string[] = [];

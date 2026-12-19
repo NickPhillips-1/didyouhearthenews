@@ -53,9 +53,10 @@ public class ManagementPerformanceController {
             @RequestParam(required = false, defaultValue = "7d") String range,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
-            @RequestParam(required = false) String dataset) {
+            @RequestParam(required = false) String dataset,
+            @RequestParam(required = false, defaultValue = "rolling") String baseline) {
         gate.requireAdmin();
-        return performance.performance(range, from, to, dataset);
+        return performance.performance(range, from, to, dataset, baseline);
     }
 
     @GetMapping("/performance/metrics/{code}/points")

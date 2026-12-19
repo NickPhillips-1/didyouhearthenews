@@ -19,6 +19,7 @@ import {
   storyPage,
   storyRow,
 } from '../testing/management-fixtures';
+import { MANAGEMENT_LOADING_MIN_MS } from '../shared/loading-hold';
 import { StoriesComponent } from './stories.component';
 import { mergeRows, readStoriesQuery, storiesApiQuery } from './stories-query';
 import { StoryDetailComponent } from './story-detail.component';
@@ -33,8 +34,6 @@ const ROUTES: Routes = [
     ],
   },
 ];
-
-const CHOOSE = 'Choose a story to see what readers see and why its articles are together.';
 
 function summary(id: number): StorySummary {
   return {
@@ -62,7 +61,7 @@ describe('StoriesComponent', () => {
   function configure(overrides: Record<string, unknown> = {}): void {
     api = fakeApi(overrides);
     TestBed.configureTestingModule({
-      providers: [provideRouter(ROUTES), ManagementLiveService, { provide: StoryApiService, useValue: api }],
+      providers: [provideRouter(ROUTES), ManagementLiveService, { provide: StoryApiService, useValue: api }, { provide: MANAGEMENT_LOADING_MIN_MS, useValue: 0 }],
     });
   }
 
@@ -100,6 +99,14 @@ describe('StoriesComponent', () => {
     return found;
   }
 
+  function metric(label: string): HTMLButtonElement {
+    const found = Array.from(root().querySelectorAll<HTMLButtonElement>('.sl-metric')).find((button) => textOf(button).includes(label));
+    if (!found) {
+      throw new Error(`no metric ${label}`);
+    }
+    return found;
+  }
+
   function field<T extends HTMLElement>(id: string): T {
     return root().querySelector(`#${id}`) as T;
   }
@@ -127,19 +134,19 @@ describe('StoriesComponent', () => {
     const text = textOf(page);
     expect(text).toContain('No stories yet');
     expect(text).toContain('Stories appear here when articles are grouped or when a reader opens a link.');
-    expect(text).toContain(CHOOSE);
-    expect(Array.from(page.querySelectorAll('.m-chip')).map((item) => textOf(item))).toEqual([
-      'All stories 0',
-      'Published 0',
+    expect(text).not.toContain('Choose a story');
+    expect(Array.from(page.querySelectorAll('.sl-metric')).map((item) => textOf(item))).toEqual([
+      'Total stories 0',
+      'Published stories 0',
       'On the front page 0',
-      'Hidden 0',
-      'Not on the website 0',
-      'Waiting for review 0',
-      'Single-article stories 0',
-      'Multiple-article stories 0',
-      'Multiple news sources 0',
+      'Needs review 0 None waiting',
       'Potential grouping mistakes 0',
-      'Recently updated 0',
+    ]);
+    expect(Array.from(page.querySelectorAll('[role="tab"]')).map((item) => textOf(item))).toEqual([
+      'All stories',
+      'Published',
+      'Needs review',
+      'Hidden',
     ]);
     expect(chip('All stories').getAttribute('aria-pressed')).toBe('true');
     expect(textOf(field('sl-source'))).toBe('All news sources');
@@ -311,8 +318,8 @@ describe('StoriesComponent', () => {
     const ids = frontPageStoryIds(stories);
     expect(ids.length).toBeGreaterThan(0);
     await open('/management/stories', { list: () => of(stories) });
-    expect(textOf(chip('On the front page'))).toBe(`On the front page ${ids.length}`);
-    chip('On the front page').click();
+    expect(textOf(metric('On the front page'))).toBe(`On the front page ${ids.length}`);
+    metric('On the front page').click();
     await settle();
     expect(params()['filter']).toBe('front_page');
     expect(lastRequest()).toEqual(jasmine.objectContaining({ filter: 'front_page', ids }));
@@ -320,9 +327,10 @@ describe('StoriesComponent', () => {
 
   it('turns the front page filter off when the home page selection cannot load', async () => {
     const page = await open('/management/stories', { list: () => throwError(() => httpError(500)) });
-    expect(chip('On the front page').disabled).toBeTrue();
-    expect(chip('On the front page').getAttribute('title')).toBe("The front page couldn't be loaded.");
-    expect(textOf(chip('On the front page'))).toBe('On the front page');
+    expect(metric('On the front page').disabled).toBeTrue();
+    expect(metric('On the front page').getAttribute('title')).toBe("The front page couldn't be loaded.");
+    expect(textOf(metric('On the front page'))).toContain('On the front page');
+    expect(textOf(metric('On the front page'))).not.toMatch(/\d/);
     expectCleanText(page);
   });
 
@@ -349,19 +357,26 @@ describe('StoriesComponent', () => {
       }),
     ];
     const page = await open('/management/stories?filter=published', { managementStories: () => of(storyPage(rows)) });
-    const [first, second] = rowLinks();
+    const [first, second] = Array.from(page.querySelectorAll('tbody tr'));
     expect(textOf(first)).toContain('Senate passes the farm bill');
-    expect(textOf(first)).toContain('Published 3 articles · 2 news sources 2 waiting for review Possible grouping mistake');
-    expect(textOf(first)).toContain('Updated');
-    expect(textOf(first)).toContain('Story ID 12');
+    expect(textOf(first)).toContain('3 articles');
+    expect(textOf(first)).toContain('2 news sources');
+    expect(textOf(first)).toContain('2 waiting');
+    expect(textOf(first)).toContain('Grouping issue');
+    expect(textOf(first)).toContain('Published');
+    expect(textOf(first)).not.toContain('Story ID');
     expect(first.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Left 50%, Center 25%, Right 25%');
     expect(first.querySelector('time')?.getAttribute('title')).toBeTruthy();
-    expect(textOf(second)).toContain('Not on the website 1 article · 1 news source');
-    expect(textOf(second)).toContain('No ratings yet');
-    expect(textOf(second)).toContain('Last update not recorded · Not published yet');
-    expect(second.querySelector('app-bias-bar')).toBeNull();
-    expect(first.getAttribute('href')).toBe('/management/stories/s12?filter=published');
-    expect(second.getAttribute('href')).toBe('/management/stories/e7?filter=published');
+    expect(textOf(second)).toContain('House debates the budget');
+    expect(textOf(second)).toContain('1 article');
+    expect(textOf(second)).toContain('1 news source');
+    expect(textOf(second)).toContain('Not on the website');
+    expect(textOf(second)).toContain('Not enough data');
+    expect(textOf(second)).toContain('Last update not recorded');
+    expect(textOf(second)).toContain('Not reviewed');
+    expect(textOf(second)).not.toContain('Story ID');
+    expect(first.querySelector('a.sl-row')?.getAttribute('href')).toBe('/management/stories/s12?filter=published');
+    expect(second.querySelector('a.sl-row')?.getAttribute('href')).toBe('/management/stories/e7?filter=published');
     expect(textOf(page)).not.toMatch(/\b1 (articles|news sources)\b/);
     expectCleanText(page);
   });
@@ -372,20 +387,29 @@ describe('StoriesComponent', () => {
       managementStories: () => of(storyPage(rows)),
       managementStory: (ref: string) => of(storyDetail({ story: rows.find((row) => row.ref === ref) ?? rows[0] })),
     });
-    expect(textOf(page)).toContain(CHOOSE);
+    expect(page.querySelector('.sl-drawer.is-open')).toBeNull();
     rowLinks()[0].click();
     await settle();
     expect(TestBed.inject(Router).url).toBe('/management/stories/s12?filter=published');
     expect(api['managementStory']).toHaveBeenCalledWith('s12');
     expect(rowLinks()[0].getAttribute('aria-current')).toBe('true');
     expect(rowLinks()[1].getAttribute('aria-current')).toBeNull();
-    expect(textOf(page)).not.toContain(CHOOSE);
+    expect(page.querySelector('.sl-drawer.is-open')).not.toBeNull();
+    expect(document.body.style.overflow).toBe('hidden');
     expect(textOf(page.querySelector('app-mgmt-story-detail h2'))).toBe('Senate passes the farm bill');
     const calls = api['managementStories'].calls.count();
     await harness.navigateByUrl('/management/stories?filter=published');
-    expect(textOf(page)).toContain(CHOOSE);
+    expect(page.querySelector('.sl-drawer.is-open')).toBeNull();
     expect(page.querySelector('[aria-current="true"]')).toBeNull();
     expect(api['managementStories'].calls.count()).toBe(calls);
+
+    rowLinks()[0].click();
+    await settle();
+    buttonNamed(page.querySelector('.sl-drawer') as HTMLElement, 'Close')?.click();
+    await settle();
+    expect(page.querySelector('.sl-drawer.is-open')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(TestBed.inject(Router).url).toBe('/management/stories?filter=published');
   });
 
   it('offers to clear the filters when nothing matches, and keeps the sort', async () => {
@@ -428,7 +452,11 @@ describe('StoriesComponent', () => {
     harness.detectChanges();
     expect(headlines()).toEqual(['Alpha', 'Charlie, updated', 'Delta']);
     expect(rowLinks()[0]).toBe(alpha);
-    expect(textOf(alpha)).toContain('2 articles');
+    expect(textOf(alpha.closest('tr'))).toContain('2 articles');
+    expect(textOf(page)).toContain('New stories match these filters.');
+    buttonNamed(page, 'Show the latest order')?.click();
+    harness.detectChanges();
+    expect(headlines()).toEqual(['Charlie, updated', 'Alpha', 'Delta']);
   });
 
   it('keeps the rows on screen when a refresh fails', async () => {

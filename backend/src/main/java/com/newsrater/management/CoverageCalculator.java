@@ -36,11 +36,12 @@ public class CoverageCalculator {
     }
 
     public ManagementCoverageDto coverage(List<Item> items, Map<String, Bias> proposals) {
-        List<Article> articles = new ArrayList<>(items.size());
+        List<Item> unique = dedupe(items);
+        List<Article> articles = new ArrayList<>(unique.size());
         int[] five = new int[5];
         List<Set<String>> names = sets();
         Map<String, Item> firstBySource = new LinkedHashMap<>();
-        for (Item item : items) {
+        for (Item item : unique) {
             articles.add(item.article());
             Bias lean = bias.countedBias(item.article(), proposals);
             int index = index(lean);
@@ -81,7 +82,21 @@ public class CoverageCalculator {
                 ratedSources,
                 threeBySource.untracked(),
                 List.copyOf(unratedSourceNames),
-                state);
+                state,
+                CoverageAnalytics.precise(five, three.untracked()),
+                CoverageAnalytics.precise(fiveBySource, threeBySource.untracked()));
+    }
+
+    /** One row per stored article id, or per URL when the article has not been saved. */
+    static List<Item> dedupe(List<Item> items) {
+        Map<String, Item> seen = new LinkedHashMap<>();
+        for (Item item : items) {
+            if (item == null || item.article() == null) {
+                continue;
+            }
+            seen.putIfAbsent(CoverageAnalytics.articleKey(item.article()), item);
+        }
+        return new ArrayList<>(seen.values());
     }
 
     /** The five leans in order, nested inside {@code three}. Percents are null only when nothing is rated. */

@@ -1,11 +1,41 @@
 import { ParamMap } from '@angular/router';
 import { ManagementStoryCounts, ManagementStoryFilter, ManagementStoryRow, ManagementStorySort } from '../../../models';
 import type { ManagementStoryQuery } from '../../../story-api.service';
-import { STORY_FILTER_LABELS, STORY_SORT_LABELS } from '../shared/copy';
+import { STORY_FILTER_LABELS, STORY_SORT_LABELS, Tone } from '../shared/copy';
 
 export const PAGE_SIZE = 25;
 export const STORY_FILTERS = Object.keys(STORY_FILTER_LABELS) as ManagementStoryFilter[];
 export const STORY_SORTS = Object.keys(STORY_SORT_LABELS) as ManagementStorySort[];
+
+/** Tabs on the Stories desk. The other filters live in the filters popover. */
+export const STORY_TABS = ['all', 'published', 'waiting_for_review', 'hidden'] as const;
+
+export type StoryTab = (typeof STORY_TABS)[number];
+
+export function isStoryTab(filter: ManagementStoryFilter): filter is StoryTab {
+  return (STORY_TABS as readonly string[]).includes(filter);
+}
+
+export const TAB_LABELS: Record<StoryTab, string> = {
+  all: 'All stories',
+  published: 'Published',
+  waiting_for_review: 'Needs review',
+  hidden: 'Hidden',
+};
+
+/**
+ * Review status is separate from publishing. Grouping issue and Needs review come from stored
+ * signals. Reviewed is not claimed: nothing on the row records a finished review.
+ */
+export function reviewOf(row: { possibleMistake: boolean; waitingCount: number }): { label: string; tone: Tone } {
+  if (row.possibleMistake) {
+    return { label: 'Grouping issue', tone: 'bad' };
+  }
+  if (row.waitingCount > 0) {
+    return { label: 'Needs review', tone: 'info' };
+  }
+  return { label: 'Not reviewed', tone: 'muted' };
+}
 
 export type StoryOrder = 'asc' | 'desc';
 

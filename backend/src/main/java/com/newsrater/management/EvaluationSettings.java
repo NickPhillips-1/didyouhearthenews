@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "news-rater.evaluation")
 public class EvaluationSettings {
 
-    private int dailyPairs = 15;
+    private int dailyPairs = 20;
     private int minDailyPairs = 10;
     private int maxDailyPairs = 20;
     private int minReviews = 30;

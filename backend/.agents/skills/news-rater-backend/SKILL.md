@@ -74,12 +74,13 @@ Constructor injection. No field `@Autowired`.
 | Path | Service | Notes |
 | --- | --- | --- |
 | `GET /dashboard`, `GET /counts` | `ManagementDashboardService` | Site counts, attention list, site coverage, grouping summary, newest ten activity items |
-| `GET /stories`, `GET /stories/{ref}` | `ManagementStoryService` | `filter`, `q`, `sort`, `order`, `from`, `to`, `source`, `ids` (≤ 200, comma), `page`, `size` (≤ 100). `total` is the whole filtered set, not the page |
+| `GET /stories`, `GET /stories/{ref}` | `ManagementStoryService` | `filter`, `q`, `sort`, `order`, `from`, `to`, `source`, `ids` (≤ 200, comma), `page`, `size` (≤ 100). `total` is the whole filtered set, not the page. `q` also matches a story id or ref exactly |
+| `GET /stories/{ref}/development` | `ManagementStoryService` | `metric` (`articles`, `sources`, `coverage`, `confidence`), `range` (`1h`, `24h`, `7d`, `all`). Stored history only. `confidence` is always unavailable |
 | `POST /changes/preview`, `POST /changes`, `POST /changes/{id}/undo` | `ManagementChangeService` | Preview is admin and answers `allowed=false` with a `blockedReason`; apply and undo need the writer gate |
-| `GET /review-items`, `POST /review-items/{id}/answer` | `ManagementReviewService` | Answers that only record a verdict stay available in read-only mode; the rest answer `BLOCKED_READ_ONLY` |
+| `GET /review-items`, `POST /review-items/{id}/answer`, `GET /review-history` | `ManagementReviewService` | Answers that only record a verdict stay available in read-only mode; the rest answer `BLOCKED_READ_ONLY`. History rows are not rewritten |
 | `GET /coverage` | `ManagementCoverageService` | Every published story, equal to `BiasDistributionService` for the same articles |
 | `GET /news-sources`, `GET /news-sources/{code}`, `POST /news-sources/{code}/approve` | `ManagementSourceService` | One row per publication with its feeds nested; possible duplicates are flagged, never merged. Approve needs the writer gate |
-| `GET /recent-activity` | `ManagementActivityService` | Cursor paged, newest first |
+| `GET /recent-activity`, `/summary`, `/volume`, `/{id}` | `ManagementActivityService` | Cursor paged feed, underlying counts, volume, and one event. Grouping is presentation only |
 | `GET /health` | `ManagementHealthService` | Eight processes |
 | `GET /events` | `ManagementEvents` | SSE: `ready` on connect, named `change` events, heartbeat every `news-rater.management.heartbeat` |
 

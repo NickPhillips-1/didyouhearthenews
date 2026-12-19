@@ -121,6 +121,63 @@ describe('SeatChartComponent', () => {
     expect(root.textContent).toContain('House seats');
   });
 
+  it('draws only the seats the party filter keeps', () => {
+    const people = [
+      person({ id: 'ny', name: 'Ada Blue', party: 'Democratic', state: 'New York' }),
+      person({ id: 'al', name: 'Cal Red', party: 'Republican', state: 'Alabama' }),
+      person({ id: 'tx', name: 'Dee Red', party: 'Republican', state: 'Texas' }),
+      person({ id: 'fl', name: 'Eve Red', party: 'Republican', state: 'Florida' }),
+    ];
+    const fixture = setup(
+      {
+        body: 'SENATE',
+        votingSeats: 4,
+        seatedVoting: 4,
+        vacant: 0,
+        nonVoting: 0,
+        complete: true,
+        majorityParty: 'Republican',
+        majorityThreshold: 3,
+        parties: [
+          { party: 'Democratic', count: 1 },
+          { party: 'Republican', count: 3 },
+        ],
+        nonVotingParties: [],
+      },
+      people,
+    );
+    fixture.componentInstance.matched = people.filter((member) => member.party === 'Democratic');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const classes = [...root.querySelectorAll('.seat')].map((circle) => circle.getAttribute('class') ?? '');
+    expect(classes).toEqual(['seat democratic']);
+    expect(root.querySelector('.chart-total')?.textContent?.trim()).toBe('1');
+    expect(root.querySelector('.chart-caption')?.textContent).toContain('of 4 Senate seats');
+    expect(root.querySelector('.majority')).toBeNull();
+    expect(root.textContent).toContain('1 Democrat');
+    expect(root.textContent).not.toContain('Republicans');
+  });
+
+  it('does not call an empty filter a missing roster', () => {
+    const fixture = setup({
+      body: 'SENATE',
+      votingSeats: 100,
+      seatedVoting: 1,
+      vacant: 0,
+      nonVoting: 0,
+      complete: false,
+      majorityParty: null,
+      majorityThreshold: 51,
+      parties: [{ party: 'Democratic', count: 1 }],
+      nonVotingParties: [],
+    });
+    fixture.componentInstance.matched = [];
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.partial')).toBeNull();
+    expect(root.textContent ?? '').not.toContain('on this roster');
+  });
+
   it('names the person on hover and keeps vacancies unlabeled', () => {
     const fixture = setup(
       {

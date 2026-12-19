@@ -1,144 +1,107 @@
 import {
-  BiasDistribution,
   ManagementCoverage,
-  ManagementCoverageSlice,
+  ManagementCoverageBase,
+  ManagementCoveragePrecise,
+  ManagementCoverageShare,
   ManagementCoverageView,
   ManagementLean,
 } from '../../../models';
-import { LEAN_LABELS, NO_RATINGS_MESSAGE, ONE_RATED_SOURCE_MESSAGE } from '../shared/copy';
+import { LEAN_LABELS } from '../shared/copy';
 import type { CoverageMode } from '../shared/coverage-bar.component';
-import { formatPct } from '../shared/format';
-import { formatCount, isAre, nounFor, pluralize } from '../shared/plural';
 
-/** The three categories readers see. Counts and percents come from the same API distribution. */
-const SIDES: {
+export interface CoverageSegment {
+  id: string;
   label: string;
-  leans: ManagementLean[];
-  count: (distribution: BiasDistribution) => number;
-  pct: (distribution: BiasDistribution) => number;
-}[] = [
-  { label: 'Left', leans: ['LEFT', 'LEAN_LEFT'], count: (d) => d.left, pct: (d) => d.leftPct },
-  { label: 'Center', leans: ['CENTER'], count: (d) => d.center, pct: (d) => d.centerPct },
-  { label: 'Right', leans: ['LEAN_RIGHT', 'RIGHT'], count: (d) => d.right, pct: (d) => d.rightPct },
-];
-
-export const THREE_WAY_FOLD = 'Left combines Left and Lean left. Right combines Lean right and Right.';
-export const FIVE_WAY_FOLD = 'In three categories, Left and Lean left make up Left, and Lean right and Right make up Right.';
-export const LEAN_BELONGS_TO_SOURCE = 'A political leaning belongs to the news source, not to the article.';
-export const FIRST_ARTICLE_RULE = 'Each news source is counted once, using the rating of its first article in the story.';
-export const ROUNDING_NOTE = 'Percentages are rounded to whole numbers so they add up to 100.';
-export const NO_PUBLIC_ARTICLES = 'No article of this story is on the website, so there is nothing to count.';
-
-function distributionFor(coverage: ManagementCoverage, view: ManagementCoverageView): BiasDistribution {
-  return view === 'by_source' ? coverage.threeWayBySource : coverage.threeWay;
+  count: number;
+  share: number | null;
 }
 
-function slicesFor(coverage: ManagementCoverage, view: ManagementCoverageView): ManagementCoverageSlice[] {
-  return (view === 'by_source' ? coverage.fiveWayBySource : coverage.fiveWay) ?? [];
-}
+const SHARE_LABELS: Record<string, string> = {
+  LEFT: 'Left',
+  LEAN_LEFT: 'Lean left',
+  CENTER: 'Center',
+  LEAN_RIGHT: 'Lean right',
+  RIGHT: 'Right',
+  UNRATED: 'Unrated',
+  LEFT_GROUP: 'Left',
+  RIGHT_GROUP: 'Right',
+  COMPLETENESS: 'Rating completeness',
+};
 
-/** True when the bar has percents to show: the same rule the coverage bar uses. */
-export function hasRatings(coverage: ManagementCoverage, view: ManagementCoverageView): boolean {
-  return coverage.state !== 'NO_RATINGS' && (distributionFor(coverage, view)?.trackedTotal ?? 0) > 0;
-}
-
-function namesFor(slices: ManagementCoverageSlice[], leans: ManagementLean[]): string[] {
-  const names: string[] = [];
-  for (const slice of slices) {
-    if (!leans.includes(slice.lean)) {
-      continue;
-    }
-    for (const name of slice.sources ?? []) {
-      const clean = name?.trim();
-      if (clean && !names.includes(clean)) {
-        names.push(clean);
-      }
-    }
+export function shareLabel(lean: string): string {
+  if (lean in LEAN_LABELS) {
+    return LEAN_LABELS[lean as ManagementLean];
   }
-  return names;
+  return SHARE_LABELS[lean] ?? lean;
 }
 
-/** Unrated news source names, or null when there are none. */
-export function unratedNames(coverage: ManagementCoverage): string | null {
-  const names = (coverage.unratedSourceNames ?? []).map((name) => name?.trim()).filter((name): name is string => !!name);
-  return names.length > 0 ? names.join(', ') : null;
+export function shareId(lean: string): string {
+  if (lean === 'LEFT_GROUP') {
+    return 'left';
+  }
+  if (lean === 'RIGHT_GROUP') {
+    return 'right';
+  }
+  return lean.toLowerCase();
 }
 
-/** Total articles, unique news sources, rated and unrated: separate facts, each pluralized. */
-export function coverageFacts(coverage: ManagementCoverage, view: ManagementCoverageView, article = 'article'): string[] {
-  const facts = [pluralize(coverage.articles, article), pluralize(coverage.sources, 'news source')];
-  if (view === 'by_source') {
-    facts.push(pluralize(coverage.ratedSources, 'rated news source'), pluralize(coverage.unratedSources, 'unrated news source'));
-  } else {
-    facts.push(pluralize(coverage.ratedArticles, 'rated article'), pluralize(coverage.unratedArticles, 'unrated article'));
+/** The precise lists for this measurement. By story is chosen by the caller. */
+export function measurementShares(
+  precise: ManagementCoveragePrecise | null | undefined,
+  base: ManagementCoverageBase,
+  mode: CoverageMode,
+): ManagementCoverageShare[] {
+  if (!precise) {
+    return [];
   }
-  return facts;
-}
-
-function ratedLine(count: number, view: ManagementCoverageView): string {
-  if (view === 'by_source') {
-    return count === 0 ? 'No news source is rated.' : `${pluralize(count, 'news source')} ${isAre(count)} rated.`;
-  }
-  if (count === 0) {
-    return 'No article comes from a rated news source.';
-  }
-  return `${pluralize(count, 'article')} ${count === 1 ? 'comes' : 'come'} from a rated news source.`;
-}
-
-function unratedLine(count: number, unit: string): string {
-  return `${pluralize(count, unit)} ${isAre(count)} unrated, so ${count === 1 ? 'it is' : 'they are'} left out of the percentages.`;
-}
-
-function categoryLine(label: string, pct: number | null | undefined, count: number, total: number, unit: string, names: string[]): string {
-  const share = `${formatCount(count)} of ${formatCount(total)} rated ${nounFor(total, unit)}`;
-  const who = names.length > 0 ? ` (${names.join(', ')})` : '';
-  return `${label} ${formatPct(pct) ?? '0%'}: ${share}${who}.`;
-}
-
-/**
- * "How is this calculated?" for one story, from that story's own numbers. Every percent is the one
- * the API sent; the "2 of 4" beside it is that category's count over the rated total. Nothing here
- * divides counts.
- */
-export function explainCoverage(coverage: ManagementCoverage, mode: CoverageMode, view: ManagementCoverageView): string[] {
-  if (!(coverage.articles > 0)) {
-    return [NO_PUBLIC_ARTICLES];
-  }
-  const bySource = view === 'by_source';
-  const unit = bySource ? 'news source' : 'article';
-  const lines = [`${pluralize(coverage.articles, 'article')} from ${pluralize(coverage.sources, 'news source')}.`];
-  if (bySource) {
-    lines.push(FIRST_ARTICLE_RULE, ratedLine(coverage.ratedSources, view));
-    if (coverage.unratedSources > 0) {
-      lines.push(unratedLine(coverage.unratedSources, unit));
-    }
-  } else {
-    lines.push(ratedLine(coverage.ratedArticles, view));
-    if (coverage.unratedArticles > 0) {
-      lines.push(unratedLine(coverage.unratedArticles, unit));
-    }
-  }
-  if (!hasRatings(coverage, view)) {
-    lines.push(NO_RATINGS_MESSAGE);
-    return lines;
-  }
-  const distribution = distributionFor(coverage, view);
-  const total = distribution.trackedTotal;
-  const slices = slicesFor(coverage, view);
   if (mode === 'five') {
-    for (const slice of slices) {
-      lines.push(categoryLine(LEAN_LABELS[slice.lean], slice.pct, slice.count, total, unit, namesFor([slice], [slice.lean])));
-    }
-    lines.push(FIVE_WAY_FOLD);
-  } else {
-    for (const side of SIDES) {
-      lines.push(categoryLine(side.label, side.pct(distribution), side.count(distribution), total, unit, namesFor(slices, side.leans)));
-    }
-    lines.push('Left includes Lean left. Right includes Lean right.');
+    return base === 'all' ? precise.fiveAll : precise.fiveRated;
   }
-  lines.push(ROUNDING_NOTE);
-  if (coverage.state === 'ONE_RATED_SOURCE') {
-    lines.push(ONE_RATED_SOURCE_MESSAGE);
-  }
-  return lines;
+  return base === 'all' ? precise.threeAll : precise.threeRated;
 }
+
+export function storyPrecise(coverage: ManagementCoverage, view: ManagementCoverageView): ManagementCoveragePrecise {
+  return view === 'by_source' ? coverage.preciseBySource : coverage.precise;
+}
+
+export function hasShare(shares: ManagementCoverageShare[]): boolean {
+  return shares.some((share) => share.share != null);
+}
+
+export function countUnit(view: ManagementCoverageView): string {
+  if (view === 'by_source') {
+    return 'news source';
+  }
+  if (view === 'by_story') {
+    return 'story';
+  }
+  return 'article';
+}
+
+export function denominatorText(view: ManagementCoverageView, base: ManagementCoverageBase): string {
+  if (view === 'by_story' && base === 'rated') {
+    return 'Each story with rated articles counts equally. Unrated articles are left out of that story’s mix.';
+  }
+  if (view === 'by_story') {
+    return 'Each story counts equally. Unrated articles are part of that story’s mix.';
+  }
+  if (view === 'by_source' && base === 'rated') {
+    return 'Percent of rated news sources. Each source counts once.';
+  }
+  if (view === 'by_source') {
+    return 'Percent of all news sources, including unrated sources. Each source counts once.';
+  }
+  if (base === 'rated') {
+    return 'Percent of articles from rated sources. Unrated articles are left out.';
+  }
+  return 'Percent of all articles, including unrated sources.';
+}
+
+export const METHODOLOGY = [
+  'By article, each article counts once, using the political rating of its news source. The wording of the article is not rated.',
+  'By unique news source, each news source counts once in the selected stories, however many articles it published.',
+  'By story, each story counts equally. Its own article mix is calculated first, then those mixes are averaged.',
+  'Left, Lean left, Center, Lean right, and Right are publication ratings. In three categories, Lean left is included in Left and Lean right is included in Right.',
+  'Unrated sources are not treated as Center. On “Rated sources” they are left out of the percentages. On “All articles” they are their own category.',
+  'An even mix is not evidence of neutrality, factual accuracy, or unbiased reporting. A story does not need equal representation.',
+];

@@ -95,7 +95,13 @@
       @for (section of visibleSections(); track section.body) {
         <section class="directory" [attr.aria-labelledby]="section.id">
           <h2 [id]="section.id">{{ section.title }}</h2>
-          <app-seat-chart [chamber]="summaryFor(section.body)" [people]="seatPeople(section.body)" />
+          @if (showChart(section.body)) {
+            <app-seat-chart
+              [chamber]="summaryFor(section.body)"
+              [people]="seatPeople(section.body)"
+              [matched]="filtering() ? matchedSeats(section.body) : null"
+            />
+          }
           @if (floorNote(section.body); as note) {
             <p class="floor-note">{{ note }}</p>
           }

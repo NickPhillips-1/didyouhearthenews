@@ -1,27 +1,448 @@
-.ap-metric {
-  display: grid;
-  gap: 0.375rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--color-border);
+:host {
+  display: block;
+  width: 100%;
 }
 
-.ap-alert-head {
+.ap-page.mgmt-page {
+  gap: 1.25rem;
+  max-width: none;
+  width: 100%;
+}
+
+.ap-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ap-kpi {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--m-radius-tile, 10px);
+  background: var(--color-bg-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.ap-kpi {
+  cursor: pointer;
+}
+
+button.ap-kpi:hover {
+  border-color: var(--color-border-strong);
+}
+
+.ap-kpi.is-on {
+  border-color: var(--color-text);
+}
+
+.ap-kpi-label {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.ap-kpi-value {
+  font-size: 1.625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.ap-kpi-hint {
+  color: var(--color-text-faint);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-kpi-hint[data-tone='up'] {
+  color: var(--m-ok);
+}
+
+.ap-kpi-hint[data-tone='down'] {
+  color: var(--m-bad);
+}
+
+.ap-kpi-hint[data-tone='up']::before,
+.ap-kpi-hint[data-tone='down']::before {
+  content: '';
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-right: 0.35em;
+  border-right: 0.28em solid transparent;
+  border-left: 0.28em solid transparent;
+}
+
+.ap-kpi-hint[data-tone='up']::before {
+  border-bottom: 0.38em solid currentColor;
+  vertical-align: 0.12em;
+}
+
+.ap-kpi-hint[data-tone='down']::before {
+  border-top: 0.38em solid currentColor;
+  vertical-align: 0.02em;
+}
+
+.ap-kpi-baseline {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-kpi[data-tone='warn'] .ap-kpi-value {
+  color: var(--m-warn);
+}
+
+.ap-kpi[data-tone='bad'] .ap-kpi-value {
+  color: var(--m-bad);
+}
+
+.ap-kpi[data-tone='ok'] .ap-kpi-value {
+  color: var(--m-ok);
+}
+
+.ap-card {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1.15rem 1.25rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--m-radius-panel, 12px);
+  background: var(--color-bg-surface);
+}
+
+.ap-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.ap-card-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ap-card > .m-button {
+  justify-self: start;
+}
+
+.ap-card .m-table th {
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.ap-kicker {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ap-hero-line {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.55rem 0.75rem;
 }
 
-.ap-point {
-  display: grid;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
+.ap-value {
+  font-size: 2.5rem;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
 }
 
-.ap-compare {
+.ap-value--empty {
+  font-size: 1.5rem;
+}
+
+.ap-change {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-change[data-tone='ok'] { color: var(--m-ok); }
+.ap-change[data-tone='bad'] { color: var(--m-bad); }
+.ap-change[data-tone='muted'] { color: var(--color-text-muted); }
+
+.ap-legend-row,
+.ap-ranges {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  gap: 0.35rem 1rem;
+}
+
+.ap-legend-row {
+  justify-content: center;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.ap-legend-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ap-ranges {
+  justify-content: center;
   gap: 0.75rem;
+}
+
+.ap-range {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ap-range {
+  min-width: 2.25rem;
+  padding: 0.25rem 0.35rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ap-range.is-on,
+.ap-range:hover {
+  color: var(--color-text);
+}
+
+.ap-drift th,
+.ap-drift td,
+.ap-versions th,
+.ap-versions td {
+  vertical-align: middle;
+}
+
+.ap-versions th[scope='row'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ap-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.ap-donut-wrap {
+  position: relative;
+  width: 12.5rem;
+  height: 12.5rem;
+  margin: 0.15rem auto 0;
+}
+
+.ap-donut {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ap-donut path {
+  fill: var(--m-tone, var(--m-ok));
+  stroke: none;
+  cursor: pointer;
+}
+
+.ap-donut path:hover {
+  opacity: 0.82;
+}
+
+.ap-donut path:focus,
+.ap-donut path:focus-visible {
+  outline: none;
+}
+
+.ap-donut-total {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.1rem;
+  margin: 0;
+  pointer-events: none;
+}
+
+.ap-donut-total strong {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.ap-donut-total span {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.ap-swatch {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--m-tone, var(--m-ok));
+}
+
+.ap-counts {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.15rem 0 0;
+  padding: 0.85rem 0 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.ap-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ap-count:hover,
+.ap-count.is-on span {
+  color: var(--color-text);
+}
+
+.ap-counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--color-text);
+}
+
+.ap-counts strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-hist {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.5rem;
+  min-height: 14rem;
+}
+
+.ap-hist-y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.15rem 0 1.4rem;
+  color: var(--color-text-faint);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  font-synthesis: none;
+  font-variation-settings: 'wght' 400;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ap-bars {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.65rem;
+  min-height: 12.5rem;
+  padding: 1.15rem 0 0.15rem;
+  border-bottom: 1px solid var(--color-border);
+  background:
+    linear-gradient(to bottom, var(--color-border) 1px, transparent 1px) 0 1.15rem / 100% calc((100% - 1.15rem) / 4),
+    linear-gradient(to bottom, transparent calc(100% - 1px), var(--color-border) 0);
+}
+
+.ap-bar {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 0.35rem;
+  min-height: 12.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ap-bar-plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  min-height: 10.5rem;
+}
+
+.ap-bar-count {
+  margin-bottom: 0.25rem;
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ap-bar-fill {
+  width: 100%;
+  max-width: 3.4rem;
+  max-height: calc(100% - 1.15rem);
+  background: var(--m-info);
+  border-radius: 8px 8px 0 0;
+}
+
+.ap-bar-label {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-synthesis: none;
+  font-variation-settings: 'wght' 400;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .ap-kpis,
+  .ap-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .ap-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ap-value {
+    font-size: 2.1rem;
+  }
+
+  .ap-bars,
+  .ap-bar {
+    gap: 0.3rem;
+    min-height: 10rem;
+  }
+
+  .ap-bar-plot {
+    min-height: 8rem;
+  }
 }

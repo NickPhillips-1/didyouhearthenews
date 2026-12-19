@@ -21,29 +21,16 @@ export class PageHeaderComponent {
   readonly description = input.required<string>();
 }
 
-const TONE_ICONS: Record<Tone, string> = {
-  ok: 'M5 12.5l4.5 4.5L19 7.5',
-  info: 'M12 8v.01M12 11v6',
-  warn: 'M12 7v6M12 16.5v.01',
-  bad: 'M7 7l10 10M17 7 7 17',
-  muted: 'M7 12h10',
-  busy: 'M12 6v6l4 2',
-};
-
-/** A status label with an icon and a restrained color. */
+/** A status label colored by tone. */
 @Component({
   selector: 'app-mgmt-status',
   template: `
-    <span class="m-pill" [attr.data-tone]="tone()">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icon()" /></svg>
-      {{ label() }}
-    </span>
+    <span class="m-pill" [attr.data-tone]="tone()">{{ label() }}</span>
   `,
 })
 export class StatusPillComponent {
   readonly label = input.required<string>();
   readonly tone = input<Tone>('muted');
-  readonly icon = computed(() => TONE_ICONS[this.tone()]);
 }
 
 /** Raw detail kept out of the way until asked for. */
@@ -60,20 +47,72 @@ export class TechnicalDetailsComponent {
   readonly summary = input('View technical details');
 }
 
-/** Placeholder lines while the first load is in flight. Later refreshes keep the old data on screen. */
+export type SkeletonLayout = 'lines' | 'overview' | 'metrics' | 'table' | 'list' | 'chart' | 'detail';
+
+/** Placeholder while a first load or a user-driven refetch is in flight. Live refreshes keep the old data on screen. */
 @Component({
   selector: 'app-mgmt-skeleton',
   template: `
-    <div class="m-skeleton" role="status" aria-label="Loading">
-      @for (line of lines(); track line) {
-        <span class="m-skeleton-line" [style.width.%]="line"></span>
+    <div class="m-skeleton" [attr.data-layout]="layout()" role="status" aria-label="Loading">
+      @switch (layout()) {
+        @case ('overview') {
+          <div class="m-skeleton-metrics">
+            @for (tile of tiles(); track tile) {
+              <span class="m-shimmer m-skeleton-tile"></span>
+            }
+          </div>
+          <span class="m-shimmer m-skeleton-chart"></span>
+          <div class="m-skeleton-pair">
+            <span class="m-shimmer m-skeleton-card"></span>
+            <span class="m-shimmer m-skeleton-card"></span>
+          </div>
+        }
+        @case ('metrics') {
+          <div class="m-skeleton-metrics">
+            @for (tile of tiles(); track tile) {
+              <span class="m-shimmer m-skeleton-tile"></span>
+            }
+          </div>
+        }
+        @case ('table') {
+          <div class="m-skeleton-table">
+            <span class="m-shimmer m-skeleton-table-head"></span>
+            @for (row of lines(); track $index) {
+              <span class="m-shimmer m-skeleton-table-row"></span>
+            }
+          </div>
+        }
+        @case ('list') {
+          <div class="m-skeleton-list">
+            @for (row of lines(); track $index) {
+              <span class="m-shimmer m-skeleton-list-row"></span>
+            }
+          </div>
+        }
+        @case ('chart') {
+          <span class="m-shimmer m-skeleton-chart"></span>
+        }
+        @case ('detail') {
+          <span class="m-shimmer m-skeleton-line m-skeleton-line--title"></span>
+          @for (line of lines(); track $index) {
+            <span class="m-shimmer m-skeleton-line" [style.width.%]="line"></span>
+          }
+          <span class="m-shimmer m-skeleton-card"></span>
+        }
+        @default {
+          @for (line of lines(); track $index) {
+            <span class="m-shimmer m-skeleton-line" [style.width.%]="line"></span>
+          }
+        }
       }
     </div>
   `,
 })
 export class SkeletonComponent {
   readonly rows = input(4);
+  readonly layout = input<SkeletonLayout>('lines');
   readonly lines = computed(() => Array.from({ length: this.rows() }, (_, index) => 92 - ((index * 17) % 40)));
+  readonly tiles = computed(() => Array.from({ length: Math.max(this.rows(), 4) }, (_, index) => index));
 }
 
 /** A helpful empty state: what is missing, and what to do about it. */

@@ -34,6 +34,8 @@ public final class ManagementFixtures {
     /** Empties the corpus, the cluster schema, the public star, and Management tables. Accounts stay. */
     public void clean() {
         for (String table : new String[] {
+                "cluster.fact_config_audit",
+                "cluster.fact_ops_incident",
                 "cluster.fact_evaluation_label", "cluster.fact_benchmark_result", "cluster.fact_evaluation_pair",
                 "cluster.fact_monitor_alert", "cluster.fact_monitor_point", "cluster.fact_job_run",
                 "cluster.fact_correction", "cluster.fact_admin_action", "cluster.fact_distribution",

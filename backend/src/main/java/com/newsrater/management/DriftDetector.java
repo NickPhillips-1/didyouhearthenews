@@ -76,6 +76,18 @@ class DriftDetector {
     }
 
     static String status(Reading reading, MonitoringSettings settings) {
+        return status(reading, settings, true);
+    }
+
+    /**
+     * Same rules as {@link #status(Reading, MonitoringSettings)}. When the requested baseline was only
+     * partly measured, a metric that needs that baseline is "More data needed" and is never "Working
+     * normally", even if the numbers that do exist sit inside the threshold.
+     */
+    static String status(Reading reading, MonitoringSettings settings, boolean baselineComplete) {
+        if (needsBaseline(reading.code()) && !baselineComplete) {
+            return "MORE_DATA_NEEDED";
+        }
         if (!reading.enoughData() || reading.current() == null) {
             return "MORE_DATA_NEEDED";
         }
@@ -117,6 +129,11 @@ class DriftDetector {
 
     private static boolean needsBaseline(String code) {
         return !"processing_failures".equals(code);
+    }
+
+    /** Days of the requested baseline that actually have a measurement. Zero when none do. */
+    private long measuredBaselineDays(Windows windows) {
+        return coverage(windows).measuredDays();
     }
 
     /** Readings for every watched metric over the given windows. */
@@ -183,6 +200,19 @@ class DriftDetector {
         return out;
     }
 
+    /** Whether the requested baseline window was actually measured. */
+    BaselineCoverage.Result coverage(Windows windows) {
+        long observations = store.observationDays(windows.baselineFrom(), windows.baselineTo());
+        return BaselineCoverage.cover(
+                BaselineCoverage.ROLLING,
+                windows.baselineFrom(),
+                windows.baselineTo(),
+                store.historyStart(),
+                observations,
+                BaselineCoverage.NONE,
+                null);
+    }
+
     boolean enoughHistory(Instant to) {
         Instant first = store.firstDecision();
         return first != null && !first.plus(Duration.ofDays(settings.getMinHistoryDays())).isAfter(to);
@@ -196,9 +226,10 @@ class DriftDetector {
         long nowTotal = now.values().stream().mapToLong(Long::longValue).sum();
         long beforeTotal = before.values().stream().mapToLong(Long::longValue).sum();
         MonitoringSettings.Drift drift = settings.getDrift();
-        if (beforeTotal > 0) {
+        long measuredBaselineDays = measuredBaselineDays(windows);
+        if (beforeTotal > 0 && measuredBaselineDays > 0) {
             double perDayNow = (double) nowTotal / windows.days();
-            double perDayBefore = (double) beforeTotal / windows.baselineDays();
+            double perDayBefore = (double) beforeTotal / measuredBaselineDays;
             if (perDayBefore > 0 && Math.abs(perDayNow / perDayBefore - 1) >= drift.getFactorVolumeChange()) {
                 factors.add(new ManagementFactorDto("VOLUME_CHANGED", null, nowTotal, null));
             }
@@ -243,8 +274,9 @@ class DriftDetector {
                     + evaluation.representativeAnswers(windows.from(), windows.to()).size();
             long reviewsBefore = corrections.reviewVerdicts(windows.baselineFrom(), windows.baselineTo())
                     + evaluation.representativeAnswers(windows.baselineFrom(), windows.baselineTo()).size();
+            long reviewDays = measuredBaselineDays(windows);
             double perDayNow = (double) reviewsNow / windows.days();
-            double perDayBefore = (double) reviewsBefore / windows.baselineDays();
+            double perDayBefore = reviewDays > 0 ? (double) reviewsBefore / reviewDays : 0;
             if (perDayBefore > 0 && perDayNow < perDayBefore / 2) {
                 factors.add(new ManagementFactorDto("FEWER_REVIEWS", null, reviewsNow, null));
             }

@@ -132,6 +132,86 @@ describe('OfficeComponent roster', () => {
     expect(stateNames(root)).toEqual(['Louisiana']);
   });
 
+  it('filters the seat chart with the party and state dropdowns', async () => {
+    TestBed.resetTestingModule();
+    const data = roster();
+    data.holders = [
+      holder('s1', 'SENATE', 'Senator', 'Ada Blue', 'Democratic', 'New York', null),
+      holder('s2', 'SENATE', 'Senator', 'Bea Blue', 'Democratic', 'New York', null),
+      holder('s3', 'SENATE', 'Senator', 'Cal Red', 'Republican', 'Alabama', null),
+      holder('s4', 'SENATE', 'Senator', 'Dee Red', 'Republican', 'Alabama', null),
+      holder('h1', 'HOUSE', 'Representative', 'Eve Red', 'Republican', 'Alabama', '1'),
+    ];
+    data.chambers = [
+      {
+        body: 'SENATE',
+        votingSeats: 4,
+        seatedVoting: 4,
+        vacant: 0,
+        nonVoting: 0,
+        complete: true,
+        majorityParty: null,
+        majorityThreshold: 3,
+        parties: [
+          { party: 'Democratic', count: 2 },
+          { party: 'Republican', count: 2 },
+        ],
+        nonVotingParties: [],
+      },
+      {
+        body: 'HOUSE',
+        votingSeats: 3,
+        seatedVoting: 1,
+        vacant: 0,
+        nonVoting: 0,
+        complete: false,
+        majorityParty: null,
+        majorityThreshold: 2,
+        parties: [{ party: 'Republican', count: 1 }],
+        nonVotingParties: [],
+      },
+    ];
+    TestBed.configureTestingModule({
+      imports: [OfficeComponent],
+      providers: [
+        provideRouter(routes),
+        { provide: StoryApiService, useValue: { office: () => of(data) } },
+      ],
+    });
+    const root = await open('/office/legislative');
+    const senate = () => root.querySelector('#senate')?.closest('section') as HTMLElement;
+    expect(senate().querySelectorAll('.seat').length).toBe(4);
+    expect(senate().querySelector('.chart-total')?.textContent?.trim()).toBe('4');
+    expect(senate().textContent).toContain('No party has a majority. 3 of 4 seats.');
+
+    chooseFilter(root, 'Party', 'Republican');
+    expect(senate().querySelector('.chart-total')?.textContent?.trim()).toBe('2');
+    expect(senate().querySelector('.chart-caption')?.textContent).toContain('of 4 Senate seats');
+    expect(senate().querySelectorAll('.seat').length).toBe(2);
+    expect(senate().querySelectorAll('.seat.republican').length).toBe(2);
+    expect(senate().querySelector('.majority')).toBeNull();
+    expect(senate().textContent).toContain('2 Republicans');
+    expect(senate().textContent).not.toContain('Democrat');
+    expect(root.querySelector('#house')).not.toBeNull();
+
+    chooseFilter(root, 'Party', 'All');
+    chooseFilter(root, 'State', 'Alabama');
+    expect(senate().querySelector('.chart-total')?.textContent?.trim()).toBe('2');
+    expect(senate().querySelectorAll('.seat').length).toBe(2);
+    expect(senate().querySelectorAll('.seat.republican').length).toBe(2);
+    expect(root.textContent).toContain('Eve Red');
+
+    chooseFilter(root, 'State', 'New York');
+    expect(senate().querySelectorAll('.seat.democratic').length).toBe(2);
+    expect(senate().querySelector('.chart-total')?.textContent?.trim()).toBe('2');
+    expect(root.querySelector('#house')).toBeNull();
+
+    chooseFilter(root, 'State', 'All');
+    expect(senate().querySelector('.chart-total')?.textContent?.trim()).toBe('4');
+    expect(senate().querySelectorAll('.seat').length).toBe(4);
+    expect(senate().querySelector('.majority')).not.toBeNull();
+  });
+
   it('lists congress when the roster has no chamber summary', async () => {
     TestBed.resetTestingModule();
     const data = roster();

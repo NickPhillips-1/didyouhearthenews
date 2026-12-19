@@ -285,6 +285,11 @@ public class ManagementDashboardService {
                     "SYSTEM_HEALTH", null));
         }
 
+        if ("FAILED".equals(status(processes, "PUBLISHING"))) {
+            items.add(new ManagementAttentionDto("PUBLISHING_FAILING", "CRITICAL", 1, null, List.of(),
+                    "SYSTEM_HEALTH", null));
+        }
+
         for (Alert alert : openAlertRows()) {
             items.add(new ManagementAttentionDto("PERFORMANCE_CHANGE",
                     "NEEDS_ATTENTION".equals(alert.status) ? "WARNING" : "INFO", 1, Rates.iso(alert.startedAt),

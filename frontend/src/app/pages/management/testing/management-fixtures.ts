@@ -6,9 +6,12 @@ import {
   ManagementActivityFeed,
   ManagementActivityItem,
   ManagementCoverage,
+  ManagementCoverageHistory,
   ManagementCoveragePage,
+  ManagementCoveragePrecise,
   ManagementCoverageRow,
   ManagementDashboard,
+  ManagementDashboardChart,
   ManagementEstimate,
   ManagementEvaluationBatch,
   ManagementEvaluationPair,
@@ -24,7 +27,10 @@ import {
   ManagementPerformance,
   ManagementPoint,
   ManagementPointDetail,
+  ManagementAvailabilityReport,
+  ManagementHealthSeries,
   ManagementProcessCode,
+  ManagementServiceDetail,
   ManagementRate,
   ManagementReviewCounts,
   ManagementReviewItem,
@@ -32,11 +38,13 @@ import {
   ManagementReviewSide,
   ManagementSite,
   ManagementSourceCounts,
+  ManagementSourceComposition,
   ManagementSourcePage,
   ManagementStoryActions,
   ManagementStoryArticle,
   ManagementStoryCounts,
   ManagementStoryDetail,
+  ManagementStoryDevelopment,
   ManagementStoryImpact,
   ManagementStoryPage,
   ManagementStoryRow,
@@ -48,6 +56,10 @@ export const NOW = '2026-12-17T21:00:00.000Z';
 
 export function distribution(partial: Partial<BiasDistribution> = {}): BiasDistribution {
   return { left: 0, center: 0, right: 0, untracked: 0, trackedTotal: 0, leftPct: 0, centerPct: 0, rightPct: 0, ...partial };
+}
+
+export function emptyPrecise(): ManagementCoveragePrecise {
+  return { threeRated: [], fiveRated: [], threeAll: [], fiveAll: [] };
 }
 
 export function coverage(partial: Partial<ManagementCoverage> = {}): ManagementCoverage {
@@ -76,6 +88,8 @@ export function coverage(partial: Partial<ManagementCoverage> = {}): ManagementC
     unratedSources: 0,
     unratedSourceNames: [],
     state: 'NO_RATINGS',
+    precise: emptyPrecise(),
+    preciseBySource: emptyPrecise(),
     ...partial,
   };
 }
@@ -198,6 +212,26 @@ export function grouping(partial: Partial<ManagementGroupingSummary> = {}): Mana
 }
 
 /** A fresh database: zeros, empty lists, no ratings, no reviews. */
+export function dashboardChart(partial: Partial<ManagementDashboardChart> = {}): ManagementDashboardChart {
+  return {
+    metric: 'published_stories',
+    range: '7d',
+    bucket: 'DAY',
+    unit: 'COUNT',
+    asOf: NOW,
+    current: 0,
+    previous: 0,
+    change: 0,
+    changePct: null,
+    direction: 'FLAT',
+    series: [],
+    left: [],
+    center: [],
+    right: [],
+    ...partial,
+  };
+}
+
 export function emptyDashboard(partial: Partial<ManagementDashboard> = {}): ManagementDashboard {
   return {
     asOf: NOW,
@@ -228,8 +262,18 @@ export function activityItem(partial: Partial<ManagementActivityItem> = {}): Man
     count: null,
     previousValue: null,
     updatedValue: null,
+    severity: null,
+    reason: null,
+    correlationId: null,
+    jobId: null,
+    algorithmVersion: null,
+    related: null,
+    sources: null,
+    entityType: null,
+    service: null,
+    sourceCode: null,
     ...partial,
-  };
+  } as ManagementActivityItem;
 }
 
 export function activityFeed(items: ManagementActivityItem[] = [], nextCursor: string | null = null): ManagementActivityFeed {
@@ -267,6 +311,9 @@ export function storyRow(partial: Partial<ManagementStoryRow> = {}): ManagementS
     createdAt: NOW,
     updatedAt: NOW,
     possibleMistake: false,
+    leftShare: null,
+    centerShare: null,
+    rightShare: null,
     ...partial,
   };
 }
@@ -297,6 +344,7 @@ export function storyArticle(partial: Partial<ManagementStoryArticle> = {}): Man
     decidedAt: NOW,
     reasonCode: 'STARTED_STORY',
     sharedTerms: [],
+    storyRef: null,
     ...partial,
   };
 }
@@ -354,6 +402,21 @@ export function storyDetail(partial: Partial<ManagementStoryDetail> = {}): Manag
   };
 }
 
+export function storyDevelopment(partial: Partial<ManagementStoryDevelopment> = {}): ManagementStoryDevelopment {
+  return {
+    metric: 'articles',
+    range: 'all',
+    available: false,
+    unavailable: 'NO_HISTORY',
+    unit: 'COUNT',
+    series: [],
+    left: [],
+    center: [],
+    right: [],
+    ...partial,
+  };
+}
+
 export function impact(partial: Partial<ManagementStoryImpact> = {}): ManagementStoryImpact {
   return {
     ref: 's1',
@@ -374,7 +437,18 @@ export function impact(partial: Partial<ManagementStoryImpact> = {}): Management
 }
 
 export function reviewCounts(partial: Partial<ManagementReviewCounts> = {}): ManagementReviewCounts {
-  return { total: 0, mayBelongTogether: 0, mayBeWrong: 0, possibleDuplicates: 0, waitingForApproval: 0, needsRating: 0, ...partial };
+  return {
+    total: 0,
+    mayBelongTogether: 0,
+    mayBeWrong: 0,
+    possibleDuplicates: 0,
+    waitingForApproval: 0,
+    needsRating: 0,
+    highPriority: 0,
+    reviewedToday: 0,
+    correctionsToday: 0,
+    ...partial,
+  };
 }
 
 export function reviewSide(partial: Partial<ManagementReviewSide> = {}): ManagementReviewSide {
@@ -407,6 +481,7 @@ export function reviewItem(partial: Partial<ManagementReviewItem> = {}): Managem
     sourceCode: null,
     previousAnswer: null,
     answers: ['BELONG_TOGETHER', 'DIFFERENT', 'NOT_SURE'],
+    priority: 'MEDIUM',
     ...partial,
   };
 }
@@ -432,12 +507,24 @@ export function evaluationPair(partial: Partial<ManagementEvaluationPair> = {}):
 }
 
 export function evaluationBatch(partial: Partial<ManagementEvaluationBatch> = {}): ManagementEvaluationBatch {
-  return { date: '2026-12-17', status: 'NO_DATA', target: 15, answered: 0, remaining: 0, pairs: [], ...partial };
+  return {
+    date: '2026-12-17',
+    status: 'NO_DATA',
+    target: 20,
+    answered: 0,
+    remaining: 0,
+    matched: 0,
+    differed: 0,
+    unsure: 0,
+    skipped: 0,
+    pairs: [],
+    ...partial,
+  };
 }
 
 export function evaluationSettings(partial: Partial<ManagementEvaluationSettings> = {}): ManagementEvaluationSettings {
   return {
-    dailyPairs: 15,
+    dailyPairs: 20,
     minimumDailyPairs: 10,
     maximumDailyPairs: 20,
     minimumReviews: 30,
@@ -449,11 +536,61 @@ export function evaluationSettings(partial: Partial<ManagementEvaluationSettings
 }
 
 export function coverageRow(partial: Partial<ManagementCoverageRow> = {}): ManagementCoverageRow {
-  return { ref: 's1', storyId: 1, headline: 'Senate passes the farm bill', updatedAt: NOW, coverage: coverage(), ...partial };
+  return {
+    ref: 's1',
+    storyId: 1,
+    headline: 'Senate passes the farm bill',
+    updatedAt: NOW,
+    coverage: coverage(),
+    categories: 0,
+    completeness: null,
+    concentrated: false,
+    topSource: null,
+    ...partial,
+  };
 }
 
 export function coveragePage(items: ManagementCoverageRow[] = [], partial: Partial<ManagementCoveragePage> = {}): ManagementCoveragePage {
-  return { items, page: 0, size: 25, total: items.length, site: coverage(), ...partial };
+  return {
+    items,
+    page: 0,
+    size: 25,
+    total: items.length,
+    site: coverage(),
+    census: {
+      stories: items.length,
+      articles: 0,
+      sources: 0,
+      ratedArticles: 0,
+      unratedArticles: 0,
+      ratedSources: 0,
+      unratedSources: 0,
+      completeness: null,
+      method: 'precise-v1',
+    },
+    byStory: emptyPrecise(),
+    includedStories: 0,
+    omittedStories: 0,
+    gaps: [],
+    sources: [],
+    ...partial,
+  };
+}
+
+export function coverageHistory(partial: Partial<ManagementCoverageHistory> = {}): ManagementCoverageHistory {
+  return {
+    metric: 'distribution',
+    range: '1m',
+    basis: 'recorded',
+    view: 'by_article',
+    base: 'rated',
+    method: 'precise-v1',
+    liveOnly: false,
+    unavailable: 'NOT_ENOUGH_DATA',
+    points: [],
+    change: [],
+    ...partial,
+  };
 }
 
 export function newsSource(partial: Partial<ManagementNewsSource> = {}): ManagementNewsSource {
@@ -469,24 +606,72 @@ export function newsSource(partial: Partial<ManagementNewsSource> = {}): Managem
     articlesCollected: 0,
     articlesPublished: 0,
     lastArticleAt: null,
-    health: 'NOT_COLLECTING',
+    health: 'NOT_CONFIGURED',
     lastSuccessAt: null,
     failuresLast24h: 0,
     possibleDuplicates: [],
+    articlesDiscovered: null,
+    duplicatesSkipped: null,
+    articlesRejected: null,
+    articlesAttributed: 0,
+    articlesUnpublished: 0,
+    distinctStories: 0,
+    contributionPct: null,
+    duplicateRatePct: null,
+    failureRatePct: null,
+    pollIntervalSeconds: null,
+    lastAttemptAt: null,
+    nextCollectionAt: null,
+    sparkline: [],
     ...partial,
   };
 }
 
 export function sourceCounts(partial: Partial<ManagementSourceCounts> = {}): ManagementSourceCounts {
-  return { all: 0, approved: 0, waiting: 0, disabled: 0, unrated: 0, possibleDuplicates: 0, ...partial };
+  return {
+    all: 0,
+    approved: 0,
+    waiting: 0,
+    disabled: 0,
+    unrated: 0,
+    possibleDuplicates: 0,
+    collecting: 0,
+    issues: 0,
+    paused: 0,
+    rejected: 0,
+    topSharePct: null,
+    topSourceName: null,
+    sourcesForHalf: null,
+    ...partial,
+  };
+}
+
+function emptyComposition(scope: 'ALL' | 'APPROVED'): ManagementSourceComposition {
+  return {
+    scope,
+    total: 0,
+    rated: 0,
+    unrated: 0,
+    three: { left: 0, center: 0, right: 0, untracked: 0, trackedTotal: 0, leftPct: 0, centerPct: 0, rightPct: 0 },
+    five: [],
+  };
 }
 
 export function sourcePage(items: ManagementNewsSource[] = [], partial: Partial<ManagementSourcePage> = {}): ManagementSourcePage {
-  return { items, page: 0, size: 25, total: items.length, counts: sourceCounts({ all: items.length }), ...partial };
+  return {
+    items,
+    page: 0,
+    size: 25,
+    total: items.length,
+    counts: sourceCounts({ all: items.length }),
+    allSources: emptyComposition('ALL'),
+    approvedSources: emptyComposition('APPROVED'),
+    ...partial,
+  };
 }
 
 export function sourceDetail(partial: Partial<ManagementNewsSourceDetail> = {}): ManagementNewsSourceDetail {
-  return { source: newsSource(), feeds: [], ratings: [], recentArticles: [], recentRuns: [], approvalHistory: [], ...partial };
+  return { source: newsSource(), feeds: [], ratings: [], recentArticles: [], recentRuns: [], approvalHistory: [], ratingHistory: [], ...partial };
 }
 
 export function accuracy(partial: Partial<ManagementAccuracy> = {}): ManagementAccuracy {
@@ -494,6 +679,7 @@ export function accuracy(partial: Partial<ManagementAccuracy> = {}): ManagementA
     dataset: 'ROLLING',
     completedReviews: 0,
     notSureReviews: 0,
+    skippedReviews: 0,
     targetedReviews: 0,
     minimumReviews: 30,
     precision: estimate(),
@@ -523,6 +709,31 @@ export function performance(partial: Partial<ManagementPerformance> = {}): Manag
     accuracy: accuracy(),
     alerts: [],
     markers: [],
+    algorithmVersion: null,
+    baseline: {
+      method: 'ROLLING',
+      methodology: 'ROLLING_WINDOW',
+      requestedFrom: '2026-11-12T21:00:00.000Z',
+      requestedTo: '2026-12-10T21:00:00.000Z',
+      measuredFrom: null,
+      measuredTo: null,
+      requestedDays: 28,
+      measuredDays: 0,
+      observations: 0,
+      complete: false,
+      versionScope: 'NONE',
+      versionId: null,
+    },
+    targets: {
+      precision: null,
+      recall: null,
+      f1: null,
+      maxIncorrectGrouping: null,
+      maxMissedConnection: null,
+      maxCorrectionRate: null,
+    },
+    sizeBins: [],
+    accuracyMetrics: [],
     ...partial,
   };
 }
@@ -587,9 +798,63 @@ export function health(partial: Partial<ManagementHealth> = {}): ManagementHealt
       averageMs: null,
       recentErrors: [],
       technical: null,
+      reason: null,
+      oldestPendingMs: null,
+      lastDurationMs: null,
+      lastCheckedAt: null,
+      errorRate: null,
+      inProgress: null,
+      window: null,
+      countUnit: null,
+      critical: false,
     })),
+    summary: {
+      status: 'OPERATIONAL',
+      reason: 'Checks are current. Some steps are still waiting for work.',
+      healthy: PROCESSES.length,
+      degraded: 0,
+      failed: 0,
+      unknown: 0,
+      paused: 0,
+      failedJobs: null,
+      pendingJobs: null,
+      lastCheckAt: NOW,
+      checksFresh: true,
+    },
+    review: { waiting: 0, oldestMs: null },
+    incidents: [],
+    infrastructure: [],
     ...partial,
   };
+}
+
+export function healthSeries(): ManagementHealthSeries {
+  return {
+    service: 'COLLECTION',
+    metric: 'succeeded',
+    range: '24h',
+    unit: 'COUNT',
+    bucket: 'HOUR',
+    points: [],
+    previous: [],
+    current: null,
+    previousTotal: null,
+    change: null,
+    p50: null,
+    p95: null,
+    p99: null,
+    percentileSample: 0,
+    note: null,
+    incidents: [],
+  };
+}
+
+export function healthAvailability(): ManagementAvailabilityReport {
+  return { asOf: NOW, rangeLabel: 'Last 14 days', services: [] };
+}
+
+export function healthDetail(code = 'COLLECTION'): ManagementServiceDetail {
+  return { code, version: null, configuration: null, upstream: [], downstream: [], jobs: [], jobsNote: null };
 }
 
 /** A stand-in for the browser EventSource that a spec can drive. */
@@ -637,17 +902,41 @@ export function fakeApi(overrides: Record<string, unknown> = {}): Record<string,
     managementCounts: () => of(liveCounts()),
     managementEventSource: () => new FakeEventSource(),
     managementDashboard: () => of(emptyDashboard()),
+    managementDashboardChart: () => of(dashboardChart()),
     managementStories: () => of(storyPage()),
     managementStory: () => of(storyDetail()),
+    managementStoryDevelopment: () => of(storyDevelopment()),
     managementPreviewChange: () => of(null),
     managementApplyChange: () => of({ changeId: 1, reversible: true, storyRef: 's1', otherStoryRef: null }),
     managementUndoChange: () => of({ changeId: 2, reversible: false, storyRef: 's1', otherStoryRef: null }),
     managementReviewItems: () => of(reviewPage()),
     managementAnswerReview: () => of(null),
+    managementReviewHistory: () => of({ items: [], nextCursor: null }),
     managementCoverage: () => of(coveragePage()),
+    managementCoverageHistory: () => of(coverageHistory()),
     managementNewsSources: () => of(sourcePage()),
     managementNewsSource: () => of(sourceDetail()),
     approveNewsSource: () => of(sourceDetail({ source: newsSource({ approval: 'APPROVED', collecting: true }) })),
+    managementSourceHistory: () => of({
+      metric: 'articles_collected',
+      range: '1M',
+      bucket: 'DAY',
+      unit: 'COUNT',
+      code: null,
+      available: false,
+      unavailable: 'NO_HISTORY',
+      changePct: null,
+      points: [],
+      previous: [],
+    }),
+    previewNewsSource: () => of({ ok: false, website: null, feedUrl: null, errors: [], status: null, duplicate: false, articles: [] }),
+    createNewsSource: () => of(sourceDetail()),
+    rejectNewsSource: () => of(sourceDetail()),
+    pauseNewsSource: () => of(sourceDetail()),
+    resumeNewsSource: () => of(sourceDetail()),
+    testNewsSource: () => of({ ok: false, website: null, feedUrl: null, errors: [], status: null, duplicate: false, articles: [] }),
+    editNewsSource: () => of(sourceDetail()),
+    rateNewsSource: () => of(sourceDetail()),
     managementPerformance: () => of(performance()),
     managementMetricPoint: () => of(pointDetail()),
     managementVersions: () => of([]),
@@ -657,7 +946,20 @@ export function fakeApi(overrides: Record<string, unknown> = {}): Record<string,
     managementEvaluationSettings: () => of(evaluationSettings()),
     managementUpdateEvaluationSettings: () => of(evaluationSettings()),
     managementHealth: () => of(health()),
+    managementHealthSeries: () => of(healthSeries()),
+    managementHealthAvailability: () => of(healthAvailability()),
+    managementHealthService: () => of(healthDetail()),
+    managementHealthCheck: () => of(health()),
+    managementHealthRetry: () => of({ outcome: 'DONE', message: 'The collection finished.', jobId: null }),
+    managementHealthIncident: () => of(null),
     managementRecentActivity: () => of(activityFeed()),
+    managementActivitySummary: () => of({
+      from: NOW, to: NOW, events: 0, storiesUpdated: 0, articlesAdded: 0, manualCorrections: 0, errors: 0,
+    }),
+    managementActivityVolume: () => of({
+      metric: 'AUTOMATIC', range: '7d', bucket: 'DAY', total: 0, previousTotal: 0, points: [],
+    }),
+    managementActivityDetail: () => of({ item: activityItem(), events: [], trace: [], technical: [] }),
   };
   const api: Record<string, jasmine.Spy> = {};
   for (const [name, implementation] of Object.entries(defaults)) {

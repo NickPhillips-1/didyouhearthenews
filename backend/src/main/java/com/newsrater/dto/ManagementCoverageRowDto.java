@@ -8,6 +8,10 @@ public record ManagementCoverageRowDto(
         Long storyId,
         String headline,
         String updatedAt,
-        ManagementCoverageDto coverage
+        ManagementCoverageDto coverage,
+        int categories,
+        Double completeness,
+        boolean concentrated,
+        String topSource
 ) {
 }

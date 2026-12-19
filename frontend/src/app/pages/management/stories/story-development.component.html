@@ -1,0 +1,33 @@
+<section class="sd-dev" aria-labelledby="sd-dev-title">
+  <div class="sd-dev-head">
+    <h3 class="m-section-title" id="sd-dev-title">How this story developed</h3>
+    <div class="m-chips" role="group" aria-label="Time range">
+      @for (item of ranges; track item.id) {
+        <button type="button" class="m-chip" [attr.aria-pressed]="range() === item.id" (click)="range.set(item.id)">{{ item.label }}</button>
+      }
+    </div>
+  </div>
+  <div class="m-chips" role="group" aria-label="What to chart">
+    @for (item of metrics; track item.id) {
+      <button type="button" class="m-chip" [attr.aria-pressed]="metric() === item.id" (click)="metric.set(item.id)">{{ item.label }}</button>
+    }
+  </div>
+  @if (loading()) {
+    <app-mgmt-skeleton layout="chart" />
+  } @else if (error()) {
+    <app-mgmt-error title="This history couldn't load." [error]="error()" (retry)="reload()" />
+  } @else if (chart(); as data) {
+    @if (!data.available) {
+      <p class="m-muted">{{ gap(data) }}</p>
+    } @else {
+      @if (metric() === 'coverage') {
+        <div class="m-chips" role="group" aria-label="Political category">
+          @for (item of sides; track item.id) {
+            <button type="button" class="m-chip" [attr.aria-pressed]="side() === item.id" (click)="side.set(item.id)">{{ item.label }}</button>
+          }
+        </div>
+      }
+      <app-mgmt-trend-chart [points]="points()" [unit]="data.unit" [label]="label()" [hero]="true" [fill]="true" [inspectable]="false" />
+    }
+  }
+</section>

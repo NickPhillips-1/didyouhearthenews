@@ -1,17 +1,24 @@
 <div class="sp">
   <div class="m-field">
     <label [for]="id">{{ label() }}</label>
-    <input
-      #field
-      class="m-input"
-      type="search"
-      autocomplete="off"
-      [id]="id"
-      [value]="text()"
-      [disabled]="disabled()"
-      (input)="onInput($event)"
-      (keydown.escape)="clear()"
-    />
+    <div class="sp-field">
+      <input
+        #field
+        class="m-input"
+        type="search"
+        autocomplete="off"
+        [id]="id"
+        [value]="text()"
+        [disabled]="disabled()"
+        (input)="onInput($event)"
+        (keydown.escape)="clear()"
+      />
+      @if (text()) {
+        <button type="button" class="sp-clear" aria-label="Clear search" (click)="clearSearch()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      }
+    </div>
   </div>
   <p class="sr-only" aria-live="polite">{{ status() }}</p>
   @if (problem(); as message) {

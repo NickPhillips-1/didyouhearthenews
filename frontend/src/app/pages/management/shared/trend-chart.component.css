@@ -16,9 +16,9 @@
   cursor: crosshair;
 }
 
+.chart-svg:focus,
 .chart-svg:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  outline: none;
 }
 
 .grid {
@@ -28,10 +28,75 @@
 
 .axis,
 .baseline-label,
-.marker text {
-  fill: var(--color-text-muted);
-  font-family: var(--font-sans);
+.target-label {
+  fill: var(--color-text-faint);
+  color: var(--color-text-faint);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 11px;
+  font-weight: var(--font-axis-weight);
+  font-optical-sizing: none;
+  font-variation-settings: 'wght' 400;
+  letter-spacing: 0.02em;
+}
+
+.axis-x {
+  font-size: 10px;
+}
+
+.axis-row {
+  position: relative;
+  height: 1.25rem;
+  margin-top: 0.35rem;
+}
+
+.axis-label {
+  position: absolute;
+  top: 0;
+  color: var(--color-text-faint);
+  font-size: 0.6875rem;
+  font-weight: var(--font-axis-weight);
+  font-variation-settings: 'wght' 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.axis-label.is-start {
+  transform: none;
+}
+
+.axis-label.is-end {
+  transform: translateX(-100%);
+}
+
+.y-label {
+  position: absolute;
+  left: 0;
+  color: var(--color-text-faint);
+  font-size: 0.6875rem;
+  font-weight: var(--font-axis-weight);
+  font-variation-settings: 'wght' 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.chart.has-axes .grid {
+  stroke: var(--color-border);
+  stroke-dasharray: 3 4;
+}
+
+.chart.has-axes .line {
+  stroke: var(--m-info, #2563eb);
+  stroke-width: 1.75;
+}
+
+.chart.has-axes .dot {
+  fill: var(--m-info, #2563eb);
+  stroke: var(--m-info, #2563eb);
 }
 
 .baseline {
@@ -40,14 +105,86 @@
   stroke-width: 1;
 }
 
+.target {
+  stroke: var(--m-ok, #1a7f37);
+  stroke-width: 1.25;
+}
+
+.target-dot {
+  fill: var(--m-ok, #1a7f37);
+  stroke: var(--m-ok, #1a7f37);
+}
+
+.target-label {
+  fill: var(--m-ok, #1a7f37);
+}
+
 .marker line {
-  stroke: var(--m-info, #1e40af);
+  stroke: var(--color-text-faint);
   stroke-dasharray: 2 3;
   stroke-width: 1;
 }
 
-.marker text {
-  fill: var(--m-info, #1e40af);
+.marker-row {
+  position: relative;
+  height: 1rem;
+  margin-bottom: 0.15rem;
+}
+
+.marker-label {
+  position: absolute;
+  top: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-serif);
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-synthesis: none;
+  font-variation-settings: 'wght' 400;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(0.35rem);
+  pointer-events: auto;
+}
+
+.marker-label.is-end {
+  transform: translateX(calc(-100% - 0.35rem));
+}
+
+.fill-stop {
+  stop-color: currentColor;
+}
+
+.chart[data-tone='up'] .fill-stop,
+.chart[data-tone='up'] .line,
+.chart[data-tone='up'] .dot {
+  stop-color: var(--m-ok);
+  stroke: var(--m-ok);
+}
+
+.chart[data-tone='down'] .fill-stop,
+.chart[data-tone='down'] .line,
+.chart[data-tone='down'] .dot {
+  stop-color: var(--m-bad);
+  stroke: var(--m-bad);
+}
+
+.chart[data-tone='up'] .dot.is-active {
+  fill: var(--m-ok);
+}
+
+.chart[data-tone='down'] .dot.is-active {
+  fill: var(--m-bad);
+}
+
+.area {
+  color: var(--color-text);
+  stroke: none;
+}
+
+.crosshair {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
 }
 
 .line {
@@ -56,9 +193,35 @@
   stroke-linecap: round;
 }
 
+.line.is-compare {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 4;
+}
+
+.is-hero .line {
+  stroke-width: 1.25;
+}
+
+.is-hero .grid {
+  stroke: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
 .line.dashed {
   stroke-dasharray: 4 3;
   stroke: var(--color-text-muted);
+}
+
+.chart.is-hero .line.is-up,
+.chart.is-hero .fill-stop.is-up {
+  stroke: var(--m-ok);
+  stop-color: var(--m-ok);
+}
+
+.chart.is-hero .line.is-down,
+.chart.is-hero .fill-stop.is-down {
+  stroke: var(--m-bad);
+  stop-color: var(--m-bad);
 }
 
 .dot {

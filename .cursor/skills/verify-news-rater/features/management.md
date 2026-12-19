@@ -2,20 +2,20 @@
 
 `/management` is the administrator desk for Did you hear the news. It is outside the reader shell. An administrator sees Management in the reader sidebar. A guest and a reader do not. A fresh database has no stories, so every page below is the empty state.
 
-The sidebar has two groups. MANAGEMENT: Overview, Stories, Needs review, Political coverage, News sources. MONITORING: Algorithm performance, System health, Recent activity. Exactly one item is current. Needs review shows a count only when items are waiting. The connection pill shows one state at a time. Verify leaves management writes off, so the shell says "Read-only mode".
+The sidebar has two dropdowns. MANAGEMENT: Overview, Stories, Needs review, Political coverage, News sources. MONITORING: Algorithm performance, System health, Recent activity. Both start open. Each heading opens and closes its pages. Exactly one item is current. Needs review shows a count only when items are waiting. The connection pill shows one state at a time. Verify leaves management writes off, so the shell says "Read-only mode".
 
 Old addresses still open: `/management?tab=overview` goes to Overview, `clustering` to Stories, `bias` to Political coverage, `sources` to News sources, `review` to Needs review, `logs` to Recent activity. `/review` goes to Needs review.
 
 ## Sub-features
 
-- `management-overview`: a fresh database shows Overview, "Everything is working normally.", "More reviews are needed before we can measure accuracy.", and "Nothing has happened yet."
+- `management-overview`: a fresh database shows Overview, Website performance, the website metrics (Published stories, Published articles, Active news sources, Articles collected), "Everything is working normally.", and "More reviews are needed before we can measure accuracy." News processing and Recent activity are not on Overview.
 - `management-nav`: one current item, the eight pages, and no count on Needs review.
 - `management-live`: the connection pill shows one label. Pausing says article collection keeps running.
 - `management-stories`: Stories says "No stories yet".
 - `management-needs-review`: Needs review says "No articles are waiting for review."
 - `management-coverage`: Political coverage says "No published stories yet".
 - `management-news-sources`: News sources says "No news sources yet".
-- `management-performance`: Algorithm performance says "More reviews are needed before we can measure accuracy."
+- `management-performance`: Algorithm performance shows Precision, Recall, F1 score, Clustering performance, Model drift, Evaluation results, Story size distribution, and Algorithm versions, and says "More reviews are needed before we can measure accuracy."
 - `management-health`: System health lists Article collection, Article grouping, and Publishing, each "Waiting for data".
 - `management-activity`: Recent activity says "Nothing has happened yet."
 
@@ -30,12 +30,14 @@ Preconditions: `up` and `doctor ok`. Verify lists `admin@example.test` and leave
 ### management-overview
 
 - Action: open Overview signed out. Command: `scripts/control-news-rater goto /management/overview`. Expect: `expect --text "Log in"`.
-- Action: sign up, then open Overview. Command: `goto /signup`, fill Email `admin@example.test`, fill Password `NewsRater123!`, click "Sign up", then `goto /management/overview`. Expect: `expect --text "Overview"` and `expect --text "See what's on the website and what needs your attention."` and `expect --text "Everything is working normally."` and `expect --text "More reviews are needed before we can measure accuracy."` and `expect --text "Nothing has happened yet."` and `expect --text "Read-only mode"` and `expect --text "Did you hear the news"`.
+- Action: sign up, then open Overview. Command: `goto /signup`, fill Email `admin@example.test`, fill Password `NewsRater123!`, click "Sign up", then `goto /management/overview`. Expect: `expect --text "Overview"` and `expect --text "See what's on the website and what needs your attention."` and `expect --text "Website performance"` and `expect --text "Published stories"` and `expect --text "Published articles"` and `expect --text "Active news sources"` and `expect --text "Articles collected"` and `expect --text "Everything is working normally."` and `expect --text "More reviews are needed before we can measure accuracy."` and `expect --text "Read-only mode"` and `expect --text "Did you hear the news"`. The main column does not include News processing or a Recent activity heading (the sidebar still does).
 - Action: capture the page. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/management-overview.png`.
 
 ### management-nav
 
-- Action: read the sidebar on Overview. Expect: `expect --text "Stories"` and `expect --text "Needs review"` and `expect --text "Political coverage"` and `expect --text "News sources"` and `expect --text "Algorithm performance"` and `expect --text "System health"` and `expect --text "Recent activity"`.
+- Action: read the sidebar on Overview. Expect: `expect --text "Stories"` and `expect --text "Needs review"` and `expect --text "Political coverage"` and `expect --text "News sources"` and `expect --text "Algorithm performance"` and `expect --text "System health"` and `expect --text "Recent activity"`. Command: `scripts/control-news-rater aria`. Expect buttons "Management" and "Monitoring", both expanded.
+- Action: close Monitoring. Command: `click --name "Monitoring"`. Expect: `expect-absent --text "Algorithm performance"` and `expect-absent --text "System health"` and `expect --text "Stories"`.
+- Action: open Monitoring again. Command: `click --name "Monitoring"`. Expect: `expect --text "Algorithm performance"` and `expect --text "System health"` and `expect --text "Recent activity"`.
 - Action: confirm Needs review has no waiting count. The accessible name is "Needs review" with no items waiting. Command: `scripts/control-news-rater aria`. Expect the Needs review link without a number.
 - Action: open Stories. Command: `click --name "Stories"`. Expect: `expect --text "See which articles have been grouped together"` and the address ends in `/management/stories`.
 - Action: capture the sidebar. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/management-nav.png`.
@@ -69,8 +71,8 @@ Preconditions: `up` and `doctor ok`. Verify lists `admin@example.test` and leave
 
 ### management-performance
 
-- Action: open Algorithm performance. Command: `goto /management/algorithm-performance`. Expect: `expect --text "Algorithm performance"` and `expect --text "More reviews are needed before we can measure accuracy."` and `expect --text "Review articles"`.
-- Action: open model versions. Command: `click --name "Model versions"`. Expect: `expect --text "No algorithm versions are recorded yet."`.
+- Action: open Algorithm performance. Command: `goto /management/algorithm-performance`. Expect: `expect --text "Algorithm performance"` and `expect --text "Model drift"` and `expect --text "Clustering performance"` and `expect --text "Evaluation results"` and `expect --text "Story size distribution"` and `expect --text "Not enough reviewed data."` and `expect --text "More reviews are needed before we can measure accuracy."` and `expect --text "Review articles"`. The page does not include News processing.
+- Action: read algorithm versions on the same page. Expect: `expect --text "Algorithm versions"`. A fresh process may already have recorded the running version.
 - Action: capture the page. Command: `goto /management/algorithm-performance` then `screenshot artifacts/verify/evidence/management-performance.png`.
 
 ### management-health

@@ -31,6 +31,7 @@ import {
   technical,
 } from '../testing/management-fixtures';
 import { StoriesComponent } from './stories.component';
+import { MANAGEMENT_LOADING_MIN_MS } from '../shared/loading-hold';
 import { StoryDetailComponent } from './story-detail.component';
 
 const ROUTES: Routes = [
@@ -43,8 +44,6 @@ const ROUTES: Routes = [
     ],
   },
 ];
-
-const READ_ONLY = 'Read-only mode. You can look around, but changes to the website are turned off.';
 
 function writable(partial: Partial<ManagementStoryDetail['actions']> = {}): ManagementStoryDetail['actions'] {
   return storyActions({
@@ -196,7 +195,7 @@ describe('StoryDetailComponent', () => {
   function configure(overrides: Record<string, unknown>, writes: boolean | null): void {
     api = fakeApi(overrides);
     TestBed.configureTestingModule({
-      providers: [provideRouter(ROUTES), ManagementLiveService, { provide: StoryApiService, useValue: api }],
+      providers: [provideRouter(ROUTES), ManagementLiveService, { provide: StoryApiService, useValue: api }, { provide: MANAGEMENT_LOADING_MIN_MS, useValue: 0 }],
     });
     TestBed.inject(ManagementLiveService).readOnly.set(writes === null ? null : !writes);
   }
@@ -272,7 +271,7 @@ describe('StoryDetailComponent', () => {
     );
     const text = textOf(page);
     expect(textOf(page.querySelector('h2'))).toBe('Farm bill vote delayed');
-    expect(text).toContain('Not on the website Not published yet Grouped automatically Last update not recorded');
+    expect(text).toContain('Not on the website Not reviewed Not published yet Grouped automatically Last update not recorded');
     expect(text).toContain("This story isn't on the website yet. None of its grouped articles comes from an approved news source.");
     expect(text).toContain("No article of this story is on the website, so there's no political coverage to show.");
     expect(text).toContain('A political leaning belongs to the news source, not to the article.');
@@ -284,7 +283,7 @@ describe('StoryDetailComponent', () => {
     expect(text).toContain('No grouping evidence was recorded for this story.');
     expect(text).toContain('No suggested changes.');
     expect(text).toContain('No changes yet.');
-    expect(text).toContain(READ_ONLY);
+    expect(text).not.toContain('Make a change');
     expect(page.querySelector('.sd-item a')).toBeNull();
     expect(linkNamed(page, 'View on website')).toBeNull();
     expectCleanText(page);
@@ -516,45 +515,16 @@ describe('StoryDetailComponent', () => {
     expect(document.activeElement).toBe(remove);
   });
 
-  it('sends each kind of change with what it needs', async () => {
+  it('hides the story from the side panel actions', async () => {
     await open(writableDetail(), { managementPreviewChange: () => of(removalPreview()) }, true);
-    const changes = section('sd-change');
-    const separate = buttonNamed(changes, 'Separate selected articles') as HTMLButtonElement;
-    expect(separate.disabled).toBeTrue();
-    expect(textOf(changes)).toContain('Choose at least one article.');
-    const boxes = Array.from(section('sd-articles').querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
-    expect(boxes.length).toBe(2);
-    boxes.forEach((box) => {
-      box.checked = true;
-      box.dispatchEvent(new Event('change'));
-    });
-    harness.detectChanges();
-    expect(textOf(changes)).toContain('2 articles selected');
-    press(separate);
-    expect(api['managementPreviewChange']).toHaveBeenCalledWith(jasmine.objectContaining({ kind: 'SEPARATE_ARTICLES', articleIds: [11, 12], articleId: null }));
-    press(buttonNamed(dialog() as HTMLElement, 'Cancel'));
-
-    const add = buttonNamed(changes, 'Preview') as HTMLButtonElement;
-    expect(add.disabled).toBeTrue();
-    type(changes.querySelector('#sd-add-id') as HTMLInputElement, '1234');
-    press(add);
-    expect(api['managementPreviewChange']).toHaveBeenCalledWith(jasmine.objectContaining({ kind: 'ADD_ARTICLE', articleId: 1234 }));
-    press(buttonNamed(dialog() as HTMLElement, 'Cancel'));
-
-    type(changes.querySelector('#sd-headline') as HTMLInputElement, 'Farm bill clears the Senate');
-    press(Array.from(changes.querySelectorAll<HTMLButtonElement>('button')).filter((button) => textOf(button) === 'Preview')[1]);
-    expect(api['managementPreviewChange']).toHaveBeenCalledWith(
-      jasmine.objectContaining({ kind: 'EDIT_HEADLINE', headline: 'Farm bill clears the Senate', articleIds: [] }),
-    );
-    press(buttonNamed(dialog() as HTMLElement, 'Cancel'));
-
-    expect(buttonNamed(changes, 'Publish')?.disabled).toBeTrue();
-    expect(textOf(changes)).toContain('This story is already published.');
-    press(buttonNamed(changes, 'Hide'));
+    const actions = panel().querySelector('.sd-actions') as HTMLElement;
+    expect(panel().textContent).not.toContain('Make a change');
+    expect(buttonNamed(actions, 'Publish')?.disabled).toBeTrue();
+    press(buttonNamed(actions, 'Hide'));
     expect(api['managementPreviewChange']).toHaveBeenCalledWith(jasmine.objectContaining({ kind: 'HIDE_STORY', storyRef: 's1' }));
   });
 
-  it('finds another story to move an article to or to combine with', fakeAsync(() => {
+  it('finds another story to move an article to', fakeAsync(() => {
     configure(
       {
         managementStory: () => of(writableDetail()),
@@ -588,17 +558,6 @@ describe('StoryDetailComponent', () => {
       jasmine.objectContaining({ kind: 'MOVE_ARTICLE', storyRef: 's1', articleId: 11, targetStoryRef: 's2' }),
     );
     press(buttonNamed(dialog() as HTMLElement, 'Cancel'));
-
-    const combine = section('sd-change').querySelector('app-mgmt-story-picker') as HTMLElement;
-    const find = combine.querySelector('input') as HTMLInputElement;
-    expect(textOf(combine.querySelector(`label[for="${find.id}"]`))).toBe('Find a story');
-    type(find, 'house');
-    tick(300);
-    harness.detectChanges();
-    press(combine.querySelector('.sp-result') as HTMLButtonElement);
-    expect(api['managementPreviewChange']).toHaveBeenCalledWith(
-      jasmine.objectContaining({ kind: 'COMBINE_STORIES', storyRef: 's1', targetStoryRef: 's2', articleId: null }),
-    );
     flush();
   }));
 
@@ -613,35 +572,30 @@ describe('StoryDetailComponent', () => {
       {},
       false,
     );
-    const note = page.querySelector('.m-note[role="note"]');
-    expect(textOf(note)).toBe(READ_ONLY);
-    const changes = section('sd-change');
-    expect(Array.from(changes.querySelectorAll('button')).every((button) => button.disabled)).toBeTrue();
-    expect(Array.from(changes.querySelectorAll('input')).every((input) => input.disabled)).toBeTrue();
+    expect(page.textContent).not.toContain('Make a change');
     expect(buttonNamed(section('sd-suggested'), 'Preview adding it')?.disabled).toBeTrue();
     expect(buttonNamed(section('sd-history'), 'Undo')?.disabled).toBeTrue();
-    expect(textOf(changes)).toContain('Read-only mode is on.');
     expectCleanText(page);
   });
 
   it('turns every change off while the site is read-only, even when the story allows changes', async () => {
     const page = await open(writableDetail(), {}, false);
-    expect(textOf(page.querySelector('.m-note[role="note"]'))).toBe(READ_ONLY);
+    const actions = page.querySelector('.sd-actions') as HTMLElement;
     const writes = [
-      ...Array.from(section('sd-articles').querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')),
+      ...Array.from(section('sd-articles').querySelectorAll<HTMLButtonElement>('button')),
       ...Array.from(section('sd-suggested').querySelectorAll<HTMLButtonElement>('button')),
-      ...Array.from(section('sd-change').querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')),
       ...Array.from(section('sd-history').querySelectorAll<HTMLButtonElement>('button')),
-    ];
-    expect(writes.length).toBeGreaterThan(10);
-    expect(writes.filter((control) => !control.disabled).map((control) => textOf(control) || control.id || control.type)).toEqual([]);
-    expect(textOf(section('sd-change'))).toContain('Read-only mode is on.');
+      buttonNamed(actions, 'Publish'),
+      buttonNamed(actions, 'Hide'),
+    ].filter((control): control is HTMLButtonElement => control !== null);
+    expect(writes.map((control) => textOf(control))).toEqual(['Remove', 'Move', 'Remove', 'Move', 'Preview adding it', 'Undo', 'Publish', 'Hide']);
+    expect(writes.every((control) => control.disabled)).toBeTrue();
 
     TestBed.inject(ManagementLiveService).readOnly.set(false);
     harness.detectChanges();
-    expect(page.querySelector('.m-note[role="note"]')).toBeNull();
     expect(buttonNamed(section('sd-articles'), 'Remove')?.disabled).toBeFalse();
-    expect(buttonNamed(section('sd-change'), 'Hide')?.disabled).toBeFalse();
+    expect(buttonNamed(actions, 'Hide')?.disabled).toBeFalse();
+    expect(buttonNamed(actions, 'Publish')?.disabled).toBeTrue();
   });
 
   it('lists changes newest first and undoes one after a confirmation', async () => {
@@ -740,9 +694,7 @@ describe('StoryDetailComponent', () => {
       },
       true,
     );
-    const changes = section('sd-change');
-    type(changes.querySelector('#sd-add-id') as HTMLInputElement, '77');
-    press(buttonNamed(changes, 'Preview'));
+    press(buttonNamed(section('sd-suggested'), 'Preview adding it'));
     type(dialog()?.querySelector('textarea') as HTMLTextAreaElement, 'Same vote');
     press(buttonNamed(dialog() as HTMLElement, 'Apply change'));
     await harness.fixture.whenStable();

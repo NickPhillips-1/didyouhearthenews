@@ -106,7 +106,15 @@ export class OfficeComponent implements OnInit, OnDestroy {
   }
 
   visibleSections(): { id: string; title: string; body: string }[] {
-    return this.congress.filter((section) => this.chamberFilter === 'all' || section.body === this.chamberFilter);
+    return this.congress.filter((section) => {
+      if (this.chamberFilter !== 'all' && section.body !== this.chamberFilter) {
+        return false;
+      }
+      if (this.filtering() && this.statesFor(section.body).length === 0) {
+        return false;
+      }
+      return true;
+    });
   }
 
   summaryFor(body: string): OfficeChamber {
@@ -135,6 +143,14 @@ export class OfficeComponent implements OnInit, OnDestroy {
     });
   }
 
+  matchedSeats(body: string): OfficeHolder[] {
+    return this.seatPeople(body).filter((person) => this.matches(person));
+  }
+
+  showChart(body: string): boolean {
+    return !this.filtering() || this.matchedSeats(body).length > 0;
+  }
+
   people(bodies: string[]): OfficeHolder[] {
     return this.holders
       .filter((person) => bodies.includes(person.body))
@@ -158,7 +174,7 @@ export class OfficeComponent implements OnInit, OnDestroy {
   }
 
   noMatch(): boolean {
-    return this.filtering() && this.visibleSections().every((section) => this.statesFor(section.body).length === 0);
+    return this.filtering() && this.visibleSections().length === 0;
   }
 
   filtering(): boolean {
@@ -267,7 +283,7 @@ export class OfficeComponent implements OnInit, OnDestroy {
     if (body !== 'HOUSE') {
       return '';
     }
-    const house = this.people(['HOUSE']);
+    const house = this.people(['HOUSE']).filter((person) => this.matches(person));
     const delegates = house.filter((person) => person.office === 'Delegate').length;
     const commissioners = house.filter((person) => person.office === 'Resident Commissioner').length;
     const parts: string[] = [];

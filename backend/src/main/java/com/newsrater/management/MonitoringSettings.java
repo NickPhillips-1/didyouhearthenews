@@ -19,6 +19,8 @@ public class MonitoringSettings {
     private int minDailyDecisions = 50;
     private int minCohortStories = 30;
     private final Drift drift = new Drift();
+    /** Unset targets stay null. An unset target is not a pass and is not drawn. */
+    private final Targets targets = new Targets();
 
     public int getCurrentDays() {
         return currentDays;
@@ -78,6 +80,69 @@ public class MonitoringSettings {
 
     public Drift getDrift() {
         return drift;
+    }
+
+    public Targets getTargets() {
+        return targets;
+    }
+
+    /** Optional ratios in [0, 1]. A null field is not configured. */
+    public static class Targets {
+
+        private Double precision;
+        private Double recall;
+        private Double f1;
+        private Double maxIncorrectGrouping;
+        private Double maxMissedConnection;
+        private Double maxCorrectionRate;
+
+        public Double getPrecision() {
+            return precision;
+        }
+
+        public void setPrecision(Double precision) {
+            this.precision = precision;
+        }
+
+        public Double getRecall() {
+            return recall;
+        }
+
+        public void setRecall(Double recall) {
+            this.recall = recall;
+        }
+
+        public Double getF1() {
+            return f1;
+        }
+
+        public void setF1(Double f1) {
+            this.f1 = f1;
+        }
+
+        public Double getMaxIncorrectGrouping() {
+            return maxIncorrectGrouping;
+        }
+
+        public void setMaxIncorrectGrouping(Double maxIncorrectGrouping) {
+            this.maxIncorrectGrouping = maxIncorrectGrouping;
+        }
+
+        public Double getMaxMissedConnection() {
+            return maxMissedConnection;
+        }
+
+        public void setMaxMissedConnection(Double maxMissedConnection) {
+            this.maxMissedConnection = maxMissedConnection;
+        }
+
+        public Double getMaxCorrectionRate() {
+            return maxCorrectionRate;
+        }
+
+        public void setMaxCorrectionRate(Double maxCorrectionRate) {
+            this.maxCorrectionRate = maxCorrectionRate;
+        }
     }
 
     public static class Drift {

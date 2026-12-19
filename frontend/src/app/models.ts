@@ -499,9 +499,18 @@ export interface ManagementActionResult {
 export type ManagementLean = 'LEFT' | 'LEAN_LEFT' | 'CENTER' | 'LEAN_RIGHT' | 'RIGHT';
 export type ManagementLeanSource = 'CATALOG' | 'PROPOSAL';
 export type ManagementCoverageState = 'NO_RATINGS' | 'ONE_RATED_SOURCE' | 'COMPARABLE';
-export type ManagementCoverageView = 'by_article' | 'by_source';
+export type ManagementCoverageView = 'by_article' | 'by_source' | 'by_story';
+export type ManagementCoverageBase = 'rated' | 'all';
 export type ManagementCoverageFilter =
-  | 'all' | 'no_ratings' | 'one_rated_source' | 'comparable' | 'has_unrated';
+  | 'all' | 'no_ratings' | 'one_rated_source' | 'comparable' | 'has_unrated'
+  | 'one_category' | 'two_categories' | 'three_categories' | 'multiple_categories'
+  | 'high_concentration' | 'front_page';
+export type ManagementCoverageGap =
+  | 'no_ratings' | 'one_category' | 'two_categories' | 'three_categories' | 'has_unrated' | 'high_concentration';
+export type ManagementCoverageMetric = 'distribution' | 'volume' | 'sources' | 'completeness';
+export type ManagementCoverageRange = '1d' | '1w' | '1m' | '3m' | '1y' | 'all';
+export type ManagementCoverageBasis = 'recorded' | 'current_ratings';
+export type ManagementCoverageSourceSort = 'articles' | 'name' | 'lean' | 'stories';
 export type ManagementMonitorStatus =
   | 'NORMAL' | 'WORTH_CHECKING' | 'NEEDS_ATTENTION' | 'MORE_DATA_NEEDED' | 'NOT_AVAILABLE';
 export type ManagementMetricCategory = 'INCOMING' | 'GROUPING' | 'ACCURACY' | 'INFRASTRUCTURE';
@@ -522,7 +531,7 @@ export type ManagementDirection = 'UP' | 'DOWN' | 'FLAT';
 export type ManagementAttentionCode =
   | 'POSSIBLE_WRONG_GROUPING' | 'SIMILAR_STORIES' | 'ARTICLES_WAITING' | 'SOURCES_WAITING_FOR_APPROVAL'
   | 'UNRATED_SOURCES' | 'DUPLICATE_SOURCES' | 'COLLECTION_FAILING' | 'GROUPING_FAILING' | 'GROUPING_DELAYED'
-  | 'PERFORMANCE_CHANGE';
+  | 'PERFORMANCE_CHANGE' | 'PUBLISHING_FAILING';
 export type ManagementSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
 export type ManagementTarget =
   | 'STORIES' | 'NEEDS_REVIEW' | 'POLITICAL_COVERAGE' | 'NEWS_SOURCES' | 'ALGORITHM_PERFORMANCE'
@@ -557,6 +566,7 @@ export type ManagementBlockedReason =
   | 'EMPTY_HEADLINE' | 'NO_ARTICLES_SELECTED' | 'NOT_REVERSIBLE';
 export type ManagementReviewCategory =
   | 'MAY_BELONG_TOGETHER' | 'MAY_BE_WRONG' | 'POSSIBLE_DUPLICATES' | 'WAITING_FOR_APPROVAL' | 'NEEDS_RATING';
+export type ManagementReviewPriority = 'HIGH' | 'MEDIUM' | 'LOW';
 export type ManagementReviewReason =
   | 'DIFFERENT_SUBJECT' | 'PLACE_CONFLICT' | 'PERSON_ONLY' | 'DIFFERENT_ACTION' | 'BORDERLINE_MATCH'
   | 'SAME_SUBJECT_DIFFERENT_ACTION' | 'SIMILAR_HEADLINES' | 'NO_APPROVAL' | 'NO_RATING';
@@ -565,32 +575,61 @@ export type ManagementReviewOutcome = 'APPLIED' | 'RECORDED' | 'BLOCKED_READ_ONL
 export type ManagementReviewSideKind = 'ARTICLE' | 'STORY' | 'SOURCE';
 export type ManagementSamplingMethod =
   | 'RANDOM_GROUPED' | 'RANDOM_SEPARATED' | 'BORDERLINE' | 'LOW_CONFIDENCE' | 'POSSIBLE_MISSED_MATCH';
-export type ManagementEvaluationAnswer = 'SAME' | 'DIFFERENT' | 'NOT_SURE';
+export type ManagementEvaluationAnswer = 'SAME' | 'DIFFERENT' | 'NOT_SURE' | 'SKIP';
 export type ManagementBatchStatus = 'READY' | 'NOT_READY' | 'NO_DATA';
 export type ManagementDataset = 'ROLLING' | 'BENCHMARK';
-export type ManagementRange = '24h' | '7d' | '30d' | '90d' | 'custom';
+export type ManagementRange = '24h' | '7d' | '30d' | '90d' | 'all' | 'custom';
+export type ManagementBaselineMethod = 'ROLLING' | 'PREVIOUS' | 'VERSION' | 'BENCHMARK';
+export type ManagementBaselineMethodology =
+  | 'ROLLING_WINDOW' | 'PREVIOUS_PERIOD' | 'VERSION_WINDOW' | 'FROZEN_BENCHMARK';
+export type ManagementBaselineVersion = 'ONE' | 'MIXED' | 'NONE';
+export type ManagementSizeBinCode =
+  | 'ONE' | 'TWO_TO_THREE' | 'FOUR_TO_FIVE' | 'SIX_TO_TEN' | 'ELEVEN_TO_TWENTY' | 'TWENTY_ONE_PLUS';
+export type ManagementOverviewRange = '24h' | '7d' | '30d' | '90d' | '365d' | 'all';
+export type ManagementOverviewMetric =
+  | 'published_stories' | 'published_articles' | 'active_news_sources' | 'articles_collected' | 'political_coverage';
 export type ManagementBucket = 'HOUR' | 'DAY';
 export type ManagementFactorCode =
   | 'VOLUME_CHANGED' | 'SOURCE_MIX_CHANGED' | 'SOURCE_STOPPED' | 'SOURCE_STARTED' | 'COLLECTION_FAILURES'
   | 'VERSION_CHANGED' | 'VOCABULARY_CHANGED' | 'FEWER_REVIEWS';
-export type ManagementSourceApproval = 'APPROVED' | 'WAITING';
-export type ManagementSourceHealth = 'WORKING' | 'DELAYED' | 'FAILING' | 'PAUSED' | 'NOT_COLLECTING';
-export type ManagementSourceTab = 'all' | 'approved' | 'waiting' | 'disabled' | 'unrated';
+export type ManagementSourceApproval = 'APPROVED' | 'WAITING' | 'REJECTED';
+export type ManagementSourceHealth = 'HEALTHY' | 'DELAYED' | 'FAILING' | 'PAUSED' | 'NOT_CONFIGURED' | 'NOT_ENOUGH_DATA';
+export type ManagementSourceTab =
+  | 'all' | 'approved' | 'waiting' | 'disabled' | 'unrated' | 'collecting' | 'issues' | 'paused' | 'rejected';
+export type ManagementSourceHistoryMetric =
+  | 'articles_collected' | 'articles_published' | 'success_rate' | 'failed_attempts' | 'active_sources';
+export type ManagementSourceHistoryRange = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';
 export type ManagementRunStatus = 'SUCCEEDED' | 'FAILED' | 'RUNNING';
 export type ManagementProcessCode =
   | 'COLLECTION' | 'PROCESSING' | 'EMBEDDING' | 'GROUPING' | 'COVERAGE' | 'PUBLISHING' | 'LIVE_UPDATES'
   | 'DATABASE';
 export type ManagementProcessStatus =
   | 'WORKING' | 'RUNNING' | 'DELAYED' | 'PAUSED' | 'FAILED' | 'WAITING_FOR_DATA';
+export type ManagementOverallStatus =
+  | 'OPERATIONAL' | 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE' | 'UNKNOWN';
+export type ManagementIncidentStatus = 'INVESTIGATING' | 'IDENTIFIED' | 'MONITORING' | 'RESOLVED';
+export type ManagementIncidentSeverity = 'CRITICAL' | 'WARNING';
+export type ManagementHealthMetric =
+  | 'succeeded' | 'failed' | 'throughput' | 'pending' | 'error_rate' | 'latency' | 'e2e' | 'availability';
+export type ManagementHealthRange = '1h' | '24h' | '7d' | '30d' | '90d' | 'all';
+export type ManagementAvailabilityStatus = 'HEALTHY' | 'DEGRADED' | 'FAILED' | 'UNKNOWN';
 export type ManagementActivityType =
   | 'ARTICLES_COLLECTED' | 'COLLECTION_FAILED' | 'SOURCE_STOPPED' | 'STORY_STARTED' | 'ARTICLE_JOINED'
   | 'DUPLICATE_JOINED' | 'ARTICLE_HELD' | 'ARTICLE_APPROVED' | 'ARTICLE_REJECTED' | 'STORIES_COMBINED'
   | 'STORY_SEPARATED' | 'ARTICLE_MOVED' | 'HEADLINE_WITHDRAWN' | 'STORY_UPDATED' | 'STORY_UNPUBLISHED'
   | 'COVERAGE_UPDATED' | 'HEADLINE_EDITED' | 'STORY_HIDDEN' | 'STORY_SHOWN' | 'LEAN_CHANGED'
-  | 'SOURCE_APPROVAL_CHANGED' | 'ALGORITHM_CHANGED' | 'PERFORMANCE_ALERT' | 'PERFORMANCE_ALERT_CLEARED';
+  | 'SOURCE_APPROVAL_CHANGED' | 'SOURCE_REGISTERED' | 'SOURCE_EDITED' | 'ALGORITHM_CHANGED'
+  | 'PERFORMANCE_ALERT' | 'PERFORMANCE_ALERT_CLEARED' | 'EVALUATION_RECORDED' | 'JOB_FAILED' | 'CONFIG_CHANGED';
 export type ManagementActivityCategory =
   | 'COLLECTION' | 'GROUPING' | 'PUBLISHING' | 'COVERAGE' | 'CORRECTIONS' | 'SOURCES' | 'ALGORITHM'
-  | 'ERRORS';
+  | 'ERRORS' | 'CONFIG';
+export type ManagementActivityFocus = 'ALL' | 'IMPORTANT' | 'MANUAL' | 'ERRORS' | 'STORIES' | 'ARTICLES';
+export type ManagementActivitySeverity = 'ERROR' | 'WARNING';
+export type ManagementActivityMetric = 'AUTOMATIC' | 'MANUAL' | 'ARTICLES' | 'STORIES' | 'CORRECTIONS' | 'ERRORS';
+export type ManagementActivityRange = '1h' | '24h' | '7d' | '30d' | 'all';
+export type ManagementActivityBucket = 'FIVE_MINUTES' | 'HOUR' | 'DAY' | 'WEEK';
+export type ManagementActivityTraceCode =
+  | 'DISCOVERED' | 'COLLECTED' | 'PROCESSED' | 'EMBEDDING' | 'GROUPED' | 'COVERAGE' | 'REVIEWED' | 'PUBLISHED';
 
 /**
  * A rate with its sample. ratio is numerator / denominator in [0, 1].
@@ -665,6 +704,27 @@ export interface ManagementCoverageSlice {
 }
 
 /**
+ * One category as a precise percent of its denominator. share is null when that denominator is 0.
+ * It is not rounded and does not borrow a point from another category. lean may be UNRATED.
+ */
+export interface ManagementCoverageShare {
+  lean: string;
+  count: number;
+  share: number | null;
+}
+
+/**
+ * Precise percents beside the public whole-number bar. Rated lists leave unrated items out.
+ * All lists include them. method precise-v1.
+ */
+export interface ManagementCoveragePrecise {
+  threeRated: ManagementCoverageShare[];
+  fiveRated: ManagementCoverageShare[];
+  threeAll: ManagementCoverageShare[];
+  fiveAll: ManagementCoverageShare[];
+}
+
+/**
  * Political coverage for one story or for the whole site. threeWay is exactly what
  * BiasDistributionService returns for the same articles, so it equals the public bar. threeWayBySource
  * uses the same rounding with one count per unique news source. Both keep the public shape: percents
@@ -685,6 +745,8 @@ export interface ManagementCoverage {
   unratedSources: number;
   unratedSourceNames: string[];
   state: ManagementCoverageState;
+  precise: ManagementCoveragePrecise;
+  preciseBySource: ManagementCoveragePrecise;
 }
 
 /**
@@ -696,17 +758,99 @@ export interface ManagementCoverageRow {
   headline: string;
   updatedAt: string | null;
   coverage: ManagementCoverage;
+  categories: number;
+  completeness: number | null;
+  concentrated: boolean;
+  topSource: string | null;
 }
 
 /**
- * A page of published stories with their coverage, plus the whole-site coverage in site.
+ * Totals for the stories in scope. completeness is a precise percent, null when there are no articles.
  */
+export interface ManagementCoverageCensus {
+  stories: number;
+  articles: number;
+  sources: number;
+  ratedArticles: number;
+  unratedArticles: number;
+  ratedSources: number;
+  unratedSources: number;
+  completeness: number | null;
+  method: string;
+}
+
+/** A coverage characteristic. A story may be counted in more than one. */
+export interface ManagementCoverageGapCount {
+  code: ManagementCoverageGap;
+  stories: number;
+}
+
+/** One news source in scope. share is its articles as a precise percent of articles in scope. */
+export interface ManagementCoverageSource {
+  identity: string;
+  name: string;
+  sourceCode: string | null;
+  lean: ManagementLean | null;
+  articles: number;
+  share: number | null;
+  stories: number;
+  rated: boolean;
+}
+
 export interface ManagementCoveragePage {
   items: ManagementCoverageRow[];
   page: number;
   size: number;
   total: number;
   site: ManagementCoverage;
+  census: ManagementCoverageCensus;
+  byStory: ManagementCoveragePrecise;
+  includedStories: number;
+  omittedStories: number;
+  gaps: ManagementCoverageGapCount[];
+  sources: ManagementCoverageSource[];
+}
+
+/**
+ * One historical reading. Category fields are precise percents, or counts when the metric is volume.
+ * value is rating completeness. Null is a gap, not zero. live history is not backfilled.
+ */
+export interface ManagementCoverageHistoryPoint {
+  at: string;
+  left: number | null;
+  leanLeft: number | null;
+  center: number | null;
+  leanRight: number | null;
+  right: number | null;
+  leftGroup: number | null;
+  rightGroup: number | null;
+  unrated: number | null;
+  value: number | null;
+  sample: number;
+  backfilled: boolean;
+}
+
+/** Percentage-point change from the first recorded point in the range to the last. */
+export interface ManagementCoverageDelta {
+  lean: string;
+  points: number | null;
+}
+
+/**
+ * Historical political coverage. recorded uses snapshots stored at the time. current_ratings is
+ * today's publication ratings and is liveOnly when earlier days were not stored.
+ */
+export interface ManagementCoverageHistory {
+  metric: ManagementCoverageMetric;
+  range: ManagementCoverageRange;
+  basis: ManagementCoverageBasis;
+  view: ManagementCoverageView;
+  base: ManagementCoverageBase;
+  method: string;
+  liveOnly: boolean;
+  unavailable: 'NOT_RECORDED' | 'NOT_ENOUGH_DATA' | null;
+  points: ManagementCoverageHistoryPoint[];
+  change: ManagementCoverageDelta[];
 }
 
 /**
@@ -805,10 +949,36 @@ export interface ManagementDashboard {
 }
 
 /**
+ * One Overview chart. current is the live total (or the latest measured value). previous is the
+ * value at the start of the range. change is current minus previous. changePct is change / previous
+ * when previous is not zero. series is oldest first; a null point is a gap, never a zero. left,
+ * center, and right are set for political_coverage and empty otherwise. Percents are of rated
+ * news sources, never of articles classified one by one.
+ */
+export interface ManagementDashboardChart {
+  metric: string;
+  range: string;
+  bucket: ManagementBucket;
+  unit: ManagementMetricUnit;
+  asOf: string;
+  current: number | null;
+  previous: number | null;
+  change: number | null;
+  changePct: number | null;
+  direction: ManagementDirection | null;
+  series: ManagementPoint[];
+  left: ManagementPoint[];
+  center: ManagementPoint[];
+  right: ManagementPoint[];
+}
+
+/**
  * One activity entry. The UI writes the sentence from type plus these fields; the server sends no
  * prose. id is stable and sortable within its source table. automatic is false for an administrator
  * action, and actor is then the account email. count is set when one entry stands for several
- * articles. previousValue and updatedValue are set for edits.
+ * articles. related is how many stored records a grouped row combines, or null for one record.
+ * previousValue and updatedValue are stored values. severity is ERROR, WARNING, or null.
+ * correlationId and jobId are null when that relationship was not recorded.
  */
 export interface ManagementActivityItem {
   id: string;
@@ -826,6 +996,67 @@ export interface ManagementActivityItem {
   count: number | null;
   previousValue: string | null;
   updatedValue: string | null;
+  severity: ManagementActivitySeverity | null;
+  reason: string | null;
+  correlationId: string | null;
+  jobId: string | null;
+  algorithmVersion: string | null;
+  related: number | null;
+  sources: number | null;
+  entityType: string | null;
+  service: string | null;
+  sourceCode: string | null;
+}
+
+/** Underlying event counts for one window. These are stored records, not grouped timeline rows. */
+export interface ManagementActivitySummary {
+  from: string;
+  to: string;
+  events: number;
+  storiesUpdated: number;
+  articlesAdded: number;
+  manualCorrections: number;
+  errors: number;
+}
+
+/** One chart bucket. value is the selected metric. grouped is null when grouping does not apply. */
+export interface ManagementActivityVolumePoint {
+  at: string;
+  automatic: number;
+  manual: number;
+  value: number;
+  grouped: number | null;
+}
+
+/** Activity volume. previousTotal is null for all history. */
+export interface ManagementActivityVolume {
+  metric: ManagementActivityMetric;
+  range: ManagementActivityRange;
+  bucket: ManagementActivityBucket;
+  total: number;
+  previousTotal: number | null;
+  points: ManagementActivityVolumePoint[];
+}
+
+/** One recorded step. at is null when the row has no timestamp. */
+export interface ManagementActivityTrace {
+  code: ManagementActivityTraceCode;
+  at: string | null;
+  activityId: string | null;
+}
+
+/** One technical field. value is a stored id or code. */
+export interface ManagementActivityField {
+  name: string;
+  value: string;
+}
+
+/** One activity entry plus the stored records and trace steps behind it. */
+export interface ManagementActivityDetail {
+  item: ManagementActivityItem;
+  events: ManagementActivityItem[];
+  trace: ManagementActivityTrace[];
+  technical: ManagementActivityField[];
 }
 
 /**
@@ -883,6 +1114,9 @@ export interface ManagementStoryRow {
   createdAt: string | null;
   updatedAt: string | null;
   possibleMistake: boolean;
+  leftShare: number | null;
+  centerShare: number | null;
+  rightShare: number | null;
 }
 
 /**
@@ -939,6 +1173,7 @@ export interface ManagementStoryArticle {
   decidedAt: string | null;
   reasonCode: ManagementGroupingReason;
   sharedTerms: string[];
+  storyRef: string | null;
 }
 
 /**
@@ -1069,6 +1304,23 @@ export interface ManagementStoryDetail {
   actions: ManagementStoryActions;
 }
 
+/** Stored history for one story. confidence is never filled in. unit is COUNT or RATIO. */
+export type ManagementStoryDevelopmentMetric = 'articles' | 'sources' | 'coverage' | 'confidence';
+export type ManagementStoryDevelopmentRange = '1h' | '24h' | '7d' | 'all';
+export type ManagementStoryDevelopmentGap = 'NO_HISTORY' | 'NO_CONFIDENCE' | 'NONE_IN_RANGE';
+
+export interface ManagementStoryDevelopment {
+  metric: ManagementStoryDevelopmentMetric;
+  range: ManagementStoryDevelopmentRange;
+  available: boolean;
+  unavailable: ManagementStoryDevelopmentGap | null;
+  unit: ManagementMetricUnit;
+  series: ManagementPoint[];
+  left: ManagementPoint[];
+  center: ManagementPoint[];
+  right: ManagementPoint[];
+}
+
 /**
  * Body of a preview or an apply. kind is a ManagementChangeKind. storyRef is the story the change is
  * made on. articleId is the collected-article key for single-article changes. targetStoryRef is the
@@ -1152,6 +1404,8 @@ export interface ManagementReviewSide {
  * "similar-<eventId>-<eventId>", "approval-<code>", "rating-<code>"). Items keep their order:
  * flaggedAt ascending. right is null for a news source item. previousAnswer is the last "I'm not
  * sure" or similar answer recorded on this item, or null. answers lists the answers the server accepts.
+ * priority is HIGH, MEDIUM, or LOW from the documented impact rules, not a similarity score.
+ * Items are ordered by priority, then flaggedAt, then id.
  */
 export interface ManagementReviewItem {
   id: string;
@@ -1167,10 +1421,13 @@ export interface ManagementReviewItem {
   sourceCode: string | null;
   previousAnswer: ManagementReviewAnswer | null;
   answers: ManagementReviewAnswer[];
+  priority: ManagementReviewPriority;
 }
 
 /**
- * Outstanding items per category. total is the sidebar badge.
+ * Outstanding items per category. total is the sidebar badge. highPriority counts items whose
+ * documented priority is HIGH. reviewedToday and correctionsToday count stored rows since local
+ * midnight: a review verdict, and a grouping correction. A reversed row is left out of both.
  */
 export interface ManagementReviewCounts {
   total: number;
@@ -1179,6 +1436,9 @@ export interface ManagementReviewCounts {
   possibleDuplicates: number;
   waitingForApproval: number;
   needsRating: number;
+  highPriority: number;
+  reviewedToday: number;
+  correctionsToday: number;
 }
 
 /**
@@ -1211,6 +1471,33 @@ export interface ManagementReviewAnswerResult {
 }
 
 /**
+ * One stored review verdict. Rows are never rewritten: a later decision is a new row, and
+ * reversedAt is set when an undo marks this one. category, answer, and originalDecision are
+ * codes. headline is the stored headline, or empty when none was stored. algorithmVersion is
+ * null when the decision predates version recording.
+ */
+export interface ManagementReviewHistoryItem {
+  id: number;
+  category: ManagementReviewCategory | null;
+  reviewItem: string | null;
+  headline: string;
+  storyRef: string | null;
+  originalDecision: string | null;
+  answer: string | null;
+  correctionApplied: boolean;
+  occurredAt: string;
+  algorithmVersion: string | null;
+  note: string | null;
+  reversedAt: string | null;
+}
+
+/** Completed reviews, newest first. nextCursor is null on the last page. */
+export interface ManagementReviewHistoryPage {
+  items: ManagementReviewHistoryItem[];
+  nextCursor: string | null;
+}
+
+/**
  * One article pair to check. predictedSame, similarity, and algorithmVersion are null until the pair
  * is answered, so the algorithm's decision does not steer the answer. representative is true only for
  * the random strata that feed accuracy.
@@ -1230,6 +1517,9 @@ export interface ManagementEvaluationPair {
 
 /**
  * Today's pairs. date is the local sampling date (yyyy-MM-dd). status is READY, NOT_READY, or NO_DATA.
+ * matched and differed compare a SAME or DIFFERENT answer with the prediction stored when the pair
+ * was drawn. They describe today's sample only. They are not precision or recall. unsure and skipped
+ * stay out of both.
  */
 export interface ManagementEvaluationBatch {
   date: string;
@@ -1237,6 +1527,10 @@ export interface ManagementEvaluationBatch {
   target: number;
   answered: number;
   remaining: number;
+  matched: number;
+  differed: number;
+  unsure: number;
+  skipped: number;
   pairs: ManagementEvaluationPair[];
 }
 
@@ -1281,8 +1575,9 @@ export interface ManagementEvaluationSettingsRequest {
 
 /**
  * Verified grouping accuracy for one dataset (ROLLING or BENCHMARK). completedReviews counts
- * representative SAME and DIFFERENT answers in scope. notSureReviews and targetedReviews are counted
- * apart and never enter the estimates. storiesCorrected is distinct reviewed stories that needed a
+ * representative SAME and DIFFERENT answers in scope. notSureReviews, skippedReviews, and
+ * targetedReviews are counted apart and never enter the estimates. storiesCorrected is distinct
+ * reviewed stories that needed a
  * grouping correction over distinct reviewed stories in the window. correctionActions counts every
  * correction action in the window.
  */
@@ -1290,6 +1585,7 @@ export interface ManagementAccuracy {
   dataset: ManagementDataset;
   completedReviews: number;
   notSureReviews: number;
+  skippedReviews: number;
   targetedReviews: number;
   minimumReviews: number;
   precision: ManagementEstimate;
@@ -1335,8 +1631,46 @@ export interface ManagementVersionMarker {
 }
 
 /**
+ * The baseline a comparison asked for, and the part that was actually measured.
+ * complete is false when measurements do not cover the requested span.
+ */
+export interface ManagementBaseline {
+  method: ManagementBaselineMethod;
+  methodology: ManagementBaselineMethodology;
+  requestedFrom: string | null;
+  requestedTo: string | null;
+  measuredFrom: string | null;
+  measuredTo: string | null;
+  requestedDays: number;
+  measuredDays: number;
+  observations: number;
+  complete: boolean;
+  versionScope: ManagementBaselineVersion;
+  versionId: string | null;
+}
+
+/** Optional performance targets. A null field is not configured and is not a pass. */
+export interface ManagementTargets {
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
+  maxIncorrectGrouping: number | null;
+  maxMissedConnection: number | null;
+  maxCorrectionRate: number | null;
+}
+
+/** One bar of the story-size histogram. maxSize is null for the open top bin. */
+export interface ManagementSizeBin {
+  code: ManagementSizeBinCode;
+  minSize: number;
+  maxSize: number | null;
+  stories: number;
+}
+
+/**
  * The Algorithm performance page for one range. bucket is HOUR for 24 hours and DAY otherwise.
  * historyStartsAt is the first genuine data point, or null when there is none.
+ * accuracyMetrics are the verified-accuracy comparisons. sizeBins describe grouping behavior.
  */
 export interface ManagementPerformance {
   from: string;
@@ -1351,6 +1685,11 @@ export interface ManagementPerformance {
   accuracy: ManagementAccuracy;
   alerts: ManagementAlert[];
   markers: ManagementVersionMarker[];
+  algorithmVersion: string | null;
+  baseline: ManagementBaseline;
+  targets: ManagementTargets;
+  sizeBins: ManagementSizeBin[];
+  accuracyMetrics: ManagementMetric[];
 }
 
 /**
@@ -1409,10 +1748,9 @@ export interface ManagementVersionComparison {
 }
 
 /**
- * One publication (ingest publisher), not one feed. websites are its stored domains. lean is the
- * counted lean of its articles, or null when unrated. approval is APPROVED when any current feed is
- * approved. collecting is true when any current feed is enabled. possibleDuplicates are codes of other
- * publications that share a normalized website or name.
+ * One publication (ingest publisher), not one feed. lean is the publication rating, or null when
+ * unrated. articlesPublished counts public articles whose collected copy belongs to this publication.
+ * articlesAttributed counts public articles matched only by website. Nullable counts were not recorded.
  */
 export interface ManagementNewsSource {
   code: string;
@@ -1430,6 +1768,19 @@ export interface ManagementNewsSource {
   lastSuccessAt: string | null;
   failuresLast24h: number;
   possibleDuplicates: string[];
+  articlesDiscovered: number | null;
+  duplicatesSkipped: number | null;
+  articlesRejected: number | null;
+  articlesAttributed: number;
+  articlesUnpublished: number;
+  distinctStories: number;
+  contributionPct: number | null;
+  duplicateRatePct: number | null;
+  failureRatePct: number | null;
+  pollIntervalSeconds: number | null;
+  lastAttemptAt: string | null;
+  nextCollectionAt: string | null;
+  sparkline: number[];
 }
 
 /**
@@ -1442,6 +1793,23 @@ export interface ManagementSourceCounts {
   disabled: number;
   unrated: number;
   possibleDuplicates: number;
+  collecting: number;
+  issues: number;
+  paused: number;
+  rejected: number;
+  topSharePct: number | null;
+  topSourceName: string | null;
+  sourcesForHalf: number | null;
+}
+
+/** Political composition of news sources. Percents are of rated publications. Unrated is outside that base. */
+export interface ManagementSourceComposition {
+  scope: 'ALL' | 'APPROVED';
+  total: number;
+  rated: number;
+  unrated: number;
+  three: BiasDistribution;
+  five: ManagementCoverageSlice[];
 }
 
 /**
@@ -1453,6 +1821,8 @@ export interface ManagementSourcePage {
   size: number;
   total: number;
   counts: ManagementSourceCounts;
+  allSources: ManagementSourceComposition;
+  approvedSources: ManagementSourceComposition;
 }
 
 /**
@@ -1468,6 +1838,8 @@ export interface ManagementFeed {
   lastSuccessAt: string | null;
   lastFailureAt: string | null;
   articles: number;
+  pollIntervalSeconds: number | null;
+  paused: boolean;
 }
 
 /**
@@ -1511,6 +1883,53 @@ export interface ManagementApprovalChange {
   to: string | null;
 }
 
+export interface ManagementRatingChange {
+  lean: ManagementLean | null;
+  evidenceUrl: string | null;
+  note: string | null;
+  reviewedAt: string;
+  actor: string;
+}
+
+export interface ManagementSourceArticlePreview {
+  headline: string;
+  url: string | null;
+  publishedAt: string | null;
+}
+
+export interface ManagementSourcePreview {
+  ok: boolean;
+  website: string | null;
+  feedUrl: string | null;
+  errors: string[];
+  status: number | null;
+  duplicate: boolean;
+  articles: ManagementSourceArticlePreview[];
+}
+
+export interface ManagementSourceDraft {
+  name: string;
+  website: string;
+  feedUrl: string;
+  lean: ManagementLean | null;
+  evidenceUrl: string | null;
+  note: string | null;
+  pollIntervalSeconds: number;
+}
+
+export interface ManagementSourceHistory {
+  metric: ManagementSourceHistoryMetric;
+  range: ManagementSourceHistoryRange;
+  bucket: ManagementBucket;
+  unit: ManagementMetricUnit;
+  code: string | null;
+  available: boolean;
+  unavailable: string | null;
+  changePct: number | null;
+  points: ManagementPoint[];
+  previous: ManagementPoint[];
+}
+
 /**
  * One news source in full.
  */
@@ -1521,6 +1940,7 @@ export interface ManagementNewsSourceDetail {
   recentArticles: ManagementStoryArticle[];
   recentRuns: ManagementCollectionRun[];
   approvalHistory: ManagementApprovalChange[];
+  ratingHistory: ManagementRatingChange[];
 }
 
 /**
@@ -1547,6 +1967,167 @@ export interface ManagementProcess {
   averageMs: number | null;
   recentErrors: ManagementProcessError[];
   technical: string | null;
+  reason: string | null;
+  oldestPendingMs: number | null;
+  lastDurationMs: number | null;
+  lastCheckedAt: string | null;
+  errorRate: number | null;
+  inProgress: number | null;
+  window: string | null;
+  countUnit: string | null;
+  critical: boolean;
+}
+
+/**
+ * The banner on System health. failedJobs and pendingJobs are null when no step records that count.
+ * lastCheckAt is null when the database check did not succeed.
+ */
+export interface ManagementHealthSummary {
+  status: ManagementOverallStatus;
+  reason: string;
+  healthy: number;
+  degraded: number;
+  failed: number;
+  unknown: number;
+  paused: number;
+  failedJobs: number | null;
+  pendingJobs: number | null;
+  lastCheckAt: string | null;
+  checksFresh: boolean;
+}
+
+/** Human review. oldestMs is null when the queue is empty or the age was not stored. */
+export interface ManagementReviewQueue {
+  waiting: number;
+  oldestMs: number | null;
+}
+
+/**
+ * One operational incident. id is null when it has not been stored yet.
+ * Acknowledging does not resolve it.
+ */
+export interface ManagementIncident {
+  id: number | null;
+  service: ManagementProcessCode | string;
+  severity: ManagementIncidentSeverity;
+  status: ManagementIncidentStatus;
+  startedAt: string;
+  lastSeenAt: string;
+  resolvedAt: string | null;
+  affectedJobs: number | null;
+  summary: string;
+  recorded: boolean;
+}
+
+/** One infrastructure reading. status is null when the row is a gauge rather than a verdict. */
+export interface ManagementInfra {
+  label: string;
+  status: string | null;
+  text: string;
+  detail: string | null;
+  at: string | null;
+}
+
+/** A failure mark on a health chart. */
+export interface ManagementHealthMarker {
+  at: string;
+  label: string;
+}
+
+/**
+ * One health chart. points use null for a bucket with no measurements.
+ * previous aligns by index with points. Percentiles are null below 20 measurements.
+ */
+export interface ManagementHealthSeries {
+  service: string;
+  metric: ManagementHealthMetric | string;
+  range: ManagementHealthRange | string;
+  unit: ManagementMetricUnit;
+  bucket: ManagementBucket;
+  points: ManagementPoint[];
+  previous: ManagementPoint[];
+  current: number | null;
+  previousTotal: number | null;
+  change: number | null;
+  p50: number | null;
+  p95: number | null;
+  p99: number | null;
+  percentileSample: number | null;
+  note: string | null;
+  incidents: ManagementHealthMarker[];
+}
+
+/** One block of recent status. durationSeconds is null when the block was not monitored. */
+export interface ManagementAvailabilityInterval {
+  start: string;
+  end: string;
+  status: ManagementAvailabilityStatus;
+  reason: string | null;
+  durationSeconds: number | null;
+}
+
+/** Availability over monitored time. Unmonitored time is gapSeconds and is not uptime. */
+export interface ManagementAvailability {
+  service: string;
+  availability: number | null;
+  monitoredSeconds: number | null;
+  gapSeconds: number | null;
+  note: string | null;
+  intervals: ManagementAvailabilityInterval[];
+}
+
+/** Status history for monitored services and an explicit gap for the rest. */
+export interface ManagementAvailabilityReport {
+  asOf: string;
+  rangeLabel: string;
+  services: ManagementAvailability[];
+}
+
+/** One recorded job. attempts and traceId are null when they are not stored. */
+export interface ManagementJob {
+  id: string;
+  status: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  durationMs: number | null;
+  attempts: number | null;
+  error: string | null;
+  traceId: string | null;
+}
+
+/** Technical detail for one service. upstream and downstream are process codes. */
+export interface ManagementServiceDetail {
+  code: string;
+  version: string | null;
+  configuration: string | null;
+  upstream: string[];
+  downstream: string[];
+  jobs: ManagementJob[];
+  jobsNote: string | null;
+}
+
+/** Confirmation for a health check. confirm must be CHECK. */
+export interface ManagementHealthConfirmRequest {
+  confirm: string;
+}
+
+/** Confirmation for a retry. confirm must be RETRY. */
+export interface ManagementHealthRetryRequest {
+  confirm: string;
+  jobId: string | null;
+}
+
+/** Confirmation for an incident status change. confirm must be UPDATE. */
+export interface ManagementIncidentUpdateRequest {
+  confirm: string;
+  status: ManagementIncidentStatus;
+}
+
+/** Result of a health action. */
+export interface ManagementHealthActionResult {
+  outcome: string;
+  message: string;
+  jobId: string | null;
 }
 
 /**
@@ -1555,4 +2136,8 @@ export interface ManagementProcess {
 export interface ManagementHealth {
   asOf: string;
   processes: ManagementProcess[];
+  summary: ManagementHealthSummary;
+  review: ManagementReviewQueue;
+  incidents: ManagementIncident[];
+  infrastructure: ManagementInfra[];
 }

@@ -24,12 +24,13 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The daily accuracy review and the numbers that come out of it. Accuracy is computed from
  * administrator answers only. A similarity score is never read as accuracy, an unreviewed decision is
- * never counted as correct, and "I'm not sure" is stored and excluded. Below the configured minimum
+ * never counted as correct, and "I'm not sure" and "Skip" are stored and excluded. Below the configured minimum
  * number of answers per stratum every value is null and the page asks for more reviews.
  *
  * <p>Answering a pair is monitoring data, not a change to the website, so it stays available while
@@ -73,7 +74,8 @@ public class EvaluationService {
         List<EvaluationStore.Pair> pairs = store.pairsOn(day);
         if (pairs.isEmpty()) {
             return new ManagementEvaluationBatchDto(
-                    day.toString(), anythingToReview() ? "NOT_READY" : "NO_DATA", target, 0, target, List.of());
+                    day.toString(), anythingToReview() ? "NOT_READY" : "NO_DATA", target, 0, target,
+                    0, 0, 0, 0, List.of());
         }
         Map<Long, EvaluationStore.Label> labels = store.currentLabels(pairs.stream()
                 .map(EvaluationStore.Pair::pairKey).toList());
@@ -87,8 +89,49 @@ public class EvaluationService {
             }
             items.add(dto(pair, label, sides));
         }
+        int[] tally = tally(pairs, labels);
         return new ManagementEvaluationBatchDto(
-                day.toString(), "READY", target, answered, Math.max(0, pairs.size() - answered), List.copyOf(items));
+                day.toString(), "READY", target, answered, Math.max(0, pairs.size() - answered),
+                tally[0], tally[1], tally[2], tally[3], List.copyOf(items));
+    }
+
+    /**
+     * Today's sample only. matched and differed are SAME or DIFFERENT answers compared with the
+     * prediction stored on the pair. Unsure and skip are counted apart. Nothing here is an accuracy
+     * estimate.
+     */
+    static int[] tally(List<EvaluationStore.Pair> pairs, Map<Long, EvaluationStore.Label> labels) {
+        int matched = 0;
+        int differed = 0;
+        int unsure = 0;
+        int skipped = 0;
+        for (EvaluationStore.Pair pair : pairs) {
+            EvaluationStore.Label label = labels.get(pair.pairKey());
+            if (label == null) {
+                continue;
+            }
+            switch (label.answer()) {
+                case EvaluationStore.NOT_SURE -> unsure++;
+                case EvaluationStore.SKIP -> skipped++;
+                case EvaluationStore.SAME -> {
+                    if (pair.predictedSame()) {
+                        matched++;
+                    } else {
+                        differed++;
+                    }
+                }
+                case EvaluationStore.DIFFERENT -> {
+                    if (pair.predictedSame()) {
+                        differed++;
+                    } else {
+                        matched++;
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+        return new int[] {matched, differed, unsure, skipped};
     }
 
     /**
@@ -132,7 +175,8 @@ public class EvaluationService {
     public ManagementEvaluationLabelResultDto label(
             long pairId, ManagementEvaluationLabelRequest request, String reviewer) {
         String answer = request == null || request.answer() == null ? null : request.answer().trim();
-        if (answer == null || !List.of(EvaluationStore.SAME, EvaluationStore.DIFFERENT, EvaluationStore.NOT_SURE)
+        if (answer == null || !List.of(
+                EvaluationStore.SAME, EvaluationStore.DIFFERENT, EvaluationStore.NOT_SURE, EvaluationStore.SKIP)
                 .contains(answer)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown answer.");
         }
@@ -168,6 +212,7 @@ public class EvaluationService {
     }
 
     /** The daily pair count. Monitoring data, so it is allowed while read-only mode is on. */
+    @Transactional
     public ManagementEvaluationSettingsDto updateSettings(
             ManagementEvaluationSettingsRequest request, String actor) {
         int value = request == null ? 0 : request.dailyPairs();
@@ -199,7 +244,7 @@ public class EvaluationService {
         int minimum = settings.getMinReviews();
         EvaluationEstimator.Estimates estimates = EvaluationEstimator.estimate(answers, minimum);
         long[] counts = benchmark
-                ? new long[] {answers.size(), 0, 0}
+                ? new long[] {answers.size(), 0, 0, 0}
                 : store.answerCounts(from, to);
         ManagementRateDto storiesCorrected = corrections.storiesCorrected(from, to);
         return new ManagementAccuracyDto(
@@ -207,6 +252,7 @@ public class EvaluationService {
                 counts[0],
                 counts[1],
                 counts[2],
+                counts[3],
                 minimum,
                 estimates.precision(),
                 estimates.recall(),

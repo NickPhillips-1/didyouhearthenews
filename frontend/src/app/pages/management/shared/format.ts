@@ -38,6 +38,34 @@ export function formatRatio(ratio: number | null | undefined): string | null {
   return `${Math.round(pct)}%`;
 }
 
+/** A precise percent from the API: 33.333… → "33.3%". Whole numbers stay whole. Null when missing. */
+export function formatShare(share: number | null | undefined): string | null {
+  if (!finite(share)) {
+    return null;
+  }
+  const rounded = Math.round(share * 10) / 10;
+  if (Object.is(rounded, -0) || Math.abs(rounded - Math.round(rounded)) < 1e-9) {
+    return `${Math.round(rounded)}%`;
+  }
+  return `${rounded.toFixed(1)}%`;
+}
+
+/** Percentage-point change. Positive values get a plus. Color is not applied here. */
+export function formatPoints(points: number | null | undefined): string | null {
+  if (!finite(points)) {
+    return null;
+  }
+  const rounded = Math.round(points * 10) / 10;
+  const body = Math.abs(rounded - Math.round(rounded)) < 1e-9 ? `${Math.abs(Math.round(rounded))}` : Math.abs(rounded).toFixed(1);
+  if (rounded > 0) {
+    return `+${body} pt`;
+  }
+  if (rounded < 0) {
+    return `−${body} pt`;
+  }
+  return `${body} pt`;
+}
+
 /** An integer percent from the API: 42 → "42%". Null when missing. */
 export function formatPct(pct: number | null | undefined): string | null {
   return finite(pct) ? `${Math.round(pct)}%` : null;

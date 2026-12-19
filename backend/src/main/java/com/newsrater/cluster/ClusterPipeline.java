@@ -104,6 +104,16 @@ public class ClusterPipeline {
     }
 
     private void pass() {
+        String previous = com.newsrater.audit.ActivityCorrelation.swap(
+                com.newsrater.audit.ActivityCorrelation.mint("c"));
+        try {
+            passBody();
+        } finally {
+            com.newsrater.audit.ActivityCorrelation.restore(previous);
+        }
+    }
+
+    private void passBody() {
         long started = System.nanoTime();
         int[] counts = new int[6];
         int released = self.releaseWeakHolds();

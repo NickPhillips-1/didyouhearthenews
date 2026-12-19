@@ -6,6 +6,7 @@ import { EVALUATION_QUESTION } from '../shared/copy';
 import { ManagementLiveService } from '../shell/management-live.service';
 import { buttonNamed, expectCleanText, textOf } from '../testing/dom-checks';
 import { evaluationBatch, evaluationPair, fakeApi } from '../testing/management-fixtures';
+import { MANAGEMENT_LOADING_MIN_MS } from '../shared/loading-hold';
 import { PairReviewComponent } from './pair-review.component';
 
 describe('PairReviewComponent', () => {
@@ -16,7 +17,7 @@ describe('PairReviewComponent', () => {
     api = fakeApi(overrides);
     TestBed.configureTestingModule({
       imports: [PairReviewComponent],
-      providers: [provideRouter([]), ManagementLiveService, { provide: StoryApiService, useValue: api }],
+      providers: [provideRouter([]), ManagementLiveService, { provide: StoryApiService, useValue: api }, { provide: MANAGEMENT_LOADING_MIN_MS, useValue: 0 }],
     });
     fixture = TestBed.createComponent(PairReviewComponent);
     fixture.componentRef.setInput('showSettings', true);
@@ -28,6 +29,8 @@ describe('PairReviewComponent', () => {
     const root = setup();
     expect(textOf(root)).toContain("There aren't enough grouped articles to review yet.");
     expect(textOf(root)).not.toContain(EVALUATION_QUESTION);
+    buttonNamed(root, 'Daily review settings')!.click();
+    fixture.detectChanges();
     expect(textOf(root.querySelector('label'))).toBe('Pairs to review each day');
     expectCleanText(root, { noPercent: true });
   });
@@ -42,11 +45,12 @@ describe('PairReviewComponent', () => {
     expect(textOf(root)).toContain('Senate passes the farm bill');
     expect(textOf(root)).toContain('House takes up the farm bill');
     expect(textOf(root)).not.toContain('had decided');
-    buttonNamed(root, 'Yes, same event')!.click();
+    buttonNamed(root, 'Same event')!.click();
     fixture.detectChanges();
     expect(api['managementLabelPair']).toHaveBeenCalledWith(1, { answer: 'SAME' });
-    expect(textOf(root)).toContain('The grouping algorithm had decided these were the same event.');
-    expect(textOf(root)).toContain("You've answered today's pairs.");
+    expect(textOf(root)).toContain('The algorithm had grouped these as the same event.');
+    expect(textOf(root)).toContain("You're all caught up.");
+    expect(textOf(root)).not.toContain('Word overlap');
     expectCleanText(root);
   });
 });

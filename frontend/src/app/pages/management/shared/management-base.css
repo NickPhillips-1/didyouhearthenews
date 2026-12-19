@@ -6,8 +6,10 @@
   --m-text: 0.875rem;
   --m-text-md: 0.9375rem;
   --m-radius: 6px;
+  --m-radius-tile: 10px;
+  --m-radius-panel: 12px;
   --m-ok: #1a7f37;
-  --m-warn: #9a6700;
+  --m-warn: #be185d;
   --m-bad: #c62828;
   --m-info: #1e40af;
   --m-busy: #5b4bc4;
@@ -19,7 +21,7 @@
 
 :root[data-theme='dark'] .mgmt {
   --m-ok: #57ab5a;
-  --m-warn: #c69026;
+  --m-warn: #f472b6;
   --m-bad: #f47067;
   --m-info: #6cb6ff;
   --m-busy: #a998f0;

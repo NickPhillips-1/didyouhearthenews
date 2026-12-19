@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { StoryApiService } from '../../story-api.service';
+import { MANAGEMENT_LOADING_MIN_MS } from './shared/loading-hold';
 import { fakeApi } from './testing/management-fixtures';
 
 describe('Management routes', () => {
@@ -20,6 +21,7 @@ describe('Management routes', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: StoryApiService, useValue: fakeApi({ managementAccess: () => of(access) }) },
+        { provide: MANAGEMENT_LOADING_MIN_MS, useValue: 0 },
       ],
     });
     harness = await RouterTestingHarness.create();

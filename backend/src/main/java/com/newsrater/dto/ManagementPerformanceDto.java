@@ -18,6 +18,11 @@ public record ManagementPerformanceDto(
         List<ManagementMetricDto> grouping,
         ManagementAccuracyDto accuracy,
         List<ManagementAlertDto> alerts,
-        List<ManagementVersionMarkerDto> markers
+        List<ManagementVersionMarkerDto> markers,
+        String algorithmVersion,
+        ManagementBaselineDto baseline,
+        ManagementTargetsDto targets,
+        List<ManagementSizeBinDto> sizeBins,
+        List<ManagementMetricDto> accuracyMetrics
 ) {
 }

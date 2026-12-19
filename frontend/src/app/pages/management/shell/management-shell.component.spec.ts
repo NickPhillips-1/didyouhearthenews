@@ -81,6 +81,8 @@ describe('ManagementShellComponent', () => {
     await harness.navigateByUrl('/management/overview');
     const sections = Array.from(root().querySelectorAll('.mgmt-nav-section')).map((section) => textOf(section));
     expect(sections).toEqual(['Management', 'Monitoring']);
+    const toggles = Array.from(root().querySelectorAll('button.mgmt-nav-section')) as HTMLButtonElement[];
+    expect(toggles.map((toggle) => toggle.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
     const labels = Array.from(root().querySelectorAll('.mgmt-nav-label')).map((label) => textOf(label));
     expect(labels).toEqual([
       'Overview',
@@ -92,6 +94,14 @@ describe('ManagementShellComponent', () => {
       'System health',
       'Recent activity',
     ]);
+    toggles[1].click();
+    harness.detectChanges();
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
+    expect(root().querySelector('#mgmt-nav-list-monitoring')?.closest('.mgmt-nav-panel')?.classList.contains('open')).toBe(false);
+    toggles[1].click();
+    harness.detectChanges();
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+    expect(root().querySelector('#mgmt-nav-list-monitoring')?.closest('.mgmt-nav-panel')?.classList.contains('open')).toBe(true);
   });
 
   it('styles hover differently from the selected item', async () => {
@@ -106,9 +116,11 @@ describe('ManagementShellComponent', () => {
     const hover = rules.find((rule) => rule.selectorText === '.mgmt-nav a:hover');
     const selected = rules.find((rule) => rule.selectorText === '.mgmt-nav a.is-active');
     const selectedLabel = rules.find((rule) => rule.selectorText === '.mgmt-nav a.is-active .mgmt-nav-label');
+    const selectedIcon = rules.find((rule) => rule.selectorText === '.mgmt-nav a.is-active svg');
     expect(hover).toBeDefined();
     expect(selected).toBeDefined();
     expect(selectedLabel).toBeDefined();
+    expect(selectedIcon).toBeDefined();
     expect(hover?.style.background).toBe('');
     expect(hover?.style.backgroundColor).toBe('');
     expect(hover?.style.boxShadow).toBe('');
@@ -117,11 +129,17 @@ describe('ManagementShellComponent', () => {
     expect(selected?.style.backgroundColor).toBe('');
     expect(selected?.style.boxShadow).toBe('');
     expect(selectedLabel?.style.fontWeight).toBe('700');
+    expect(selectedIcon?.style.strokeWidth).toBe('2.4');
     const links = Array.from(root().querySelectorAll('nav a'));
     const activeLabel = links[0].querySelector('.mgmt-nav-label') as HTMLElement;
     const otherLabel = links[1].querySelector('.mgmt-nav-label') as HTMLElement;
     expect(Number.parseInt(getComputedStyle(activeLabel).fontWeight, 10)).toBeGreaterThan(
       Number.parseInt(getComputedStyle(otherLabel).fontWeight, 10),
+    );
+    const activeIcon = links[0].querySelector('svg') as SVGElement;
+    const otherIcon = links[1].querySelector('svg') as SVGElement;
+    expect(Number.parseFloat(getComputedStyle(activeIcon).strokeWidth)).toBeGreaterThan(
+      Number.parseFloat(getComputedStyle(otherIcon).strokeWidth),
     );
   });
 

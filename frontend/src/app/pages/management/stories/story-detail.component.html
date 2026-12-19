@@ -6,7 +6,7 @@
       <header class="sd-head">
         <h2 #heading id="sd-title" class="m-headline sd-title" tabindex="-1">{{ head.headline }}</h2>
         <p class="sd-meta">
-          <app-mgmt-status [label]="head.status" [tone]="head.tone" />&ngsp;<span>{{ head.storyId }}</span>&ngsp;<span>{{ head.origin }}</span>&ngsp;<span>
+          <app-mgmt-status [label]="head.status" [tone]="head.tone" />&ngsp;<app-mgmt-status [label]="head.review" [tone]="head.reviewTone" />&ngsp;<span>{{ head.storyId }}</span>&ngsp;<span>{{ head.origin }}</span>&ngsp;<span>
             @if (d.story.updatedAt) {
               Updated&ngsp;<time [attr.datetime]="d.story.updatedAt" [attr.title]="d.story.updatedAt | exactTime">{{ d.story.updatedAt | ago: live.now() }}</time>
             } @else {
@@ -26,7 +26,25 @@
       <p class="m-note" data-tone="warn" role="alert">{{ message }}</p>
     }
 
-    <section class="m-section" aria-labelledby="sd-readers">
+    <div class="sd-actions">
+      <button type="button" class="m-button m-button--small" [disabled]="!controls().publish" (click)="previewStatus('PUBLISH_STORY', $event)">Publish</button>
+      <button type="button" class="m-button m-button--small" [disabled]="!controls().hide" (click)="previewStatus('HIDE_STORY', $event)">Hide</button>
+      <button type="button" class="m-button m-button--small" (click)="setTab('grouping')">Edit headline</button>
+      <button type="button" class="m-button m-button--small" (click)="setTab('grouping')">Merge stories</button>
+      <button type="button" class="m-button m-button--small" (click)="setTab('grouping')">Split story</button>
+    </div>
+    <p class="m-xs m-muted">The front page follows the home page for a signed-out reader. It is not a separate switch. Publishing does not mark the grouping as reviewed.</p>
+
+    <app-mgmt-story-development [ref]="d.story.ref" />
+
+    <div class="sd-tabs" role="tablist" aria-label="Story details">
+      <button type="button" role="tab" class="m-chip" [attr.aria-selected]="tab() === 'articles'" (click)="setTab('articles')">Articles</button>
+      <button type="button" role="tab" class="m-chip" [attr.aria-selected]="tab() === 'grouping'" (click)="setTab('grouping')">Grouping</button>
+      <button type="button" role="tab" class="m-chip" [attr.aria-selected]="tab() === 'preview'" (click)="setTab('preview')">Reader preview</button>
+      <button type="button" role="tab" class="m-chip" [attr.aria-selected]="tab() === 'history'" (click)="setTab('history')">History</button>
+    </div>
+
+    <section class="m-section" aria-labelledby="sd-readers" [hidden]="tab() !== 'preview'">
       <div class="m-section-head">
         <h3 class="m-section-title" id="sd-readers">What readers see</h3>
         @if (d.publicStory; as story) {
@@ -75,7 +93,7 @@
       </div>
     </section>
 
-    <section class="m-section" aria-labelledby="sd-articles">
+    <section class="m-section" aria-labelledby="sd-articles" [hidden]="tab() !== 'articles'">
       <div class="m-section-head">
         <h3 class="m-section-title" id="sd-articles">Articles in this story</h3>
         @if (articleSummary()) {
@@ -120,23 +138,20 @@
                   Original decision:&ngsp;{{ view.decision }}@if (view.article.decidedAt) {<span> · <time [attr.datetime]="view.article.decidedAt" [attr.title]="view.article.decidedAt | exactTime">{{ view.article.decidedAt | ago: live.now() }}</time></span>}
                 </p>
               }
+              @if (view.score) {
+                <p class="m-small m-muted">{{ view.score }}</p>
+              }
               @if (view.article.articleId != null) {
                 <p class="m-xs m-faint">Article ID {{ view.article.articleId }}</p>
               }
               @if (view.actionId; as articleId) {
-                @if (rowActions().remove || rowActions().move || rowActions().separate) {
+                @if (rowActions().remove || rowActions().move) {
                   <div class="sd-row-actions">
                     @if (rowActions().remove) {
                       <button type="button" class="m-button m-button--small" [disabled]="!controls().remove" (click)="previewArticle('REMOVE_ARTICLE', articleId, $event)">Remove</button>
                     }
                     @if (rowActions().move) {
                       <button type="button" class="m-button m-button--small" [disabled]="!controls().move" [attr.aria-expanded]="moving() === articleId" (click)="toggleMove(articleId, $event)">Move</button>
-                    }
-                    @if (rowActions().separate) {
-                      <label class="sd-check m-small">
-                        <input type="checkbox" [checked]="isSelected(articleId)" [disabled]="!controls().separate" (change)="toggleSeparate(articleId, $event)" />
-                        Select for separating
-                      </label>
                     }
                   </div>
                   @if (moving() === articleId) {
@@ -155,14 +170,15 @@
       }
     </section>
 
-    <section class="m-section" aria-labelledby="sd-why">
+    <section class="m-section" aria-labelledby="sd-why" [hidden]="tab() !== 'grouping'">
       <div class="m-section-head">
         <h3 class="m-section-title" id="sd-why">Why are these articles together?</h3>
       </div>
+      <p class="m-small">A high similarity score is not a measurement that the grouping is correct. Corrections keep the original grouping, the algorithm version, and the time. They are counted on <a routerLink="/management/algorithm-performance">Algorithm performance</a>. Nothing here retrains the grouping step.</p>
       <app-mgmt-story-evidence [evidence]="d.evidence" [story]="d.story" />
     </section>
 
-    <section class="m-section" aria-labelledby="sd-suggested">
+    <section class="m-section" aria-labelledby="sd-suggested" [hidden]="tab() !== 'grouping'">
       <div class="m-section-head">
         <h3 class="m-section-title" id="sd-suggested">Suggested changes</h3>
       </div>
@@ -191,76 +207,7 @@
       }
     </section>
 
-    <section class="m-section" aria-labelledby="sd-change">
-      <div class="m-section-head">
-        <h3 class="m-section-title" id="sd-change">Make a change</h3>
-      </div>
-      @if (readOnly()) {
-        <p class="m-note" role="note"><strong>{{ readOnlyTitle }}.</strong>&ngsp;{{ readOnlyNote }}</p>
-      }
-      <p class="m-small m-muted">Every change is previewed first, so you can see what readers will see before you apply it.</p>
-      <div class="sd-changes">
-        <div class="sd-change" role="group" aria-labelledby="sd-add-title">
-          <p class="m-subtitle" id="sd-add-title">Add an article</p>
-          <div class="sd-inline">
-            <div class="m-field">
-              <label for="sd-add-id">Article ID</label>
-              <input id="sd-add-id" class="m-input" type="number" min="1" step="1" inputmode="numeric" [value]="addArticleId()" [disabled]="!controls().add" (input)="onAddInput($event)" (keydown.enter)="previewAdd($event)" />
-            </div>
-            <button type="button" class="m-button" [disabled]="!controls().add || addId() === null" (click)="previewAdd($event)">Preview</button>
-          </div>
-        </div>
-
-        <div class="sd-change" role="group" aria-labelledby="sd-combine-title">
-          <p class="m-subtitle" id="sd-combine-title">Combine stories</p>
-          <app-mgmt-story-picker [label]="'Find a story'" [excludeRef]="d.story.ref" [disabled]="!controls().combine" (picked)="previewCombine($event)" />
-        </div>
-
-        <div class="sd-change" role="group" aria-labelledby="sd-separate-title">
-          <p class="m-subtitle" id="sd-separate-title">Separate articles</p>
-          @if (controls().separate) {
-            <p class="m-small m-muted">{{ separateHint() }}</p>
-          }
-          <div class="sd-inline">
-            <button type="button" class="m-button" [disabled]="!controls().separate || separating().length === 0" (click)="previewSeparate($event)">Separate selected articles</button>
-          </div>
-        </div>
-
-        <div class="sd-change" role="group" aria-labelledby="sd-headline-title">
-          <p class="m-subtitle" id="sd-headline-title">Edit the headline</p>
-          <div class="sd-inline">
-            <div class="m-field sd-grow">
-              <label for="sd-headline">New headline</label>
-              <input id="sd-headline" class="m-input" type="text" autocomplete="off" [value]="newHeadline()" [disabled]="!controls().headline" (input)="onHeadlineInput($event)" (keydown.enter)="previewHeadline($event)" />
-            </div>
-            <button type="button" class="m-button" [disabled]="!controls().headline || !headlineReady()" (click)="previewHeadline($event)">Preview</button>
-          </div>
-          @if (controls().headline && headlineText().length === 0) {
-            <p class="m-xs m-muted">{{ emptyHeadline }}</p>
-          }
-        </div>
-
-        <div class="sd-change" role="group" aria-labelledby="sd-status-title">
-          <p class="m-subtitle" id="sd-status-title">Publish or hide</p>
-          <div class="sd-inline">
-            <button type="button" class="m-button" [disabled]="!controls().publish" (click)="previewStatus('PUBLISH_STORY', $event)">Publish</button>
-            <button type="button" class="m-button" [disabled]="!controls().hide" (click)="previewStatus('HIDE_STORY', $event)">Hide</button>
-          </div>
-        </div>
-      </div>
-      @if (blocked().length > 0) {
-        <div class="sd-blocked">
-          <p class="m-small m-muted">Why some changes are turned off:</p>
-          <ul class="m-small">
-            @for (reason of blocked(); track reason) {
-              <li>{{ reason }}</li>
-            }
-          </ul>
-        </div>
-      }
-    </section>
-
-    <section class="m-section" aria-labelledby="sd-history">
+    <section class="m-section" aria-labelledby="sd-history" [hidden]="tab() !== 'history'">
       <div class="m-section-head">
         <h3 class="m-section-title" id="sd-history">Change history</h3>
       </div>
@@ -316,7 +263,7 @@
   }
 } @else {
   <a class="m-link m-small sd-back" [appMgmtStoryLink]="null">Back to stories</a>
-  <app-mgmt-skeleton [rows]="10" />
+  <app-mgmt-skeleton layout="detail" [rows]="6" />
 }
 
 @if (toast(); as message) {

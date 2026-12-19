@@ -1,68 +1,335 @@
-<div class="mgmt-page">
-  <app-mgmt-page-header title="Recent activity" description="See what changed across the website and when it happened." />
+<div class="mgmt-page ac-page">
+  <app-mgmt-page-header title="Recent activity" description="What changed, why it changed, and what caused it." />
 
-  <div class="m-chips" role="group" aria-label="Kind of activity">
-    <button type="button" class="m-chip" [attr.aria-pressed]="query().category === 'all'" (click)="setCategory('all')">All</button>
-    @for (category of categories; track category) {
-      <button type="button" class="m-chip" [attr.aria-pressed]="query().category === category" (click)="setCategory(category)">{{ categoryLabels[category] }}</button>
+  <section class="ac-kpis" aria-label="Today">
+    @if (summary(); as totals) {
+      <button type="button" class="ac-kpi" [class.is-on]="query().focus === 'all' && !query().category && !query().from" [attr.aria-pressed]="query().focus === 'all' && !query().category && !query().from" (click)="setMetric('events')">
+        <span class="ac-kpi-label">Events today</span>
+        <span class="ac-kpi-value">{{ totals.events }}</span>
+      </button>
+      <button type="button" class="ac-kpi" [class.is-on]="query().focus === 'stories'" [attr.aria-pressed]="query().focus === 'stories'" (click)="setMetric('stories')">
+        <span class="ac-kpi-label">Stories updated</span>
+        <span class="ac-kpi-value">{{ totals.storiesUpdated }}</span>
+      </button>
+      <button type="button" class="ac-kpi" [class.is-on]="query().category === 'CORRECTIONS'" [attr.aria-pressed]="query().category === 'CORRECTIONS'" (click)="setMetric('manual')">
+        <span class="ac-kpi-label">Manual changes</span>
+        <span class="ac-kpi-value">{{ totals.manualCorrections }}</span>
+      </button>
+      <button type="button" class="ac-kpi" [class.is-on]="query().focus === 'errors'" [attr.aria-pressed]="query().focus === 'errors'" [attr.data-tone]="totals.errors > 0 ? 'bad' : null" (click)="setMetric('errors')">
+        <span class="ac-kpi-label">Errors</span>
+        <span class="ac-kpi-value">{{ totals.errors }}</span>
+      </button>
+    } @else {
+      <app-mgmt-skeleton layout="metrics" [rows]="4" />
     }
-  </div>
-  <div class="m-chips" role="group" aria-label="Who made the change">
-    @for (option of whoOptions; track option.id) {
-      <button type="button" class="m-chip" [attr.aria-pressed]="query().who === option.id" (click)="setWho(option.id)">{{ option.label }}</button>
-    }
-  </div>
-  <div class="m-toolbar">
-    <div class="m-field">
-      <label for="ac-search">Search activity</label>
-      <input id="ac-search" class="m-input" type="search" autocomplete="off" [value]="searchText()" (input)="onSearch($event)" />
-    </div>
-    <div class="m-field">
-      <label for="ac-story">Story</label>
-      <input id="ac-story" class="m-input" type="search" autocomplete="off" placeholder="Story number" [value]="storyText()" (input)="onStory($event)" />
-    </div>
-  </div>
+  </section>
 
-  @if (error() && !items()) {
-    <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
-  } @else if (!items()) {
-    <app-mgmt-skeleton [rows]="6" />
-  } @else if (fresh()) {
-    <app-mgmt-empty title="Nothing has happened yet." message="Activity appears here as articles are collected and stories change." />
-  } @else if (rows().length === 0) {
-    <app-mgmt-empty title="Nothing matches these filters.">
-      <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
-    </app-mgmt-empty>
-  } @else {
-    <ol class="ac-list" aria-live="polite">
-      @for (row of rows(); track row.item.id) {
-        <li>
-          <p>{{ row.sentence }}</p>
-          <p class="m-xs m-muted">
-            <time [attr.datetime]="row.item.at" [attr.title]="row.item.at | exactTime">{{ row.item.at | ago: live.now() }}</time>
-            · {{ row.who }}
-            @if (row.item.storyRef) {
-              <span> · <a class="m-link" [routerLink]="['/management/stories', row.item.storyRef]">Open story</a></span>
-            }
-          </p>
-          @if (row.previous || row.updated) {
-            <p class="m-small">
-              @if (row.previous) {
-                <span>{{ row.previous }}</span>
-              }
-              @if (row.previous && row.updated) {
-                <span> → </span>
-              }
-              @if (row.updated) {
-                <span>{{ row.updated }}</span>
-              }
-            </p>
+  <section class="ac-panel" aria-labelledby="ac-volume">
+    <div class="ac-panel-head">
+      <h2 class="ac-panel-title" id="ac-volume">Activity over time</h2>
+      <div class="ac-panel-tools">
+        <div class="ac-ranges" role="tablist" aria-label="Chart range">
+          @for (range of ranges; track range) {
+            <button type="button" class="ac-range" role="tab" [attr.aria-selected]="chartRange() === range" [class.is-on]="chartRange() === range" (click)="setChartRange(range)">{{ rangeLabels[range] }}</button>
           }
-        </li>
+        </div>
+        <button type="button" class="ac-icon-btn" aria-label="Export activity over time" [disabled]="!chart()" (click)="exportChart()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 18h14" /></svg>
+        </button>
+      </div>
+    </div>
+    @if (chartPending()) {
+      <app-mgmt-skeleton layout="chart" />
+    } @else if (chartView(); as view) {
+      @if (view.bars.length === 0) {
+        <p class="ac-chart-empty">No activity in this period.</p>
+      } @else {
+        <div class="ac-plot" role="img" [attr.aria-label]="'Automatic and manual activity, ' + rangeLabels[chartRange()]">
+          <div class="ac-y" aria-hidden="true">
+            @for (tick of view.ticks; track tick.value) {
+              <span>{{ tick.label }}</span>
+            }
+          </div>
+          <div class="ac-canvas">
+            @for (tick of view.ticks; track tick.value) {
+              <span class="ac-grid" [style.bottom.%]="(tick.value / view.max) * 100"></span>
+            }
+            <div class="ac-groups">
+              @for (bar of view.bars; track bar.at) {
+                <button type="button" class="ac-group" (mouseenter)="showHover(bar)" (focus)="showHover(bar)" (mouseleave)="hover.set(null)" (blur)="hover.set(null)">
+                  <span class="ac-col ac-col-auto" [style.height.%]="bar.autoHeight"></span>
+                  <span class="ac-col ac-col-manual" [style.height.%]="bar.manualHeight"></span>
+                  <span class="sr-only">{{ bar.label }}: {{ bar.automatic }} automatic, {{ bar.manual }} manual</span>
+                </button>
+              }
+            </div>
+            @if (hover(); as tip) {
+              <p class="ac-tip">{{ tip.label }} · {{ tip.automatic }} automatic, {{ tip.manual }} manual</p>
+            }
+          </div>
+          <div class="ac-x" aria-hidden="true">
+            @for (bar of view.bars; track bar.at) {
+              <span>{{ bar.showLabel ? bar.label : '' }}</span>
+            }
+          </div>
+        </div>
+        <p class="ac-legend">
+          <span><i class="ac-dot ac-dot-auto"></i> Automatic</span>
+          <span><i class="ac-dot ac-dot-manual"></i> Manual</span>
+        </p>
+        <app-mgmt-technical summary="View the numbers">
+          <table class="m-table">
+            <caption class="sr-only">Automatic and manual activity over time</caption>
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col" class="m-num">Automatic</th>
+                <th scope="col" class="m-num">Manual</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (bar of view.bars; track bar.at) {
+                <tr>
+                  <td>{{ bar.label }}</td>
+                  <td class="m-num">{{ bar.automatic }}</td>
+                  <td class="m-num">{{ bar.manual }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </app-mgmt-technical>
       }
-    </ol>
-    @if (cursor()) {
-      <button type="button" class="m-button" [disabled]="loading()" (click)="loadMore()">Load more</button>
+    } @else {
+      <p class="ac-chart-empty">Activity over time couldn't load.</p>
     }
-  }
+  </section>
+
+  <section class="ac-panel ac-feed" aria-label="Activity">
+    <div class="m-tabs" role="tablist" aria-label="Activity">
+      @for (tab of tabs; track tab.id) {
+        <button type="button" class="m-tab" role="tab" [attr.aria-selected]="query().focus === tab.id" (click)="setFocus(tab.id)">{{ tab.label }}</button>
+      }
+    </div>
+
+    <div class="m-toolbar ac-toolbar">
+      <div class="m-field ac-search">
+        <label class="sr-only" for="ac-search">Search activity</label>
+        <span class="ac-search-box">
+          <svg class="ac-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+          <input id="ac-search" class="m-input" type="search" autocomplete="off" placeholder="Headline, story, source, or id" [value]="searchText()" (input)="onSearch($event)" />
+        </span>
+      </div>
+      <button type="button" class="m-button m-button--quiet" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">Filters</button>
+    </div>
+    @if (filtersOpen()) {
+      <div class="ac-filters" role="dialog" aria-label="Filters">
+        <label>Category
+          <select class="m-select" [value]="query().category" (change)="setFilter({ category: $any($event.target).value === 'all' ? null : $any($event.target).value })">
+            <option value="all">Any</option>
+            @for (category of categories; track category) {
+              <option [value]="category">{{ categoryLabels[category] }}</option>
+            }
+          </select>
+        </label>
+        <label>Who
+          <select class="m-select" [value]="query().who" (change)="setFilter({ who: $any($event.target).value === 'all' ? null : $any($event.target).value })">
+            <option value="all">Anyone</option>
+            <option value="automatic">Automatic</option>
+            <option value="manual">Manual</option>
+          </select>
+        </label>
+        <label>Severity
+          <select class="m-select" [value]="query().severity" (change)="setFilter({ severity: $any($event.target).value || null })">
+            <option value="">Any</option>
+            <option value="WARNING">Warning</option>
+            <option value="ERROR">Error</option>
+          </select>
+        </label>
+        <label>Service
+          <select class="m-select" [value]="query().service" (change)="setFilter({ service: $any($event.target).value || null })">
+            <option value="">Any</option>
+            @for (category of categories; track category) {
+              <option [value]="category">{{ categoryLabels[category] }}</option>
+            }
+          </select>
+        </label>
+        <label>News source
+          <input class="m-input" type="search" [value]="query().source" (change)="setFilter({ source: $any($event.target).value || null })" />
+        </label>
+        <label>Algorithm
+          <input class="m-input" type="search" [value]="query().algorithm" (change)="setFilter({ algorithm: $any($event.target).value || null })" />
+        </label>
+        <label>Story
+          <input class="m-input" type="search" [value]="query().story" (change)="setFilter({ story: $any($event.target).value || null })" />
+        </label>
+      </div>
+    }
+    @if (chips().length) {
+      <div class="m-chips" aria-label="Active filters">
+        @for (chip of chips(); track chip.key) {
+          <button type="button" class="m-chip" (click)="removeChip(chip.key)">{{ chip.label }} <span class="sr-only">Remove</span></button>
+        }
+        <button type="button" class="m-button m-button--quiet" (click)="clearFilters()">Clear filters</button>
+      </div>
+    }
+
+    @if (pendingNew()) {
+      <button type="button" class="ac-new" (click)="load()">New activity available</button>
+    }
+
+    @if (error() && !items()) {
+      <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+    } @else if (!items()) {
+      <app-mgmt-skeleton layout="list" [rows]="6" />
+    } @else if (fresh()) {
+      <app-mgmt-empty title="Nothing has happened yet." message="Activity appears here as articles are collected and stories change." />
+    } @else if (rows().length === 0) {
+      <app-mgmt-empty title="Nothing matches these filters.">
+        <button type="button" class="m-button" (click)="clearFilters()">Clear filters</button>
+      </app-mgmt-empty>
+    } @else {
+      @for (day of days(); track day.label) {
+        <section class="ac-day">
+          <h2 class="ac-day-label">{{ day.label }}</h2>
+          <ol class="ac-list">
+            @for (row of day.rows; track row.item.id) {
+              <li>
+                <button type="button" class="ac-row" [attr.aria-current]="selectedId() === row.item.id ? 'true' : null" (click)="open(row.item.id)">
+                  <span class="ac-body">
+                    <span class="ac-row-head">
+                      <span class="ac-title">{{ row.headline }}</span>
+                      <time class="ac-when" [attr.datetime]="row.item.at" [attr.title]="row.item.at | exactTime">{{ row.when }}</time>
+                    </span>
+                    <span class="ac-desc">{{ row.title }}</span>
+                    @if (row.item.storyHeadline) {
+                      <span class="ac-story">{{ row.item.storyHeadline }}</span>
+                    }
+                    <span class="ac-meta">{{ row.meta }}</span>
+                    @if (row.before && row.after) {
+                      <span class="ac-compare">
+                        <span class="ac-mini" aria-hidden="true">
+                          <span class="ac-seg ac-left" [style.width.%]="row.before.leftPct"></span>
+                          <span class="ac-seg ac-center" [style.width.%]="row.before.centerPct"></span>
+                          <span class="ac-seg ac-right" [style.width.%]="row.before.rightPct"></span>
+                        </span>
+                        <span class="ac-mini" aria-hidden="true">
+                          <span class="ac-seg ac-left" [style.width.%]="row.after.leftPct"></span>
+                          <span class="ac-seg ac-center" [style.width.%]="row.after.centerPct"></span>
+                          <span class="ac-seg ac-right" [style.width.%]="row.after.rightPct"></span>
+                        </span>
+                        <span class="m-xs m-muted">{{ row.previous }} → {{ row.updated }}
+                          @if (row.after.tracked != null) {
+                            <span> · {{ row.after.tracked }} rated
+                              @if (row.after.untracked != null) {
+                                <span> · {{ row.after.untracked }} unrated</span>
+                              }
+                            </span>
+                          }
+                        </span>
+                      </span>
+                    } @else if ((row.previous || row.updated) && row.item.type !== 'ALGORITHM_CHANGED') {
+                      <span class="m-small" [class.ac-fail]="row.failed">{{ row.previous }} @if (row.previous && row.updated) { <span>→</span> } {{ row.updated }}</span>
+                    }
+                  </span>
+                </button>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+      @if (cursor()) {
+        <button type="button" class="m-button" [disabled]="loading()" (click)="loadMore()">Load more</button>
+      }
+    }
+  </section>
+
+  <button
+    type="button"
+    class="ac-scrim"
+    [class.is-open]="drawerOpen()"
+    [class.is-closing]="closing()"
+    aria-label="Close event"
+    [attr.tabindex]="drawerOpen() || closing() ? null : -1"
+    [attr.aria-hidden]="drawerOpen() || closing() ? null : true"
+    (click)="closeDetail()"
+  ></button>
+  <aside
+    class="ac-drawer"
+    [class.is-open]="drawerOpen()"
+    [class.is-closing]="closing()"
+    [attr.inert]="selectedId() === null ? '' : null"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ac-detail-title"
+  >
+    @if (selectedId()) {
+      <button type="button" class="ac-close m-button m-button--quiet" aria-label="Close" (click)="closeDetail()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <div class="ac-drawer-body">
+      @if (detailError()) {
+        <h2 id="ac-detail-title" class="sr-only">This event couldn't load.</h2>
+        <app-mgmt-error title="This event couldn't load." [error]="detailError()" (retry)="retryDetail()" />
+      } @else if (detail(); as openDetail) {
+        <h2 id="ac-detail-title">{{ titleOf(openDetail.item) }}</h2>
+        <p class="m-small m-muted">
+          <time [attr.datetime]="openDetail.item.at">{{ openDetail.item.at | exactTime }}</time>
+          · {{ categoryLabels[openDetail.item.category] }}
+          · {{ openDetail.item.automatic ? 'Automatic' : (openDetail.item.actor || 'Manual') }}
+        </p>
+        @if (openDetail.item.storyRef) {
+          <p><a class="m-link" [routerLink]="['/management/stories', openDetail.item.storyRef]">Open story</a></p>
+        }
+        @if (openDetail.item.sourceCode) {
+          <p><a class="m-link" [routerLink]="['/management/news-sources', openDetail.item.sourceCode]">Open news source</a></p>
+        }
+        @if (openDetail.item.category === 'ALGORITHM' || openDetail.item.type === 'EVALUATION_RECORDED') {
+          <p><a class="m-link" routerLink="/management/algorithm-performance">Algorithm performance</a></p>
+        }
+        @if (openDetail.item.category === 'ERRORS') {
+          <p><a class="m-link" routerLink="/management/system-health">System health</a></p>
+        }
+        @if (openDetail.item.reason) {
+          <p class="m-small">Reason: {{ openDetail.item.reason }}</p>
+        }
+        @if (openDetail.events.length) {
+          <h3 class="m-subtitle">Related events</h3>
+          <ul class="ac-related">
+            @for (event of openDetail.events; track event.id) {
+              <li><button type="button" class="m-link" (click)="open(event.id)">{{ titleOf(event) }}</button></li>
+            }
+          </ul>
+        }
+        @if (openDetail.trace.length) {
+          <h3 class="m-subtitle">Trace</h3>
+          <ol class="ac-trace">
+            @for (step of openDetail.trace; track step.code + (step.activityId || step.at || '')) {
+              <li>
+                {{ traceLabels[step.code] }}
+                @if (step.at) {
+                  <span class="m-muted"> · <time [attr.datetime]="step.at">{{ step.at | exactTime }}</time></span>
+                } @else {
+                  <span class="m-muted"> · Time was not recorded</span>
+                }
+                @if (step.activityId) {
+                  <button type="button" class="m-link" (click)="open(step.activityId)">Open</button>
+                }
+              </li>
+            }
+          </ol>
+        }
+        <app-mgmt-technical summary="Technical details">
+          <dl class="ac-tech">
+            @for (field of openDetail.technical; track field.name) {
+              <div><dt>{{ field.name }}</dt><dd>{{ field.value }}</dd></div>
+            }
+          </dl>
+        </app-mgmt-technical>
+      } @else {
+        <h2 id="ac-detail-title" class="sr-only">Loading event</h2>
+        <app-mgmt-skeleton layout="detail" [rows]="4" />
+      }
+      </div>
+    }
+  </aside>
 </div>

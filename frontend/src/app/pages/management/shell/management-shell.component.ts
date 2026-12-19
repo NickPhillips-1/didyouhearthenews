@@ -144,6 +144,11 @@ export class ManagementShellComponent implements OnInit, OnDestroy {
     () => this.collapsedPreference() && !this.narrow(),
   );
   readonly menuOpen = signal(false);
+  /** Both groups start open. The icon rail always shows every page. */
+  private readonly sectionOpenState = signal<Record<string, boolean>>({
+    management: true,
+    monitoring: true,
+  });
 
   readonly waiting = computed(() => this.live.counts()?.waitingForReview ?? 0);
   readonly waitingBadge = computed(() =>
@@ -183,6 +188,7 @@ export class ManagementShellComponent implements OnInit, OnDestroy {
           if (section !== lastSection) {
             lastSection = section;
             this.menuOpen.set(false);
+            this.openSectionForPage(section);
             queueMicrotask(() =>
               document
                 .getElementById('mgmt-main')
@@ -212,6 +218,34 @@ export class ManagementShellComponent implements OnInit, OnDestroy {
 
   toggleMenu(): void {
     this.menuOpen.update((open) => !open);
+  }
+
+  sectionOpen(id: string): boolean {
+    return this.collapsed() || this.sectionOpenState()[id] !== false;
+  }
+
+  toggleSection(id: string): void {
+    if (this.collapsed()) {
+      return;
+    }
+    this.sectionOpenState.update((open) => ({
+      ...open,
+      [id]: !this.sectionOpen(id),
+    }));
+  }
+
+  sectionHasWaiting(section: NavSection): boolean {
+    return section.items.some((item) => item.badge);
+  }
+
+  private openSectionForPage(page: string): void {
+    const group = this.sections.find((section) =>
+      section.items.some((item) => item.path === `/management/${page}`),
+    );
+    if (!group) {
+      return;
+    }
+    this.sectionOpenState.update((open) => ({ ...open, [group.id]: true }));
   }
 
   closeMenu(): void {

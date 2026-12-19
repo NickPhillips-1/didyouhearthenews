@@ -1,10 +1,12 @@
 import { AfterViewInit, Component, DestroyRef, ElementRef, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { switchMap } from 'rxjs';
 import { BiasBarComponent } from '../../../bias-bar/bias-bar.component';
 import { ManagementChangePreview, ManagementChangeRequest, ManagementChangeResult } from '../../../models';
 import { StoryApiService } from '../../../story-api.service';
 import { BLOCKED_REASON_LABELS, CHANGE_ACTION_LABELS, READ_ONLY_NOTE, READ_ONLY_TITLE } from '../shared/copy';
 import { errorCode, errorSentence, errorStatus } from '../shared/format';
+import { ManagementLoadingHold } from '../shared/loading-hold';
 import { SkeletonComponent } from '../shared/ui';
 import { changeErrorSentence, previewImpacts } from './story-change';
 
@@ -26,6 +28,7 @@ let nextDialogId = 0;
 export class ChangeDialogComponent implements OnInit, AfterViewInit {
   private readonly api = inject(StoryApiService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly hold = inject(ManagementLoadingHold);
 
   readonly request = input.required<ManagementChangeRequest>();
   readonly writable = input(false);
@@ -74,9 +77,13 @@ export class ChangeDialogComponent implements OnInit, AfterViewInit {
   loadPreview(): void {
     this.preview.set(null);
     this.previewError.set(null);
+    const started = Date.now();
     this.api
       .managementPreviewChange(this.request())
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        switchMap((preview) => this.hold.hold(preview, started, true)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (preview) => {
           if (preview) {

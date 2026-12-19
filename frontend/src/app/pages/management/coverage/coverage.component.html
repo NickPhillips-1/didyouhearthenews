@@ -1,82 +1,136 @@
-<div class="mgmt-page">
-  <app-mgmt-page-header
-    title="Political coverage"
-    description="See which political perspectives are represented across the news sources covering each story."
-  />
-
-  <section class="cv-reading" aria-label="How political coverage is counted">
-    <div class="cv-toggles">
-      <div class="cv-toggle">
-        <span class="cv-toggle-label" id="cv-view-label">Count</span>
-        <div class="m-chips" role="group" aria-labelledby="cv-view-label">
-          @for (option of viewOptions(); track option.view) {
-            <button type="button" class="m-chip" [attr.aria-pressed]="option.pressed" (click)="setView(option.view)">{{ option.label }}</button>&ngsp;
-          }
-        </div>
-      </div>
-      <button type="button" class="m-button m-button--small" (click)="toggleBreakdown()">{{ breakdownButton() }}</button>
-    </div>
-    <p class="cv-explain"><strong>{{ explanation().label }}:</strong>&ngsp;{{ explanation().text }}</p>
-    <p class="cv-explain-other m-small m-muted">{{ explanation().other }}</p>
-    <ul class="cv-notes m-small m-muted">
-      @for (note of notes(); track $index) {
-        <li>{{ note }}</li>&ngsp;
-      }
-    </ul>
-  </section>
+<div class="mgmt-page cv-page">
+  <app-mgmt-page-header title="Political coverage" description="Which political perspectives are represented, and where coverage is thin.">
+    <details class="cv-method">
+      <summary>How coverage is calculated</summary>
+      <ul>
+        @for (line of methodology; track line) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+    </details>
+  </app-mgmt-page-header>
 
   @if (page()) {
     @if (fresh() && !error()) {
       <app-mgmt-empty title="No published stories yet" message="Political coverage appears here once stories are on the website." />
     } @else {
-      @if (site(); as s) {
-        <section class="m-section" aria-labelledby="cv-site-title">
-          <div class="m-section-head">
-            <h2 class="m-section-title" id="cv-site-title">All published stories</h2>
+      <div class="cv-metrics" role="group" aria-label="Coverage totals">
+        @for (stat of stats(); track stat.label) {
+          <div class="cv-metric">
+            <span class="cv-metric-label">{{ stat.label }}</span>
+            <span class="cv-metric-value">{{ stat.value }}</span>
           </div>
-          <ul class="cv-facts m-small">
-            @for (fact of s.facts; track $index) {
-              <li>{{ fact }}</li>&ngsp;
-            }
-          </ul>
-          @if (s.hasArticles) {
-            <app-mgmt-coverage-bar [coverage]="s.coverage" scope="site" [mode]="mode()" [view]="view()" />
-          } @else {
-            <p class="m-small m-muted">No articles are on the website yet.</p>
-          }
-          @if (s.unrated) {
-            <p class="m-small"><span class="m-muted">Unrated news sources:</span>&ngsp;<span>{{ s.unrated }}</span></p>
-          }
-        </section>
-      }
+        }
+      </div>
 
-      <section class="m-section" aria-labelledby="cv-stories-title">
-        <div class="m-section-head">
-          <h2 class="m-section-title" id="cv-stories-title">Each story</h2>
+      <section class="cv-card" aria-labelledby="cv-overall">
+        <div class="cv-card-head">
+          <div>
+            <h2 id="cv-overall">Overall political coverage</h2>
+            <p class="m-small m-muted">{{ denominator() }}</p>
+          </div>
+          <div class="cv-toggles">
+            <div class="cv-ranges" role="group" aria-label="Count">
+              @for (option of viewOptions(); track option.view) {
+                <button type="button" class="cv-range" [class.is-on]="option.pressed" [attr.aria-pressed]="option.pressed" (click)="setView(option.view)">{{ option.label }}</button>
+              }
+            </div>
+          </div>
         </div>
-        <div class="m-chips" role="group" aria-label="Filter stories">
-          @for (chip of chips(); track chip.filter) {
-            <button type="button" class="m-chip" [attr.aria-pressed]="chip.pressed" (click)="setFilter(chip.filter)">{{ chip.label }}</button>&ngsp;
+        @if (updated(); as when) {
+          <p class="m-xs m-muted">{{ when }}</p>
+        }
+        @if (hero(); as hero) {
+          @if (hero.enough) {
+            <div class="cv-bar" role="img" aria-label="Political coverage">
+              @for (segment of hero.segments; track segment.id) {
+                @if (segment.width > 0) {
+                  <span class="cv-seg" [attr.data-lean]="segment.id" [style.flex-grow]="segment.width"></span>
+                }
+              }
+            </div>
+            <div class="cv-shares">
+              @for (segment of hero.segments; track segment.id) {
+                <div>
+                  <span class="cv-share-name"><span class="cv-swatch" [attr.data-lean]="segment.id"></span>{{ segment.label }}</span>
+                  <span class="cv-share-value">{{ segment.text }}</span>
+                  <span class="m-xs m-muted">{{ segment.count | plural: hero.unit }}</span>
+                </div>
+              }
+            </div>
+            @if (hero.omitted) {
+              <p class="m-small m-muted">{{ hero.omitted }} with nothing in this denominator are left out, not counted as Center.</p>
+            }
+          } @else {
+            <p class="m-muted">Not enough data</p>
+          }
+        }
+      </section>
+
+      <section class="cv-card" aria-labelledby="cv-over-time">
+        <h2 id="cv-over-time">Coverage over time</h2>
+        <p class="m-small m-muted">Distribution of articles from rated sources</p>
+        @if (historyFromPublication()) {
+          <p class="m-xs m-muted">Using today's source ratings, by when each article was published.</p>
+        }
+        @if (historyError() && !historyPending()) {
+          <app-mgmt-error title="Coverage over time couldn't load." [error]="historyError()" (retry)="loadHistory()" />
+        } @else if (!history() || historyPending()) {
+          <app-mgmt-skeleton layout="chart" />
+        } @else if (historyHasLine()) {
+          <app-mgmt-coverage-chart [points]="history()!.points" metric="distribution" mode="three" />
+        } @else {
+          <p class="m-muted">No coverage snapshots have been recorded yet.</p>
+        }
+        <div class="cv-ranges cv-ranges--center" role="group" aria-label="Time range">
+          @for (range of ranges; track range) {
+            <button type="button" class="cv-span" [class.is-on]="range === query().range" [attr.aria-pressed]="range === query().range" (click)="setRange(range)">{{ rangeLabels[range] }}</button>
           }
         </div>
-        <div class="m-toolbar">
+      </section>
+
+      <section class="cv-card" aria-labelledby="cv-stories">
+        <h2 id="cv-stories">Coverage by story</h2>
+        <div class="cv-toolbar">
           <div class="m-field cv-search">
             <label for="cv-search">Search stories</label>
-            <input id="cv-search" class="m-input" type="search" autocomplete="off" [value]="searchText()" (input)="onSearch($event)" />
+            <input id="cv-search" class="m-input" type="search" autocomplete="off" placeholder="Headline" [value]="searchText()" (input)="onSearch($event)" />
           </div>
           <div class="m-field">
-            <label for="cv-sort">Sort by</label>
-            <select id="cv-sort" class="m-select" (change)="setSort($event)">
-              @for (sort of sorts; track sort) {
-                <option [value]="sort" [selected]="sort === query().sort">{{ sortLabels[sort] }}</option>
+            <label for="cv-filter">Show</label>
+            <select id="cv-filter" class="m-select" [value]="query().filter" (change)="setFilter($any($event.target).value)">
+              @for (filter of filters; track filter) {
+                <option [value]="filter">{{ filterLabel(filter) }}</option>
               }
             </select>
           </div>
+          <div class="m-field">
+            <label for="cv-source">News source</label>
+            <select id="cv-source" class="m-select" [value]="query().source" (change)="setStorySource($event)">
+              <option value="" [selected]="!query().source">All news sources</option>
+              @for (source of sourceRows(); track source.identity) {
+                <option [value]="source.identity" [selected]="source.identity === query().source">{{ source.name }}</option>
+              }
+            </select>
+          </div>
+          <div class="m-field">
+            <label for="cv-from">From</label>
+            <input id="cv-from" class="m-input" type="date" [value]="query().from" (change)="onFrom($event)" />
+          </div>
+          <div class="m-field">
+            <label for="cv-to">To</label>
+            <input id="cv-to" class="m-input" type="date" [value]="query().to" (change)="onTo($event)" />
+          </div>
+          @if (query().filter !== 'all' || query().q || query().source || query().from || query().to) {
+            <button type="button" class="m-button m-button--quiet" (click)="clearFilters()">Clear filters</button>
+          }
         </div>
 
-        <div class="cv-results" [attr.aria-busy]="loading()">
-          @if (error()) {
+        <div [attr.aria-busy]="loading()">
+          @if (error() && (!rows() || replacing())) {
             <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
+          } @else if (replacing()) {
+            <app-mgmt-skeleton layout="table" [rows]="8" />
           } @else {
             @switch (empty()) {
               @case ('filtered') {
@@ -90,50 +144,60 @@
                 </app-mgmt-empty>
               }
               @default {
-                <ol class="cv-rows">
-                  @for (item of rowViews(); track item.row.ref) {
-                    <li class="cv-row" [attr.data-ref]="item.row.ref">
-                      <div class="cv-row-main">
-                        <a class="m-headline cv-headline" [routerLink]="['/management/stories', item.row.ref]">{{ item.headline }}</a>
-                        <ul class="cv-facts m-small">
-                          @for (fact of item.facts; track $index) {
-                            <li>{{ fact }}</li>&ngsp;
-                          }
-                          <li>
-                            @if (item.row.updatedAt) {
-                              Updated&ngsp;<time [attr.datetime]="item.row.updatedAt" [attr.title]="item.row.updatedAt | exactTime">{{ item.row.updatedAt | ago: live.now() }}</time>
+                <div class="cv-table-wrap">
+                  <table class="cv-table">
+                    <thead>
+                      <tr>
+                        <th scope="col" aria-sort="none"><button type="button" (click)="setSort('headline')">Story</button></th>
+                        <th scope="col" class="m-num" [attr.aria-sort]="ariaSort('articles')"><button type="button" (click)="setSort('articles')">Articles</button></th>
+                        <th scope="col" class="m-num" [attr.aria-sort]="ariaSort('sources')"><button type="button" (click)="setSort('sources')">News sources</button></th>
+                        <th scope="col">Political coverage</th>
+                        <th scope="col" class="m-num" [attr.aria-sort]="ariaSort('rated')"><button type="button" (click)="setSort('rated')">Rated</button></th>
+                        <th scope="col" class="m-num" [attr.aria-sort]="ariaSort('categories')"><button type="button" (click)="setSort('categories')">Categories</button></th>
+                        <th scope="col" [attr.aria-sort]="ariaSort('updated')"><button type="button" (click)="setSort('updated')">Updated</button></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of rowViews(); track item.row.ref) {
+                        <tr [attr.data-ref]="item.row.ref" [class.is-open]="item.row.ref === query().open">
+                          <th scope="row">
+                            <button type="button" class="cv-headline" (click)="openStory(item.row.ref)">{{ item.headline }}</button>
+                          </th>
+                          <td class="m-num">{{ item.row.coverage.articles }}</td>
+                          <td class="m-num">{{ item.row.coverage.sources }}</td>
+                          <td>
+                            @if (item.enough) {
+                              <span class="cv-bar cv-bar--mini" role="img" [attr.aria-label]="item.headline">
+                                @for (segment of item.shares; track segment.id) {
+                                  @if ((segment.share ?? 0) > 0) {
+                                    <span class="cv-seg" [attr.data-lean]="segment.id" [style.flex-grow]="segment.share"></span>
+                                  }
+                                }
+                              </span>
                             } @else {
-                              Last update not recorded
+                              <span class="m-muted">Not enough data</span>
                             }
-                          </li>
-                        </ul>
-                      </div>
-                      <div class="cv-row-coverage">
-                        @if (item.hasArticles) {
-                          <app-mgmt-coverage-bar [coverage]="item.row.coverage" [mode]="mode()" [view]="view()" [showSources]="true" />
-                        } @else {
-                          <p class="m-small m-muted">No article of this story is on the website.</p>
-                        }
-                        @if (item.unrated) {
-                          <p class="m-small cv-unrated"><span class="m-muted">Unrated news sources:</span>&ngsp;<span>{{ item.unrated }}</span></p>
-                        }
-                        <app-mgmt-technical summary="How is this calculated?">
-                          <ul class="cv-how">
-                            @for (line of item.how; track $index) {
-                              <li>{{ line }}</li>&ngsp;
+                          </td>
+                          <td class="m-num">{{ item.ratedText }}</td>
+                          <td class="m-num">{{ item.categoriesText }}</td>
+                          <td>
+                            @if (item.row.updatedAt) {
+                              <time [attr.datetime]="item.row.updatedAt" [attr.title]="item.row.updatedAt | exactTime">{{ item.row.updatedAt | ago: live.now() }}</time>
+                            } @else {
+                              <span class="m-muted">Not recorded</span>
                             }
-                          </ul>
-                        </app-mgmt-technical>
-                      </div>
-                    </li>
-                  }
-                </ol>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
               }
             }
             @if (paging(); as pages) {
               <nav class="cv-paging" aria-label="Pages of stories">
-                <p class="m-small m-muted" aria-live="polite">{{ pages.summary }}</p>
-                <button type="button" class="m-button m-button--small" [disabled]="!pages.hasPrevious" (click)="goToPage(pages.page - 1)">Previous</button>&ngsp;
+                <p class="m-small m-muted">{{ pages.summary }}</p>
+                <button type="button" class="m-button m-button--small" [disabled]="!pages.hasPrevious" (click)="goToPage(pages.page - 1)">Previous</button>
                 <button type="button" class="m-button m-button--small" [disabled]="!pages.hasNext" (click)="goToPage(pages.page + 1)">Next</button>
               </nav>
             }
@@ -144,6 +208,72 @@
   } @else if (error()) {
     <app-mgmt-error [title]="loadFailed" [error]="error()" (retry)="load()" />
   } @else {
-    <app-mgmt-skeleton [rows]="8" />
+    <app-mgmt-skeleton layout="overview" [rows]="4" />
+  }
+
+  @if (query().open) {
+    <aside class="cv-panel" role="dialog" aria-labelledby="cv-panel-title">
+      <div class="cv-card-head">
+        <h2 id="cv-panel-title">{{ panel()?.headline || 'Story' }}</h2>
+        <button type="button" class="m-button m-button--small" (click)="closeStory()">Close</button>
+      </div>
+      @if (detailError()) {
+        <app-mgmt-error title="This story couldn't load." [error]="detailError()" (retry)="openStory(query().open)" />
+      } @else if (!panel()) {
+        <app-mgmt-skeleton layout="detail" [rows]="5" />
+      } @else {
+        <div class="cv-ranges" role="group" aria-label="Story weighting">
+          <button type="button" class="cv-range" [class.is-on]="panel()!.weight === 'by_article'" [attr.aria-pressed]="panel()!.weight === 'by_article'" (click)="setPanelWeight('by_article')">By article</button>
+          <button type="button" class="cv-range" [class.is-on]="panel()!.weight === 'by_source'" [attr.aria-pressed]="panel()!.weight === 'by_source'" (click)="setPanelWeight('by_source')">By unique news source</button>
+        </div>
+        @if (panel()!.enough) {
+          <div class="cv-bar">
+            @for (segment of panel()!.shares; track segment.id) {
+              @if (segment.width > 0) {
+                <span class="cv-seg" [attr.data-lean]="segment.id" [style.flex-grow]="segment.width"></span>
+              }
+            }
+          </div>
+          <div class="cv-shares">
+            @for (segment of panel()!.shares; track segment.id) {
+              <div>
+                <span class="cv-share-name"><span class="cv-swatch" [attr.data-lean]="segment.id"></span>{{ segment.label }}</span>
+                <span class="cv-share-value">{{ segment.text }}</span>
+                <span class="m-xs m-muted">{{ segment.count | plural: panel()!.unit }}</span>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="m-muted">Not enough data</p>
+        }
+        @if (panel()!.unrated.length) {
+          <p class="m-small m-muted">Unrated news sources: {{ panel()!.unrated.join(', ') }}</p>
+        }
+        <h3>Articles</h3>
+        <ul class="cv-articles">
+          @for (article of panel()!.articles; track article.headline) {
+            <li>
+              @if (article.href) {
+                <a class="m-link" [href]="article.href" target="_blank" rel="noopener">{{ article.headline }}</a>
+              } @else {
+                <span>{{ article.headline }}</span>
+              }
+              <span class="m-xs m-muted">{{ article.source }} · {{ article.lean }}</span>
+            </li>
+          }
+        </ul>
+        <h3>Recorded changes</h3>
+        @if (panelHistory().length > 1) {
+          <app-mgmt-coverage-chart [points]="panelHistory()" metric="distribution" mode="three" />
+          <p class="m-small m-muted">Recorded when this story changed. These points keep the ratings stored then.</p>
+        } @else {
+          <p class="m-small m-muted">No recorded history for this story.</p>
+        }
+        <p class="cv-links">
+          <a class="m-link" [routerLink]="['/management/stories', panel()!.ref]">Story management</a>
+          <a class="m-link" routerLink="/management/news-sources">News sources</a>
+        </p>
+      }
+    </aside>
   }
 </div>
