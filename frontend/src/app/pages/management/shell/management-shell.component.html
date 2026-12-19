@@ -41,25 +41,22 @@
 
     <nav id="mgmt-nav" class="mgmt-nav" aria-label="Management">
       @for (section of sections; track section.id) {
-        @if (collapsed()) {
-          <p class="mgmt-nav-section mgmt-fold" [id]="'mgmt-nav-' + section.id">{{ section.label }}</p>
-        } @else {
-          <button
-            type="button"
-            class="mgmt-nav-section"
-            [id]="'mgmt-nav-' + section.id"
-            [attr.aria-expanded]="sectionOpen(section.id)"
-            [attr.aria-controls]="'mgmt-nav-list-' + section.id"
-            (click)="toggleSection(section.id)"
-          >
-            <span>{{ section.label }}</span>
-            @if (sectionHasWaiting(section) && waiting() > 0 && !sectionOpen(section.id)) {
-              <span class="mgmt-badge" aria-hidden="true">{{ waitingBadge() }}</span>
-              <span class="sr-only">, {{ waitingText() }}</span>
-            }
-            <span class="mgmt-nav-chevron" aria-hidden="true"></span>
-          </button>
-        }
+        <button
+          type="button"
+          class="mgmt-nav-section"
+          [id]="'mgmt-nav-' + section.id"
+          [attr.aria-expanded]="sectionOpen(section.id)"
+          [attr.aria-controls]="'mgmt-nav-list-' + section.id"
+          [attr.tabindex]="collapsed() ? -1 : null"
+          (click)="toggleSection(section.id)"
+        >
+          <span>{{ section.label }}</span>
+          @if (sectionHasWaiting(section) && waiting() > 0 && !sectionOpen(section.id)) {
+            <span class="mgmt-badge" aria-hidden="true">{{ waitingBadge() }}</span>
+            <span class="sr-only">, {{ waitingText() }}</span>
+          }
+          <span class="mgmt-nav-chevron" aria-hidden="true"></span>
+        </button>
         <div
           class="mgmt-nav-panel"
           [class.open]="sectionOpen(section.id)"
@@ -97,32 +94,34 @@
     </nav>
 
     <div class="mgmt-rail-foot">
-      <p class="mgmt-live-state" role="status" [attr.data-tone]="liveTone()" [attr.title]="collapsed() ? live.label() : null">
-        <span class="mgmt-live-dot" aria-hidden="true"></span>
-        <span class="mgmt-fold">{{ live.label() }}</span>
-      </p>
-      <div class="mgmt-live-detail mgmt-fold">
-        @if (live.state() === 'paused') {
-          <p class="mgmt-live-note">{{ pausedNote }}</p>
-        }
-        <p class="mgmt-live-updated" [class.is-stale]="live.stale()">
-          @if (updatedText(); as updated) {
-            {{ updated }}@if (live.stale()) {<span> · may be out of date</span>}
-          } @else {
-            Loading the latest data
-          }
+      <div class="mgmt-live-status">
+        <p class="mgmt-live-state" role="status" [attr.data-tone]="liveTone()" [attr.title]="collapsed() ? live.label() : null">
+          <span class="mgmt-live-dot" aria-hidden="true"></span>
+          <span class="mgmt-fold">{{ live.label() }}</span>
         </p>
+        <div class="mgmt-live-detail mgmt-fold">
+          @if (live.state() === 'paused') {
+            <p class="mgmt-live-note">{{ pausedNote }}</p>
+          }
+          <p class="mgmt-live-updated" [class.is-stale]="live.stale()">
+            @if (updatedText(); as updated) {
+              {{ updated }}@if (live.stale()) {<span> · may be out of date</span>}
+            } @else {
+              Loading the latest data
+            }
+          </p>
+        </div>
       </div>
       <div class="mgmt-live-actions">
         @if (live.state() === 'paused') {
-          <button type="button" class="m-button m-button--small" [attr.title]="collapsed() ? 'Resume updates' : null" (click)="live.resume()">
+          <button type="button" class="mgmt-live-action" [attr.title]="collapsed() ? 'Resume updates' : null" (click)="live.resume()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5v11l9-5.5z" /></svg>
             <span class="mgmt-fold">Resume updates</span>
           </button>
         } @else {
           <button
             type="button"
-            class="m-button m-button--small"
+            class="mgmt-live-action"
             aria-describedby="mgmt-pause-note"
             [attr.title]="pauseNote"
             (click)="live.pause()"
@@ -131,7 +130,7 @@
             <span class="mgmt-fold">Pause updates</span>
           </button>
         }
-        <button type="button" class="m-button m-button--small" [attr.title]="collapsed() ? 'Refresh now' : null" (click)="live.refresh()">
+        <button type="button" class="mgmt-live-action" [attr.title]="collapsed() ? 'Refresh now' : null" (click)="live.refresh()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5" /></svg>
           <span class="mgmt-fold">Refresh now</span>
         </button>

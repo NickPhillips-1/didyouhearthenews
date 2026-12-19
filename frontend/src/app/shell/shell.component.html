@@ -18,12 +18,53 @@
 
   <div class="shell-main">
     <header class="site-header">
-      <div class="header-pitch">
-        <p>One story. Read it once.</p>
-        @if (!reader) {
-          <a routerLink="/signup" class="header-cta">Get started</a>
-        }
-      </div>
+      <a
+        routerLink="/"
+        class="header-brand"
+        aria-label="Did you hear the news"
+      >
+        Did you hear the news
+      </a>
+      @if (!reader) {
+        <a routerLink="/signup" class="header-cta">Get started</a>
+      } @else {
+        <div class="header-profile-wrap" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="header-profile"
+            aria-label="Profile"
+            aria-haspopup="menu"
+            aria-controls="header-profile-menu"
+            [attr.aria-expanded]="profileMenuOpen"
+            (click)="toggleProfileMenu()"
+          >
+            <span class="header-profile-avatar" aria-hidden="true">{{ accountInitials(reader.email) }}</span>
+          </button>
+          @if (profileMenuOpen) {
+            <div
+              id="header-profile-menu"
+              class="header-profile-menu"
+              role="menu"
+              aria-label="Profile"
+            >
+              <a
+                routerLink="/account"
+                (click)="closeProfileMenu()"
+              >Account</a>
+              <a
+                routerLink="/account"
+                [queryParams]="{ section: 'subscription' }"
+                (click)="closeProfileMenu()"
+              >Subscription</a>
+              <a
+                routerLink="/account"
+                [queryParams]="{ section: 'preferences' }"
+                (click)="closeProfileMenu()"
+              >Preferences</a>
+            </div>
+          }
+        </div>
+      }
     </header>
     <main class="container" tabindex="-1">
       <router-outlet></router-outlet>

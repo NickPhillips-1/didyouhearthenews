@@ -31,6 +31,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   selectedTopicId = FOR_YOU_TOPIC_ID;
   selectedSubtopicId: string | null = null;
   searchOpen = false;
+  profileMenuOpen = false;
   mobileSection: 'briefing' | 'foryou' = 'briefing';
   sidebarCollapsed = readSidebarCollapsed();
   sidebarResizing = false;
@@ -88,6 +89,16 @@ export class ShellComponent implements OnInit, OnDestroy {
     return this.accounts.account();
   }
 
+  accountName(email: string): string {
+    const local = email.split('@')[0]?.trim();
+    return local || email;
+  }
+
+  accountInitials(email: string): string {
+    const name = this.accountName(email).replace(/[^a-zA-Z0-9]/g, '');
+    return (name.slice(0, 2) || 'A').toUpperCase();
+  }
+
   get onboardingOpen(): boolean {
     const account = this.reader;
     return this.accounts.settled() && !!account && account.onboarding !== 'done';
@@ -136,8 +147,18 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   goToAccount(): void {
+    this.closeProfileMenu();
     this.sidebar()?.closeMenus();
     this.dismissMobileLayers();
+  }
+
+  toggleProfileMenu(): void {
+    this.sidebar()?.closeMenus();
+    this.profileMenuOpen = !this.profileMenuOpen;
+  }
+
+  closeProfileMenu(): void {
+    this.profileMenuOpen = false;
   }
 
   toggleMore(): void {
@@ -155,6 +176,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     if (this.onboardingOpen) {
       return;
     }
+    this.closeProfileMenu();
     this.sidebar()?.closeMenus();
     if (this.overlayOpen()) {
       this.sidebarCollapsed = true;
@@ -178,9 +200,18 @@ export class ShellComponent implements OnInit, OnDestroy {
     return topic.id === FOR_YOU_TOPIC_ID ? null : { topic: topic.id };
   }
 
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    this.closeProfileMenu();
+  }
+
   @HostListener('document:keydown.escape')
   onEscape(): void {
     if (this.onboardingOpen) {
+      return;
+    }
+    if (this.profileMenuOpen) {
+      this.closeProfileMenu();
       return;
     }
     if (this.searchOpen) {

@@ -21,7 +21,6 @@ import { AccountApiService } from '../account-api.service';
 import { StoryApiService } from '../story-api.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
 import { StorySummary } from '../models';
-import { ThemePreference, ThemeService } from '../theme.service';
 import { TopicMarkComponent } from '../topic-mark/topic-mark.component';
 import {
   FOR_YOU_TOPIC_ID,
@@ -33,9 +32,9 @@ import {
 
 const COLLAPSED_KEY = 'news-rater.sidebar-collapsed';
 const WIDTH_KEY = 'news-rater.sidebar-width';
-const RAIL = 72;
-const EXPANDED_MIN = 200;
-const DEFAULT_WIDTH = 220;
+const RAIL = 56;
+const EXPANDED_MIN = 184;
+const DEFAULT_WIDTH = 192;
 
 /** Desktop rail starts collapsed when the reader left it that way, or the stored width is below the expanded minimum. */
 export function readSidebarCollapsed(): boolean {
@@ -138,8 +137,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   @ViewChild('scroll') scrollEl?: ElementRef<HTMLElement>;
   @ViewChild('moreTopicsButton')
   moreTopicsButton?: ElementRef<HTMLButtonElement>;
-  @ViewChild('appearanceButton')
-  appearanceButton?: ElementRef<HTMLButtonElement>;
   @ViewChild('searchButton') searchButton?: ElementRef<HTMLButtonElement>;
 
   readonly forYou = TOPICS[0];
@@ -153,7 +150,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   sidebarWidth = readSidebarWidth();
   resizing = false;
   moreTopicsOpen = false;
-  appearanceOpen = false;
   whoServesOpen = false;
 
   private resizePointerId: number | null = null;
@@ -166,7 +162,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   readonly reader = computed(() => this.accounts.account());
   private readonly administratorState = signal(false);
   readonly administrator = this.administratorState.asReadonly();
-  readonly appearance = computed(() => this.theme.preference());
   readonly deskSectionLabel = computed(() =>
     this.reader() ? 'Following' : 'Topics',
   );
@@ -223,9 +218,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     if (this.moreTopicsOpen) {
       this.placeMoreMenu(false);
     }
-    if (this.appearanceOpen) {
-      this.placeAppearanceMenu(false);
-    }
     if (window.innerWidth <= 860 || this.collapsedState()) {
       return;
     }
@@ -248,9 +240,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     if (this.moreTopicsOpen) {
       this.placeMoreMenu(false);
     }
-    if (this.appearanceOpen) {
-      this.placeAppearanceMenu(false);
-    }
   };
 
   private readonly onResizeEnd = (event: PointerEvent): void => {
@@ -265,7 +254,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     private router: Router,
     private zone: NgZone,
     private changeDetector: ChangeDetectorRef,
-    private theme: ThemeService,
     private accounts: AccountApiService,
     private storiesApi: StoryApiService,
   ) {
@@ -351,8 +339,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   }
 
   closeMenus(): void {
-    const open = this.appearanceOpen || this.moreTopicsOpen;
-    this.appearanceOpen = false;
+    const open = this.moreTopicsOpen;
     this.moreTopicsOpen = false;
     this.releaseDocumentClick();
     if (open) {
@@ -360,17 +347,10 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** Escape closes More, then Appearance, then the mobile drawer. */
+  /** Escape closes More, then the mobile drawer. */
   dismissEscape(): boolean {
     if (this.moreTopicsOpen) {
       this.closeMoreTopics(true);
-      return true;
-    }
-    if (this.appearanceOpen) {
-      this.appearanceOpen = false;
-      this.releaseDocumentClick();
-      this.appearanceButton?.nativeElement.focus();
-      this.changeDetector.markForCheck();
       return true;
     }
     if (!this.collapsedState() && window.innerWidth <= 860) {
@@ -389,7 +369,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   }
 
   toggleSidebar(): void {
-    this.appearanceOpen = false;
     this.closeMoreTopics();
     const collapsed = !this.collapsedState();
     this.collapsedChange.emit(collapsed);
@@ -458,9 +437,18 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   }
 
   goToAccount(): void {
-    this.appearanceOpen = false;
     this.closeMoreTopics();
     this.closeIfOverlay();
+  }
+
+  accountName(email: string): string {
+    const local = email.split('@')[0]?.trim();
+    return local || email;
+  }
+
+  accountInitials(email: string): string {
+    const name = this.accountName(email).replace(/[^a-zA-Z0-9]/g, '');
+    return (name.slice(0, 2) || 'A').toUpperCase();
   }
 
   toggleWhoServes(event: Event): void {
@@ -480,7 +468,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       this.closeMoreTopics();
       return;
     }
-    this.appearanceOpen = false;
     this.moreTopicsOpen = true;
     this.armDocumentClick();
     this.changeDetector.detectChanges();
@@ -511,62 +498,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       document.querySelectorAll<HTMLButtonElement>(
         '#more-topics-menu .more-topics-option',
       ),
-    );
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (index < 0) {
-      return;
-    }
-    event.preventDefault();
-    const delta = event.key === 'ArrowDown' ? 1 : -1;
-    buttons[(index + delta + buttons.length) % buttons.length]?.focus();
-  }
-
-  toggleAppearance(): void {
-    this.closeMoreTopics();
-    this.appearanceOpen = !this.appearanceOpen;
-    if (!this.appearanceOpen) {
-      this.releaseDocumentClick();
-      return;
-    }
-    this.armDocumentClick();
-    this.changeDetector.detectChanges();
-    this.zone.runOutsideAngular(() => {
-      requestAnimationFrame(() => this.placeAppearanceMenu(true));
-    });
-  }
-
-  chooseAppearance(preference: ThemePreference): void {
-    this.theme.setPreference(preference);
-  }
-
-  armAppearance(event: Event, preference: ThemePreference): void {
-    // Safari blurs the open menu on press and drops the click that follows.
-    // Apply the choice on press and leave the menu open.
-    event.stopPropagation();
-    this.theme.setPreference(preference);
-  }
-
-  onAppearanceFocusOut(event: FocusEvent): void {
-    const next = event.relatedTarget as Node | null;
-    if (!(next instanceof Node)) {
-      return;
-    }
-    if (this.appearanceButton?.nativeElement.contains(next)) {
-      return;
-    }
-    if (document.getElementById('appearance-menu')?.contains(next)) {
-      return;
-    }
-    this.appearanceOpen = false;
-    this.releaseDocumentClick();
-  }
-
-  onAppearanceKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-      return;
-    }
-    const buttons = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('.appearance-option'),
     );
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (index < 0) {
@@ -683,22 +614,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     (current ?? first)?.focus();
   }
 
-  private placeAppearanceMenu(focusEntry: boolean): void {
-    if (!this.appearanceOpen) {
-      return;
-    }
-    const menu = document.getElementById('appearance-menu');
-    const anchor = this.appearanceButton?.nativeElement;
-    if (!menu || !anchor) {
-      return;
-    }
-    this.placeFlyout(menu, anchor);
-    if (!focusEntry) {
-      return;
-    }
-    document.getElementById(`appearance-${this.appearance()}`)?.focus();
-  }
-
   /** Side flyout, bottom-aligned with the button. Drops above the button when the rail has no room. */
   private placeFlyout(menu: HTMLElement, anchor: HTMLElement): void {
     const rect = anchor.getBoundingClientRect();
@@ -812,10 +727,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       return;
     }
     setTimeout(() => {
-      if (
-        (!this.moreTopicsOpen && !this.appearanceOpen) ||
-        this.removeDocumentClick
-      ) {
+      if (!this.moreTopicsOpen || this.removeDocumentClick) {
         return;
       }
       this.zone.runOutsideAngular(() => {
@@ -830,11 +742,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   }
 
   private releaseDocumentClick(): void {
-    if (
-      this.moreTopicsOpen ||
-      this.appearanceOpen ||
-      !this.removeDocumentClick
-    ) {
+    if (this.moreTopicsOpen || !this.removeDocumentClick) {
       return;
     }
     this.removeDocumentClick();
@@ -843,9 +751,6 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
 
   private onDocumentClick(event: MouseEvent): void {
     const target = event.target as Node | null;
-    if (this.appearanceOpen) {
-      this.appearanceOpen = false;
-    }
     if (this.moreTopicsOpen) {
       const menu = document.getElementById('more-topics-menu');
       const button = this.moreTopicsButton?.nativeElement;
