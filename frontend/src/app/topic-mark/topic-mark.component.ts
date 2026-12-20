@@ -66,7 +66,7 @@ import { Component, Input } from '@angular/core';
       height: 100%;
       fill: none;
       stroke: currentColor;
-      stroke-width: 1.75;
+      stroke-width: 1.6;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
