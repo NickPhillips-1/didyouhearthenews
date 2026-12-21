@@ -12,13 +12,13 @@ The app runs locally. Angular 21 is `frontend/`. The Spring Boot 3 / Java 21 API
 
 | Surface | What it does | What it does not do |
 | --- | --- | --- |
-| Front page `/` | Lists briefings: a lead, Today when there are enough stories, topic bands, and More stories. Empty copy is "No stories yet". For you is the default. A signed-in reader with saved desks sees those title matches first, then the rest. A guest with a lead photo gets a first-visit dialog. | Desks are keyword matches on the title (`storyTopic` in `topics.ts`). Saved desks reorder the list. They do not replace it. |
-| Story `/stories/:id` | One briefing. Left, Center, and Right switch which outlets' sentences are on the page. Each sentence links to that outlet. The rail counts sources and lists other briefings whose titles share two content words. The sources section is the article track. | The sentence is the fetched excerpt, or the headline when that is all that was stored. The page does not show the stored summary field. |
-| Latest | Up to eight headlines from the last 24 hours, under the briefings. The bar is that one outlet. A photo is the briefing image for that URL, or the feed image. A headline that is an approved member of a published clustered story opens that briefing. | A headline still waiting for review stays in the list and does not open a story. Any other headline links only when that briefing's title is the headline and its articles include the URL. Otherwise it is created as a one-URL story through `POST /api/stories`, then opened. |
+| Front page `/` | A finite edition: a lead with a photo, the headline and attributed dek first, then the credited rounded photo, a compact coverage bar, and a publication count. Topic sections, Latest News Stories, coverage differences, and My News Bias follow, each separated by a rule. Empty copy is "No stories yet". For you is the default. A signed-in reader with saved desks sees those title matches first. A guest with a lead photo gets a first-visit dialog. See [reader-edition.md](reader-edition.md). | Desks are keyword matches on the title (`storyTopic` in `topics.ts`). Saved desks reorder the edition. They do not replace it. Extra matches past the edition cap stay off the home page. Search still uses `/api/stories/index`. |
+| Story `/stories/:id` | One briefing. The page opens on the headline and attributed dek, then the photo and coverage breakdown. Coverage comparison follows that reading. Sources are a numbered list, then the article track. Related briefings whose titles share two content words sit after the article. | The dek is a reviewed note, a fetched excerpt, or the headline when that is all that was stored. Coverage groups switch which collected reports are listed. The page does not fact-check claims. |
+| Latest | Up to eight headlines from the last 24 hours, under the topic sections, headed Latest News Stories. A rounded photo sits beside the headline when the briefing or the feed has one. Publication count appears when that briefing is known. The bar is that one outlet. A headline that is an approved member of a published clustered story opens that briefing. | A headline still waiting for review stays in the list and does not open the candidate event. Any headline links when that briefing's title is the headline and its articles include the URL. Otherwise it is created as a one-URL story through `POST /api/stories`, then opened. |
 | Search | A panel over the shell. It matches loaded briefings by title, summary, and outlet name, and it matches desk and subtopic labels. | It does not search the ingest corpus. Headlines that never became briefings are absent. |
 | Account | Sign up, log in, choose at least three desks or skip, log out. `/account` shows the email, appearance (system, light, dark), and the line "This reading is free." | The session is the local API. There is no paid tier. |
 | Who serves `/office` | Executive, Legislative, and Judicial as equals. Party is the roster's label. A partial roster does not say a party controls a chamber and does not draw empty seats. | House and Senate refresh needs `news-rater.congress.api-key`. An empty key skips that refresh. `office-seed` inserts the checked-in roster when the table is empty. The seed is six people. |
-| How we label coverage `/rating-system` | Explains the five placements, Untracked, and the coverage bar. Linked from the footer. | This page is the methodology. It is not a catalog a reader browses to judge outlets. |
+| How we label coverage `/rating-system` | Explains the five placements, Untracked, and the coverage bar. Opened at `/rating-system`. | This page is the methodology. It is not a catalog a reader browses to judge outlets. |
 | Review queue on `/management` | The queue of headlines the clustering job did not assign. Approve, reject, merge, split, and reassign call `/api/cluster`. `/review` opens this tab. | An empty queue says "No articles are waiting for review." Production edits stay off until `news-rater.flags.management-writes` is true. |
 | Watch clustering `/cluster` | Shows whether clustering is keeping up, from `GET /api/cluster/watch`. Linked from Review. | It stays off the home page and out of the reader sidebar. The flag off says "Clustering is off." |
 
@@ -28,7 +28,7 @@ There is no paste form. `POST /api/stories` is the manual path. A failed fetch i
 
 Ingest is the corpus, schema `ingest`. It stores a headline and an image URL for an approved source. Excerpt, byline, and body stay null. A public feed response is not a grant. The U.S. national politics catalog is [us-politics-corpus.md](us-politics-corpus.md). A national desk with a stored document is approved so the same event can cluster. Associated Press, Reuters, the Wall Street Journal, USA Today, and National Review stay unapproved. Every stored feed in that doc still has a terms gap. The repo does not record a completed grant.
 
-Clustering groups permitted headlines into events and, for a current source with `approved` and `enabled` set, publishes one story with origin `CLUSTERED`. The job does not fetch pages and does not call a model. The overview is `ClusterBriefing`: shared names and places from the headlines. It does not invent a place, a time, or a fact. Home shows that overview as the summary. The story page still renders each outlet's headline, because the clustered article stores the headline as its excerpt. `hashing-v1` is a cached local vector. The fixture in [cluster.md](cluster.md) is an authored set. Those scores are not a claim about the open web. `news-rater.flags.cluster` is on in the main file and off in the canary profile.
+Clustering groups permitted headlines into events and, for a current source with `approved` and `enabled` set, publishes one story with origin `CLUSTERED`. The job does not fetch pages and does not call a model. The overview is `ClusterBriefing`: shared names and places from the headlines. It does not invent a place, a time, or a fact. Search still shows that overview. Home and the story page lead with an attributed excerpt, or a reviewed note when `news-rater.editorial.stories` supplies one. A clustered excerpt that only repeats the headline is flagged instead of treated as a lede. `hashing-v1` is a cached local vector. The fixture in [cluster.md](cluster.md) is an authored set. Those scores are not a claim about the open web. `news-rater.flags.cluster` is on in the main file and off in the canary profile.
 
 Outlet lean is a demo catalog on `PUBLIC.dim_outlet`, used to arrange coverage. Schema `lean` stores headline-window reviews and proposals. Every proposal has `not_a_measurement` set. Import does not write `dim_outlet`. When the catalog has no side, the newest proposal that names a side can place the article on the bar. Untracked articles stay off the percent. Percents are of tracked articles only.
 
@@ -42,7 +42,7 @@ Three bets. The first two make the reading the event the cluster already knows h
 
 A reader should be able to finish the event in one pass, then open any outlet that covered it.
 
-The home summary and the story page are different texts. Home shows the cluster overview, and hides it on a photo lead. The story page shows one sentence per outlet on the selected side. For a clustered story that sentence is the headline. The grant is `headline` and `image_url`. Clustered pages are not fetched. `ArticleImageBackfill` skips `CLUSTERED` rows. A missing lead image may be fetched once for the newest briefing.
+Home and the story page now open on the event: headline, attributed dek, then photo. Search still shows the cluster overview. For a clustered story the collected excerpt is often the headline. The grant is `headline` and `image_url`. Clustered pages are not fetched. `ArticleImageBackfill` skips `CLUSTERED` rows. A missing lead image may be fetched once for the newest briefing.
 
 The reading has to be composed from permitted headlines, the way `ClusterBriefing` already refuses to invent a fact. Each line still opens the outlet URL. This does not add excerpt, byline, or body.
 
@@ -62,7 +62,7 @@ Each story should have a summary a reader can finish in one pass, then open the 
 
 The summary is composed for that reading from the text the grant allows. Today that text is the headline. `ClusterBriefing` already refuses to invent a fact. A summary of the full article waits until a grant includes the article text. Excerpt, byline, and body stay null on the stored feed, and clustered pages stay unfetched.
 
-Home shows the cluster overview as the summary and hides it on a photo lead. The story page does not show the stored summary field. Which of those texts is the reading is still open. This bet does not ship a second reading while that question is open.
+Home and the story page show an attributed dek from a reviewed note or a fetched excerpt. Search still shows the stored summary field. A summary of the full article waits until a grant includes that text. Reviewed notes can add paraphrases. A model cannot, unless a later task asks.
 
 ## Later
 
@@ -72,7 +72,7 @@ After the front page is the event.
 
 A desk should be the events about that desk. A bill whose headline never says "senate" should still be able to sit on the desk the event belongs to.
 
-Topic bands, Trending, subtopics, and the topic half of search all use keywords in the title. For you with saved desks sorts those matches first and still lists everything else. Onboarding already stores `topicIds`.
+Desk groups, Trending, subtopics, and the topic half of search all use keywords in the title. For you with saved desks sorts those matches first. The edition is finite, so extra matches can stay off the home page. Onboarding already stores `topicIds`.
 
 The cluster already keeps a lemma, an object, and places. That is the material for a desk. Keyword match can remain the fallback until a headline maps without it. The account session is enough to remember the desks. The open question is whether For you hides the other events or keeps them after the matches.
 
@@ -118,7 +118,7 @@ The market stays off the lead until the event and the market are the same questi
 
 A reader should get a daily note of the events worth opening, shaped by the desks they saved. Each item still opens the briefing. The voice stays one event, read once.
 
-Onboarding stores `topicIds`. For you reorders by those desks and still lists the rest. The note uses that same list. It does not replace the story page. It does not chat instead of reading. It is not a reason to fetch text the grant does not allow.
+Onboarding stores `topicIds`. For you reorders by those desks. The edition is finite, so extra matches can stay off the home page. The note uses that same list. It does not replace the story page. It does not chat instead of reading. It is not a reason to fetch text the grant does not allow.
 
 Whether the note is the For you list or a separate surface is open. Whether For you hides events outside the saved desks stays open too.
 
@@ -138,7 +138,7 @@ Whether the note is the For you list or a separate surface is open. Whether For 
 These change the order of the bets above.
 
 1. May Latest show a headline before a written grant, or does that list stay on the operator's machine until the terms gap is closed? The corpus doc says a public response is not a grant. "Not yet" keeps Latest on this machine. A public list waits on a written grant.
-2. Which text is the reading: the cluster overview on the home summary, the per-side sentences on the story page, or one text both places share? They differ today. The answer decides what "read once" means for a clustered event.
+2. Which text is the reading when the grant is only the headline: the attributed dek on home and the story page, the cluster overview still used by search, or one text every surface shares? They differ today. The answer decides what "read once" means for a clustered event.
 3. Should For you hide briefings outside the saved desks, or keep showing them after the matches? Onboarding asks for three desks and then still shows the full list, reordered.
 4. Which assignments publish with no reviewer, and which wait? The object rule publishes. The queue is unauthenticated. A wrong merge becomes the event a reader reads.
 5. Is Who serves a reference page, or should a briefing name the person who holds the office in the headline? A partial roster cannot say who controls a chamber. An empty Congress.gov key skips the House and Senate refresh.

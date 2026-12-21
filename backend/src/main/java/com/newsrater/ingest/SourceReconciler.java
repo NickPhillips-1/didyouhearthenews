@@ -52,6 +52,36 @@ public class SourceReconciler {
         for (SourceSpec spec : settings.getSources()) {
             tx.executeWithoutResult(status -> reconcileOne(spec));
         }
+        disableRetiredSources();
+    }
+
+    /** A catalog that no longer lists a source stops collecting from it. */
+    private void disableRetiredSources() {
+        if (settings.getSources().isEmpty()) {
+            return;
+        }
+        Set<String> live = new HashSet<>();
+        for (SourceSpec spec : settings.getSources()) {
+            if (spec.getCode() != null && !spec.getCode().isBlank()) {
+                live.add(spec.getCode());
+            }
+        }
+        List<String> current = jdbc.queryForList("""
+                SELECT source_code FROM ingest.dim_source
+                WHERE is_current = TRUE AND enabled = TRUE
+                """, String.class);
+        Instant now = Instant.now();
+        for (String code : current) {
+            if (live.contains(code)) {
+                continue;
+            }
+            jdbc.update("""
+                    UPDATE ingest.dim_source
+                    SET enabled = FALSE, updated_at = ?, updated_by = 'ingest',
+                        record_version = record_version + 1
+                    WHERE source_code = ? AND is_current = TRUE
+                    """, SqlTime.ts(now), code);
+        }
     }
 
     private void reconcileOne(SourceSpec spec) {

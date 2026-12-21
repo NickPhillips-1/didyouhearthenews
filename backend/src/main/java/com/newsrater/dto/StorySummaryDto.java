@@ -15,7 +15,8 @@ public record StorySummaryDto(
         String summary,
         List<CoveragePointDto> difference,
         List<RatedSourceDto> sources,
-        List<SideHeadlineDto> sides
+        List<SideHeadlineDto> sides,
+        ReadingDto reading
 ) {
     public static StorySummaryDto from(
             Story story,
@@ -24,7 +25,8 @@ public record StorySummaryDto(
             String summary,
             List<CoveragePointDto> difference,
             List<RatedSourceDto> sources,
-            List<SideHeadlineDto> sides) {
+            List<SideHeadlineDto> sides,
+            ReadingDto reading) {
         return new StorySummaryDto(
                 story.getId(),
                 story.getTitle(),
@@ -35,7 +37,8 @@ public record StorySummaryDto(
                 summary,
                 difference,
                 sources,
-                sides
+                sides,
+                reading
         );
     }
 }

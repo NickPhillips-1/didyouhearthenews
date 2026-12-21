@@ -40,15 +40,11 @@ public class AccountService {
      * Subtopic ids are rejected. {@code topicIds} are returned in this order.
      */
     static final List<String> DESKS = List.of(
-            "us",
-            "politics",
-            "world",
-            "business",
             "technology",
-            "health",
-            "opinion",
-            "science",
-            "climate");
+            "economy",
+            "business",
+            "music",
+            "media");
 
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 

@@ -5,17 +5,17 @@ Trending lists desks ranked from stories already in the catalog. A guest can ope
 ## Sub-features
 
 - `sidebar-trending-empty`: a fresh database has no Trending section.
-- `sidebar-trending-guest`: a Climate story puts Climate under Trending for a guest.
-- `sidebar-trending-follow`: Follow Climate in Trending moves that desk under Following.
-- `sidebar-trending-unfollow`: Unfollow Climate returns it to Trending.
+- `sidebar-trending-guest`: an Economy story puts Economy under Trending for a guest.
+- `sidebar-trending-follow`: Follow Economy in Trending moves that desk under Following.
+- `sidebar-trending-unfollow`: Unfollow Economy returns it to Trending.
 
 ## How to get to it (user POV)
 
 - Open the site root. The sidebar is labeled Sections.
 - With no stories, Following or Topics is present and Trending is not.
-- After a Climate story exists, Trending lists Climate. The desk name opens `?topic=climate`.
-- The plus on that row is named Follow Climate in Trending. Home's Follow Climate is a different control.
-- A signed-in reader with Climate followed sees it under Following. The check is Unfollow Climate.
+- After an Economy story exists, Trending lists Economy. The desk name opens `?topic=economy`.
+- The plus on that row is named Follow Economy in Trending.
+- A signed-in reader with Economy followed sees it under Following. The check is Unfollow Economy.
 
 ## Driving it with scripts/control-news-rater
 
@@ -23,21 +23,21 @@ Preconditions: `up` and `doctor ok` on a fresh database. A fresh database cannot
 
 - Action: open the front page. Command: `scripts/control-news-rater goto /`. Expect: `expect --text "No stories yet"` and `expect-absent --text "Trending"`.
 - Action: capture the empty rail. Command: `aria` saved to `artifacts/verify/evidence/sidebar-trending-empty-aria.txt` and `screenshot artifacts/verify/evidence/sidebar-trending-empty.png`.
-- Action: create a Climate story on the doctor API. Command: `curl -s -X POST "$API/api/stories" -H 'content-type: application/json' -d '{"title":"Climate talks open","urls":["https://example.com/verify"]}'`. Expect: HTTP 201 and a JSON `id`. `$API` is the doctor line starting with `api`.
-- Action: reload home. Command: `scripts/control-news-rater goto /`. Expect: `expect --text "Trending"` and `expect --text "Climate"`.
+- Action: create an Economy story on the doctor API. Command: `curl -s -X POST "$API/api/stories" -H 'content-type: application/json' -d '{"title":"Inflation cools for a third month","urls":["https://example.com/verify"]}'`. Expect: HTTP 201 and a JSON `id`. `$API` is the doctor line starting with `api`.
+- Action: reload home. Command: `scripts/control-news-rater goto /`. Expect: `expect --text "Trending"` and `expect --text "Economy"`.
 - Action: capture guest Trending. Command: `aria` saved to `artifacts/verify/evidence/sidebar-trending-guest-aria.txt` and `screenshot artifacts/verify/evidence/sidebar-trending-guest.png`.
-- Action: open the Climate desk in the rail. Command: `click --name "Climate"`. Expect: the URL includes `topic=climate`.
+- Action: open the Economy desk in the rail. Command: `click --name "Economy"`. Expect: the URL includes `topic=economy`.
 - Action: sign up. Command: `goto /signup`, `fill --name "Email" --text "reader.sidebar-trending@example.test"`, `fill --name "Password" --text "NewsRater123!"`, `click --name "Sign up"`. Expect: `expect --text "Choose at least 3 desks"`.
-- Action: skip desks so Climate is not in `topicIds`. Command: `click --name "Skip for now"`. Expect: `expect --text "Your front page is ready"`. Then `click --name "Start reading"`. Expect: `expect --text "Following"` and `expect --text "Trending"`.
-- Action: follow Climate from the rail. Command: `click --name "Follow Climate in Trending"`. Expect: Climate under Following. On this seed Trending hides because Climate was the only ranked desk (`expect-absent --text "Trending"`). `Unfollow Climate` is an accessible name on a check with no inner text, so prove it from `aria`, not `expect --text`.
+- Action: skip desks so Economy is not in `topicIds`. Command: `click --name "Skip for now"`. Expect: `expect --text "Your front page is ready"`. Then `click --name "Start reading"`. Expect: `expect --text "Following"` and `expect --text "Trending"`.
+- Action: follow Economy from the rail. Command: `click --name "Follow Economy in Trending"`. Expect: Economy under Following. On this seed Trending hides because Economy was the only ranked desk (`expect-absent --text "Trending"`). `Unfollow Economy` is an accessible name on a check with no inner text, so prove it from `aria`, not `expect --text`.
 - Action: capture the followed rail. Command: `aria` saved to `artifacts/verify/evidence/sidebar-trending-followed-aria.txt` and `screenshot artifacts/verify/evidence/sidebar-trending-followed.png`.
-- Action: unfollow. Command: `click --name "Unfollow Climate"`. Expect: `expect --text "Trending"`. Following stays as a heading with no Climate row. Capture `aria` to `artifacts/verify/evidence/sidebar-trending-unfollowed-aria.txt`.
+- Action: unfollow. Command: `click --name "Unfollow Economy"`. Expect: `expect --text "Trending"`. Following stays as a heading with no Economy row. Capture `aria` to `artifacts/verify/evidence/sidebar-trending-unfollowed-aria.txt`.
 
 ## Gotchas
 
-- `click --name "Follow Climate"` is home Similar News Topics. The rail plus must be `Follow Climate in Trending`.
-- Climate is not in the guest Topics first five, so guest Trending is the proof it is not a Topics-rail leftover.
-- Skip for now stores no desks. Do not choose Climate during onboarding if the journey needs it under Trending.
+- The rail plus must be `Follow Economy in Trending`.
+- Guest Topics already lists Economy. Guest Trending is the proof that coverage ranks the desk, not that the name is absent from Topics.
+- Skip for now stores no desks. Do not choose Economy during onboarding if the journey needs it under Trending.
 - example.com is a real network call. Offline, the fetch fails and the story should still exist.
-- Several controls can be named "Climate". `click` uses the first button or link. The sidebar Trending name is a button and comes before the home link.
+- Several controls can be named "Economy". `click` uses the first button or link. The sidebar Trending name is a button and comes before the home link.
 - `expect --text` reads `innerText`. Follow and unfollow on the rail are `aria-label` only. Use `click --name` and `aria` for those labels.

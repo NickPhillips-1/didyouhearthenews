@@ -69,47 +69,6 @@
     <main class="container" tabindex="-1">
       <router-outlet></router-outlet>
     </main>
-    <footer class="site-footer">
-      <div class="footer-inner">
-        <div class="footer-top">
-          <div class="footer-brand-block">
-            <a
-              routerLink="/"
-              class="brand footer-brand"
-              aria-label="Did you hear the news"
-            >
-              <app-brand-mark [size]="16" />
-              <span class="brand-mark">Did you hear</span
-              ><span class="brand-accent">the news</span>
-            </a>
-          </div>
-          @for (column of footerColumns; track column.label) {
-            <nav class="footer-col" [attr.aria-label]="column.label">
-              <p class="footer-heading">{{ column.label }}</p>
-              @for (topic of column.topics; track topic.id) {
-                <a
-                  class="footer-link"
-                  [class.is-current]="topic.id === selectedTopicId"
-                  [attr.aria-current]="
-                    topic.id === selectedTopicId ? 'page' : null
-                  "
-                  routerLink="/"
-                  [queryParams]="topicQuery(topic)"
-                  >{{ topic.label }}</a
-                >
-              }
-            </nav>
-          }
-        </div>
-        <p class="footer-legal">
-          <span>© {{ today | date: "y" }} Did you hear the news</span>
-          <span class="sep" aria-hidden="true">|</span>
-          <span>US Edition</span>
-          <span class="sep" aria-hidden="true">|</span>
-          <a routerLink="/rating-system" class="footer-legal-link">How we label coverage</a>
-        </p>
-      </div>
-    </footer>
   </div>
   @if (searchOpen) {
     <app-search-panel (closed)="closeSearch()"></app-search-panel>

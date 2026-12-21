@@ -6,7 +6,7 @@ The front page lists stories for the selected topic, or says that none exist yet
 
 - `home-empty`: a fresh database shows "No stories yet".
 - `home-error`: if the list request fails, an alert says the backend is not running.
-- `home-lead`: when stories exist, the first one is a link named "Lead story: " plus the title.
+- `home-lead`: when stories exist, the first one is a link named "Lead story: " plus the title. The headline sits above the photo when a photo is present.
 
 ## How to get to it (user POV)
 
@@ -29,3 +29,4 @@ Preconditions: `up` and `doctor ok`. Fresh data has no stories.
 - `stories.length === 0` wins over the topic filter, so an empty database never shows "No stories match".
 - The operator's app on port 4200 is a different database. Doctor must show a verification URL and a data directory under `artifacts/verify/instance`.
 - Loading copy "Loading…" can flash before the status. `expect` waits only for the current text; run it after `goto` returns.
+- The list error copy is "Could not load stories. Is the backend running?"

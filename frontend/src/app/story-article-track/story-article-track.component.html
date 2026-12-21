@@ -1,24 +1,49 @@
 <div class="sources">
-  <div class="head">
-    <h2>Sources</h2>
-    <p>See how each outlet tells it.</p>
-  </div>
-
-  <div class="segments" role="radiogroup" aria-label="Source group" (keydown)="onGroupKey($event)">
-    @for (option of groups; track option.id) {
+  <div class="toolbar">
+    <p class="total">{{ articles.length }} {{ articles.length === 1 ? 'Article' : 'Articles' }}</p>
+    <div class="segments" role="radiogroup" aria-label="Source group" (keydown)="onGroupKey($event)">
+      @for (option of groups; track option.id) {
+        <button
+          type="button"
+          role="radio"
+          [id]="'source-group-' + option.id"
+          [attr.aria-checked]="group === option.id"
+          [class.is-selected]="group === option.id"
+          [class.is-empty]="count(option.id) === 0"
+          (click)="setGroup(option.id)"
+        >
+          {{ option.label }}
+          @if (option.id !== 'ALL') {
+            <span class="count">{{ count(option.id) }}</span>
+          }
+        </button>
+      }
+    </div>
+    <div class="search-slot" [class.is-open]="searchOpen">
+      <label class="search">
+        <span class="visually-hidden">Search articles</span>
+        <input
+          #searchInput
+          type="search"
+          [value]="query"
+          [attr.tabindex]="searchOpen ? 0 : -1"
+          (input)="setQuery($event)"
+          placeholder="Search headlines or outlets"
+        />
+      </label>
       <button
         type="button"
-        role="radio"
-        [id]="'source-group-' + option.id"
-        [attr.aria-checked]="group === option.id"
-        [class.is-selected]="group === option.id"
-        [class.is-empty]="count(option.id) === 0"
-        (click)="setGroup(option.id)"
+        class="search-toggle"
+        [attr.aria-expanded]="searchOpen"
+        aria-label="Search articles"
+        (click)="toggleSearch()"
       >
-        {{ option.label }}
-        <span class="count">{{ count(option.id) }}</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M10.2 10.2 13.5 13.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
       </button>
-    }
+    </div>
   </div>
 
   @if (visibleArticles.length === 0) {
@@ -36,22 +61,23 @@
               (click)="select(article.id)"
             ></button>
             <div class="source-copy">
-              <p class="meta">
-                @if (logo(article); as src) {
-                  <img class="mark" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+              <div class="card-top">
+                <span class="outlet">
+                  @if (logo(article); as src) {
+                    <img class="mark" [src]="src" alt="" (error)="hideLogo(article.domain)" />
+                  } @else {
+                    <span class="initial" aria-hidden="true">{{ initial(article) }}</span>
+                  }
+                  <span class="outlet-name">{{ article.outletName }}</span>
+                </span>
+                @if (lean(article); as label) {
+                  <span class="lean" [attr.data-bias]="article.displayBias || article.bias">{{ label }}</span>
                 }
-                <span class="outlet-name">{{ article.outletName }}</span>
-                @if (when(article); as time) {
-                  <time [attr.datetime]="article.publishedAt">{{ time }}</time>
-                }
-                @if (article.biasLabel) {
-                  <span class="lean" [attr.data-bias]="article.bias">
-                    <span class="pip" aria-hidden="true"></span>
-                    {{ article.biasLabel }}
-                  </span>
-                }
-              </p>
+              </div>
               <a class="source-headline" [href]="article.url" target="_blank" rel="noopener">{{ headline(article) }}</a>
+              @if (when(article); as time) {
+                <p class="when"><time [attr.datetime]="article.publishedAt">{{ time }}</time></p>
+              }
             </div>
           </div>
         </li>

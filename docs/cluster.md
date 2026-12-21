@@ -10,7 +10,7 @@ Headline clustering groups permitted ingest rows into private events and, when t
 
 `PUBLIC.dim_story.origin` allows `CLUSTERED`. The job writes that origin through `StoryService.openClustered` and `syncClustered`, and only for a current source with `approved` and `enabled` set. Unapproved rows are clustered and held. They are not copied onto `dim_story`.
 
-Latest stays a headline list. The coverage bar under a headline is that one outlet. A Latest link opens the clustered briefing when this headline is an approved member of that published event. Otherwise it opens the briefing whose title is that headline. A headline waiting on review stays in the list and does not open a story. A headline with neither is opened through story create. It does not use side headlines.
+Latest stays a headline list. The coverage bar under a headline is that one outlet. A Latest link opens the clustered briefing when this headline is an approved member of that published event. Otherwise it opens the briefing whose title is that headline. A headline waiting on review stays in the list and does not open the candidate event. It still opens the briefing whose title is that headline, or is opened through story create. It does not use side headlines.
 
 ## Object rule
 

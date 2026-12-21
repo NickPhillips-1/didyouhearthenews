@@ -12,9 +12,11 @@ public record StoryDto(
         String origin,
         Instant createdAt,
         BiasDistributionDto distribution,
-        List<ArticleDto> articles
+        List<ArticleDto> articles,
+        List<EditorialNoteDto> notes
 ) {
-    public static StoryDto from(Story story, BiasDistributionDto distribution, List<ArticleDto> articles) {
+    public static StoryDto from(Story story, BiasDistributionDto distribution, List<ArticleDto> articles,
+                                List<EditorialNoteDto> notes) {
         return new StoryDto(
                 story.getId(),
                 story.getTitle(),
@@ -22,7 +24,8 @@ public record StoryDto(
                 story.getOrigin().name(),
                 story.getCreatedAt(),
                 distribution,
-                articles
+                articles,
+                notes
         );
     }
 }

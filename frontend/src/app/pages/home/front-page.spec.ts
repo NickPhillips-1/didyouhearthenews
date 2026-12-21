@@ -9,42 +9,42 @@ import { frontPageStoryIds } from './front-page';
 import { HomeComponent } from './home.component';
 
 const TITLES = [
-  'Ukraine talks resume in Geneva',
+  'Nvidia ships a new AI chip',
   'Stock market rises on jobs data',
-  'Election officials certify the count',
+  'OpenAI releases a new model',
   'Apple ships a new phone',
-  'Local festival draws record crowds',
-  'China trade surplus widens',
-  'Senate passes the farm bill',
+  'Startup raises a Series B round',
+  'Microsoft expands cloud computing',
+  'Semiconductor foundry adds capacity',
   'Inflation cools for a third month',
-  'Gaza aid convoy reaches the border',
-  'Campaign spending hits a record',
+  'Google faces a privacy complaint',
+  'Venture capital fundraising slows',
   'Bank earnings beat forecasts',
-  'NATO ministers meet in Brussels',
+  'Robotics startup unveils a humanoid',
   'Harbor bridge reopens after repairs',
-  'Republican leaders split on budget',
-  'Europe weighs new energy rules',
+  'Amazon reports quarterly earnings',
+  'Quantum computing lab hits a milestone',
   'Company recalls baby monitors',
-  'Israel and Lebanon extend ceasefire',
-  'Voting machines pass state audit',
+  'Cybersecurity firm stops a ransomware attack',
+  'NASA schedules a satellite launch',
   'Trade talks stall over tariffs',
-  'War crimes court opens hearings',
+  'Biotech company reports longevity data',
   'Museum returns looted artifacts',
-  'Democrat wins special election',
-  'Economy adds jobs in November',
-  'Congress returns from recess',
+  'Software makers ship a cloud patch',
+  'US economy adds jobs in November',
+  'Federal Reserve holds interest rates',
   'City council approves bike lanes',
-  'China launches a weather satellite',
+  'SpaceX launches a weather satellite',
   'Market volatility unsettles investors',
-  'Trump rally draws protesters',
-  'White House outlines the agenda',
+  'Bitcoin climbs as crypto trading rises',
+  'Mortgage rates ease in the housing market',
   'Library extends weekend hours',
   'Stock buybacks reach new highs',
-  'Ukraine grain exports rise',
-  'Federal judge blocks the rule',
+  'Chipmaker expands a new foundry',
+  'IPO market reopens for startups',
   'Farmers market moves indoors',
-  'Bank of Japan holds rates',
-  'Campaign ads flood the airwaves',
+  'Unemployment falls as wages rise',
+  'Merger talks resume between two chipmakers',
 ];
 
 function distribution(tracked: number): BiasDistribution {
@@ -68,7 +68,7 @@ export function frontPageFixture(count = TITLES.length): StorySummary[] {
     createdAt: new Date(Date.UTC(2026, 11, 17, 12) - index * 3600000).toISOString(),
     articleCount: (index * 7) % 5 + 1,
     distribution: distribution((index * 3) % 4),
-    imageUrl: null,
+    imageUrl: `https://example.com/${index + 1}.jpg`,
     summary: null,
     difference: [],
     sources: [],
@@ -76,37 +76,30 @@ export function frontPageFixture(count = TITLES.length): StorySummary[] {
   }));
 }
 
-/** Story ids linked from each part of the rendered front page, in page order. Latest is a feed, not a story list. */
-export function renderedFrontPage(root: HTMLElement): { section: string; ids: number[] }[] {
-  const parts: { section: string; ids: number[] }[] = [];
+/** Story ids linked from the rendered front page. Latest is a feed, not a story list. */
+export function renderedFrontPage(root: HTMLElement): number[] {
+  const ids: number[] = [];
   const front = root.querySelector('section.front') as HTMLElement;
-  const record = (section: string, scope: Element | null): void => {
+  const scopes = [
+    front.querySelector('.hero'),
+    front.querySelector('.support'),
+    front
+  ];
+  for (const scope of scopes) {
     if (!scope) {
-      return;
+      continue;
     }
-    const ids: number[] = [];
     for (const link of Array.from(scope.querySelectorAll('a[href^="/stories/"]'))) {
       if (link.closest('section[aria-label="Latest"]')) {
         continue;
       }
       const id = Number(link.getAttribute('href')?.split('/')[2]);
-      if (!ids.includes(id)) {
+      if (Number.isFinite(id) && !ids.includes(id)) {
         ids.push(id);
       }
     }
-    if (ids.length > 0) {
-      parts.push({ section, ids });
-    }
-  };
-  record('lead', front.querySelector('.hero'));
-  record('under lead', front.querySelector('.board-follow'));
-  record('today', front.querySelector('aside[aria-label="Today"]'));
-  for (const block of Array.from(front.querySelectorAll('section.topic-block'))) {
-    record(block.getAttribute('aria-label') ?? 'desk', block);
   }
-  record('more stories', front.querySelector('section[aria-label="More stories"]'));
-  record('keep reading', front.querySelector('section[aria-label="Keep reading"]'));
-  return parts;
+  return ids;
 }
 
 describe('Home front page selection', () => {
@@ -127,38 +120,62 @@ describe('Home front page selection', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('places the same stories as before for a signed-out reader on For you', () => {
-    const parts = renderedFrontPage(render(frontPageFixture()));
-    expect(parts).toEqual([
-      { section: 'lead', ids: [1] },
-      { section: 'under lead', ids: [3, 8] },
-      { section: 'today', ids: [18, 23, 13] },
-      { section: 'Politics', ids: [28, 10, 22, 14, 36] },
-      { section: 'U.S.', ids: [33, 7, 24, 29] },
-      { section: 'World', ids: [15, 20, 12, 32, 17, 9] },
-      { section: 'more stories', ids: [30, 35, 5, 25, 2, 27, 34, 19, 4] },
-      { section: 'keep reading', ids: [6, 26, 11, 31, 16, 21] },
-    ]);
+  it('prefers recency when only article counts vary', () => {
+    const shown = renderedFrontPage(render(frontPageFixture()));
+    expect(shown[0]).toBe(1);
+    expect(shown).toContain(2);
+    expect(shown).toContain(3);
+    expect(new Set(shown).size).toBe(shown.length);
   });
 
-  it('leaves stories off when there are more than the front page holds', () => {
-    const parts = renderedFrontPage(render(frontPageFixture(60)));
-    expect(parts).toEqual([
-      { section: 'lead', ids: [1] },
-      { section: 'under lead', ids: [58, 3] },
-      { section: 'today', ids: [18, 38, 43] },
-      { section: 'Business', ids: [23, 8, 35, 55, 2, 27] },
-      { section: 'Politics', ids: [28, 10, 50, 22, 14, 54] },
-      { section: 'World', ids: [48, 53, 15, 20, 45, 42] },
-      { section: 'more stories', ids: [13, 33, 30, 40, 60, 5, 25, 7, 47] },
-      { section: 'keep reading', ids: [51, 16, 36, 56, 21, 41] },
-    ]);
+  it('caps subject groups and keeps a finite page', () => {
+    const root = render(frontPageFixture(60));
+    expect(root.querySelectorAll('.topic-block').length).toBeLessThanOrEqual(6);
+    expect(renderedFrontPage(root).length).toBeLessThanOrEqual(29);
+  });
+
+  it('keeps stories without images off the front page', () => {
+    const pictured = frontPageFixture(3);
+    const hidden = { ...frontPageFixture(1)[0], id: 99, title: 'OpenAI releases a new model', imageUrl: null };
+    const shown = renderedFrontPage(render([...pictured, hidden]));
+    expect(shown).not.toContain(99);
+    expect(shown.length).toBe(3);
+  });
+
+  it('shows a coverage bar on topic stories', () => {
+    const root = render(frontPageFixture(20));
+    const topic = root.querySelector('.topic-block');
+    expect(topic).not.toBeNull();
+    expect(topic!.querySelector('app-bias-bar')).not.toBeNull();
+    expect(topic!.querySelector('.coverage-line')).toBeNull();
+    expect(topic!.textContent).not.toMatch(/\d+% (?:Left|Center|Right) coverage/);
+  });
+
+  it('places different desks in one topic grid', () => {
+    const root = render(frontPageFixture(20));
+    const grid = root.querySelector('.topic-grid');
+    expect(grid).not.toBeNull();
+    const labels = Array.from(grid!.querySelectorAll(':scope > .topic-block')).map(
+      (block) => block.getAttribute('aria-label')
+    );
+    expect(labels.length).toBeGreaterThan(1);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(grid!.querySelector('.topic-block .topic-block')).toBeNull();
+    const blocks = Array.from(grid!.querySelectorAll(':scope > .topic-block'));
+    expect(blocks[0].classList.contains('topic-block--featured')).toBeTrue();
+    expect(blocks[0].querySelector('.desk-story--lead')).not.toBeNull();
+    if (blocks.length > 1) {
+      expect(blocks[1].classList.contains('topic-block--support')).toBeTrue();
+    }
+    if (blocks.length > 2) {
+      expect(blocks[2].classList.contains('topic-block--rail')).toBeTrue();
+    }
   });
 
   for (const count of [0, 1, 4, 12, 36, 60]) {
     it(`names exactly the stories the page shows (${count} stories)`, () => {
       const stories = frontPageFixture(count);
-      const shown = renderedFrontPage(render(stories)).flatMap((part) => part.ids);
+      const shown = renderedFrontPage(render(stories));
       expect([...frontPageStoryIds(stories)].sort((a, b) => a - b)).toEqual([...shown].sort((a, b) => a - b));
     });
   }

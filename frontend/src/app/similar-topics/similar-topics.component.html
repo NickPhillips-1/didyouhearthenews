@@ -1,0 +1,30 @@
+<section class="similar" aria-labelledby="similar-topics-title">
+  <h2 id="similar-topics-title">Similar News Topics</h2>
+  <ul>
+    @for (topic of topics; track topic.id) {
+      <li>
+        <a class="topic" [routerLink]="['/']" [queryParams]="{ topic: topic.id }">
+          @if (imageFor(topic); as image) {
+            <img class="photo" [src]="image" alt="" (error)="hideImage(topic)" />
+          } @else {
+            <span class="mark">
+              <app-topic-mark [id]="topic.id" [size]="22" />
+            </span>
+          }
+          <span class="label">{{ topic.label }}</span>
+        </a>
+        <button
+          type="button"
+          class="follow"
+          [class.is-followed]="followed(topic)"
+          [attr.aria-label]="followLabel(topic)"
+          [attr.aria-pressed]="followed(topic)"
+          [disabled]="followingId === topic.id"
+          (click)="toggle(topic)"
+        >
+          {{ followed(topic) ? '✓' : '+' }}
+        </button>
+      </li>
+    }
+  </ul>
+</section>

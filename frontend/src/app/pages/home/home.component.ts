@@ -1,44 +1,41 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AccountApiService } from '../../account-api.service';
 import { StoryApiService } from '../../story-api.service';
-import { CoveragePoint, FeedItem, StorySummary } from '../../models';
+import { CoveragePoint, FeedItem, SideHeadline, StorySummary } from '../../models';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
-import { TopicMarkComponent } from '../../topic-mark/topic-mark.component';
+import { MyNewsBiasComponent } from '../../my-news-bias/my-news-bias.component';
+import { SimilarTopicsComponent } from '../../similar-topics/similar-topics.component';
 import { WelcomeDialogComponent } from '../../welcome-dialog/welcome-dialog.component';
 import {
   FOR_YOU_TOPIC_ID,
-  onboardingDesks,
+  storySubtopic,
   storyTopic,
-  toggleFollowedTopicIds,
   topicLabel,
-  TOPICS,
-  Topic
+  TOPICS
 } from '../../topics';
+import { DailyBriefing, EditionDesk } from './front-page';
 import {
-  FrontBoard,
+  dailyBriefing,
+  edition,
+  eventTime,
   FrontPageView,
-  StorySegment,
-  TopicBlock,
-  frontBoard,
-  railStories,
-  storiesOutsideTopics,
-  storySegments,
-  topicBlocks,
-  visibleStories
+  latest,
+  timestamp,
+  topNewsStories,
+  uneven
 } from './front-page';
 
 @Component({
-    selector: 'app-home',
-    imports: [CommonModule, RouterLink, BiasBarComponent, TopicMarkComponent, WelcomeDialogComponent],
-    templateUrl: './home.component.html',
-    styleUrl: './home.component.css'
+  selector: 'app-home',
+  imports: [CommonModule, RouterLink, BiasBarComponent, WelcomeDialogComponent, MyNewsBiasComponent, SimilarTopicsComponent],
+  templateUrl: './home.component.html',
+  styleUrl: './home.component.css'
 })
 export class HomeComponent implements OnInit, OnDestroy {
   listError: string | null = null;
-
   stories: StorySummary[] = [];
   loadingList = true;
   feedItems: FeedItem[] = [];
@@ -49,23 +46,33 @@ export class HomeComponent implements OnInit, OnDestroy {
   topicId = FOR_YOU_TOPIC_ID;
   subtopicId: string | null = null;
   query = '';
-  railAtStart = true;
-  railAtEnd = true;
-  readonly similarTopics = onboardingDesks();
-  followingId: string | null = null;
-  followError = '';
+  readonly eventTime = eventTime;
+  readonly timestamp = timestamp;
+  readonly uneven = uneven;
   private hiddenImages = new Set<number>();
   private hiddenFeedImages = new Set<string>();
+  private photoEpoch = 0;
+  private cachedPage: ReturnType<typeof edition> | null = null;
+  private cachedPageStories: StorySummary[] | null = null;
+  private cachedPageEpoch = -1;
+  private cachedTopicId = '';
+  private cachedSubtopicId: string | null = null;
+  private cachedQuery: string | null = null;
+  private cachedSaved = '';
+  private cachedLead: StorySummary | undefined;
+  private cachedLeadPage: ReturnType<typeof edition> | null = null;
+  private cachedLeadEpoch = -1;
+  private cachedTopicSections: EditionDesk[] | null = null;
+  private cachedTopicPage: ReturnType<typeof edition> | null = null;
+  private cachedTopicLeadId: number | undefined;
+  private cachedTopicTopicId = '';
+  private cachedTopicSubtopicId: string | null = null;
+  private cachedDifferenceStories: StorySummary[] | null = null;
+  private cachedDifferencePage: ReturnType<typeof edition> | null = null;
+  private cachedDifferenceLeadId: number | undefined;
   private querySub?: Subscription;
-  private railRow?: HTMLElement;
   private readonly welcomeDismissedKey = 'news-rater.welcome-dismissed';
-  private readonly latestLimit = 8;
   private welcomeDismissed = this.readWelcomeDismissed();
-
-  @ViewChild('railRow') set railRowRef(ref: ElementRef<HTMLElement> | undefined) {
-    this.railRow = ref?.nativeElement;
-    this.queueRailMeasure();
-  }
 
   constructor(
     private api: StoryApiService,
@@ -80,7 +87,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       this.topicId = id && TOPICS.some((topic) => topic.id === id) ? id : FOR_YOU_TOPIC_ID;
       this.subtopicId = params.get('subtopic');
       this.query = (params.get('q') ?? '').trim();
-      this.queueRailMeasure();
     });
     this.loadStories();
     this.loadFeed();
@@ -90,23 +96,172 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.querySub?.unsubscribe();
   }
 
-  get visibleStories(): StorySummary[] {
-    return visibleStories(this.stories, this.view);
+  get page() {
+    const saved = this.savedDeskIds().join('\0');
+    if (
+      this.cachedPage &&
+      this.cachedPageStories === this.stories &&
+      this.cachedPageEpoch === this.photoEpoch &&
+      this.cachedTopicId === this.topicId &&
+      this.cachedSubtopicId === this.subtopicId &&
+      this.cachedQuery === this.query &&
+      this.cachedSaved === saved
+    ) {
+      return this.cachedPage;
+    }
+    this.cachedPage = edition(this.stories.filter((story) => !!this.photo(story)), this.view);
+    this.cachedPageStories = this.stories;
+    this.cachedPageEpoch = this.photoEpoch;
+    this.cachedTopicId = this.topicId;
+    this.cachedSubtopicId = this.subtopicId;
+    this.cachedQuery = this.query;
+    this.cachedSaved = saved;
+    this.cachedLeadPage = null;
+    this.cachedTopicPage = null;
+    this.cachedDifferencePage = null;
+    return this.cachedPage;
   }
 
-  get activeTopicLabel(): string {
-    return topicLabel(this.topicId, this.subtopicId);
+  get lead(): StorySummary | undefined {
+    const page = this.page;
+    if (this.cachedLeadPage === page && this.cachedLeadEpoch === this.photoEpoch) {
+      return this.cachedLead;
+    }
+    this.cachedLead = page.all[0];
+    this.cachedLeadPage = page;
+    this.cachedLeadEpoch = this.photoEpoch;
+    this.cachedTopicPage = null;
+    this.cachedDifferencePage = null;
+    return this.cachedLead;
+  }
+
+  get topicSections(): EditionDesk[] {
+    const page = this.page;
+    const leadId = this.lead?.id;
+    if (
+      this.cachedTopicSections &&
+      this.cachedTopicPage === page &&
+      this.cachedTopicLeadId === leadId &&
+      this.cachedTopicTopicId === this.topicId &&
+      this.cachedTopicSubtopicId === this.subtopicId
+    ) {
+      return this.cachedTopicSections;
+    }
+    const held = new Set(page.differences.map((story) => story.id));
+    const listed = new Set(this.briefing ? this.topNewsStories.map((story) => story.id) : leadId != null ? [leadId] : []);
+    const desks = new Map<string, EditionDesk>();
+    for (const story of page.all) {
+      if (listed.has(story.id) || held.has(story.id)) {
+        continue;
+      }
+      const broad = this.topicId === FOR_YOU_TOPIC_ID;
+      const desk = broad
+        ? storyTopic(story.title)
+        : !this.subtopicId
+          ? storySubtopic(story.title, this.topicId)
+          : null;
+      const id = desk?.id ?? 'other';
+      if (!desks.has(id)) {
+        desks.set(id, {
+          label: desk?.label ?? 'More stories',
+          query: !desk ? null : broad ? { topic: id } : { topic: this.topicId, subtopic: id },
+          stories: [],
+        });
+      }
+      desks.get(id)!.stories.push(story);
+    }
+    this.cachedTopicSections = [...desks.values()].sort((left, right) =>
+      Number(left.label === 'More stories') - Number(right.label === 'More stories')
+    );
+    this.cachedTopicPage = page;
+    this.cachedTopicLeadId = leadId;
+    this.cachedTopicTopicId = this.topicId;
+    this.cachedTopicSubtopicId = this.subtopicId;
+    return this.cachedTopicSections;
+  }
+
+  /** Lead emphasis first, then edition stories that clear the uneven-coverage gate. */
+  get coverageDifferenceStories(): StorySummary[] {
+    const page = this.page;
+    const lead = this.lead;
+    if (
+      this.cachedDifferenceStories &&
+      this.cachedDifferencePage === page &&
+      this.cachedDifferenceLeadId === lead?.id
+    ) {
+      return this.cachedDifferenceStories;
+    }
+    const rows: StorySummary[] = [];
+    if (lead && (this.emphasisLine(lead) || this.uneven(lead))) {
+      rows.push(lead);
+    }
+    for (const story of page.differences) {
+      if (!rows.some((row) => row.id === story.id)) {
+        rows.push(story);
+      }
+    }
+    this.cachedDifferenceStories = rows;
+    this.cachedDifferencePage = page;
+    this.cachedDifferenceLeadId = lead?.id;
+    return rows;
+  }
+
+  get latestItems(): FeedItem[] {
+    return latest(this.feedItems.filter((item) => this.showFeedImage(item)));
+  }
+
+  /** For you with a pictured lead. Topic and search pages keep the current heading. */
+  get briefing(): DailyBriefing | null {
+    if (this.subject || !this.lead) {
+      return null;
+    }
+    return dailyBriefing(this.page.all);
+  }
+
+  /** Headlines under Daily Briefing, in the same column. Empty when the briefing is off. */
+  get topNewsStories(): StorySummary[] {
+    return this.briefing ? topNewsStories(this.page.all) : [];
+  }
+
+  /** Leading API percent, then the publication count when one exists. */
+  coverageCaption(story: StorySummary): string | null {
+    const dist = story.distribution;
+    const sources = story.reading?.publicationCount || story.articleCount;
+    if (!sources) {
+      return null;
+    }
+    const noun = sources === 1 ? 'source' : 'sources';
+    if (dist.trackedTotal === 0) {
+      return `${sources} ${noun}`;
+    }
+    const sides = [
+      { label: 'Left', pct: dist.leftPct },
+      { label: 'Center', pct: dist.centerPct },
+      { label: 'Right', pct: dist.rightPct },
+    ];
+    let lead = sides[0];
+    for (const side of sides) {
+      if (side.pct > lead.pct) {
+        lead = side;
+      }
+    }
+    return `${lead.pct}% ${lead.label} coverage: ${sources} ${noun}`;
+  }
+
+  get reader() {
+    return this.accounts.account();
+  }
+
+  get subject(): string {
+    const label = this.topicId === FOR_YOU_TOPIC_ID ? '' : topicLabel(this.topicId, this.subtopicId);
+    return [label, this.query ? `“${this.query}”` : ''].filter(Boolean).join(' · ');
   }
 
   get emptyMatchLabel(): string {
     if (this.query && this.topicId !== FOR_YOU_TOPIC_ID) {
-      return `${this.activeTopicLabel} for “${this.query}”`;
+      return `${topicLabel(this.topicId, this.subtopicId)} for “${this.query}”`;
     }
-    return this.query ? `“${this.query}”` : this.activeTopicLabel;
-  }
-
-  get lead(): StorySummary | undefined {
-    return this.visibleStories[0];
+    return this.query ? `“${this.query}”` : topicLabel(this.topicId, this.subtopicId);
   }
 
   /** First visit for a guest, and only when the lead still has a photo that loaded. */
@@ -115,93 +270,49 @@ export class HomeComponent implements OnInit, OnDestroy {
       return false;
     }
     const story = this.lead;
-    return !this.welcomeDismissed && !this.loadingList && !!story && this.showImage(story);
+    return !this.welcomeDismissed && !this.loadingList && !!story && !!this.photo(story);
   }
 
-  /** One story per desk, before the rows under the lead. Omitted when the pool is short. */
-  get todayStories(): StorySummary[] {
-    return this.frontBoard.today;
-  }
-
-  /** The next stories after Today, still above the topic desks. */
-  get underLeadStories(): StorySummary[] {
-    return this.frontBoard.underLead;
-  }
-
-  /** Count of stories on this page, for the line above Today. */
-  get pageStoryLabel(): string {
-    const count = this.visibleStories.length;
-    return `${count} ${count === 1 ? 'story' : 'stories'}`;
-  }
-
-  /** Newest articles from the day, capped so Latest stays a short list. */
-  get latestItems(): FeedItem[] {
-    return this.feedItems.slice(0, this.latestLimit);
-  }
-
-  /** Desk name for a row under the lead. The kicker links to that topic. */
   deskFor(story: StorySummary): { id: string; label: string } | null {
     const topic = storyTopic(story.title);
     return topic ? { id: topic.id, label: topic.label } : null;
   }
 
-  /** Last stories leave the grid and close the page as a sideways row. */
-  get railStories(): StorySummary[] {
-    return railStories(this.storiesOutsideTopics());
+  deskForFeed(item: FeedItem): string | null {
+    const story = this.storyForFeed(item);
+    const topic = storyTopic(story?.title ?? item.headline);
+    return topic?.label ?? null;
   }
 
-  /**
-   * Related stories leave the mixed list. Three or more on one desk become a section.
-   * Inside a desk, the same rule uses its subtopics.
-   */
-  get topicBlocks(): TopicBlock[] {
-    return topicBlocks(this.frontBoard.remainder, this.view);
-  }
-
-  blockQuery(block: TopicBlock): Record<string, string> {
-    return block.subtopicId
-      ? { topic: block.topicId, subtopic: block.subtopicId }
-      : { topic: block.topicId };
-  }
-
-  /**
-   * More stories is a sequence of segments, not one grid.
-   * Spread, then a row of three, then a wide pair. A short tail closes the list.
-   */
-  get storySegments(): StorySegment[] {
-    return storySegments(this.storiesOutsideTopics(), this.railStories);
-  }
-
-  railKicker(story: StorySummary): string {
-    return this.ratedOutletNames(story)[0] ?? 'Briefing';
-  }
-
-  scrollRail(direction: -1 | 1): void {
-    const row = this.railRow;
-    if (!row) {
-      return;
+  similarTopicImages(): Record<string, string> {
+    const images: Record<string, string> = {};
+    const ids = new Set(['business', 'technology', 'economy', 'media']);
+    for (const story of this.stories) {
+      const id = storyTopic(story.title)?.id;
+      const image = id && ids.has(id) ? this.photo(story) : null;
+      if (id && image && !images[id]) {
+        images[id] = image;
+      }
     }
-    const card = row.querySelector<HTMLElement>('.rail-card');
-    const distance = (card?.offsetWidth ?? 240) + 12;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    row.scrollBy({ left: direction * distance, behavior: reduce ? 'auto' : 'smooth' });
-  }
-
-  onRailScroll(): void {
-    const row = this.railRow;
-    if (!row) {
-      return;
+    for (const item of this.feedItems) {
+      const id = storyTopic(item.headline)?.id;
+      if (id && ids.has(id) && !images[id] && this.showFeedImage(item) && item.imageUrl) {
+        images[id] = item.imageUrl;
+      }
     }
-    this.railAtStart = row.scrollLeft <= 1;
-    this.railAtEnd = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+    return images;
   }
 
-  showImage(story: StorySummary): boolean {
-    return !!story.imageUrl && !this.hiddenImages.has(story.id);
+  photo(story: StorySummary): string | null {
+    if (this.hiddenImages.has(story.id)) {
+      return null;
+    }
+    return story.reading?.photo?.imageUrl || story.imageUrl;
   }
 
   hideImage(id: number): void {
     this.hiddenImages.add(id);
+    this.photoEpoch += 1;
   }
 
   showFeedImage(item: FeedItem): boolean {
@@ -210,15 +321,92 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   hideFeedImage(url: string): void {
     this.hiddenFeedImages.add(url);
+    this.feedItems = [...this.feedItems];
+  }
+
+  publicationLabel(story: StorySummary): string | null {
+    const count = story.reading?.publicationCount;
+    if (!count) {
+      return null;
+    }
+    return `${count} ${count === 1 ? 'publication' : 'publications'}`;
+  }
+
+  timeLabel(story: StorySummary): string {
+    const time = eventTime(story);
+    if (timestamp(story.reading?.developmentAt) === time) {
+      return 'Updated';
+    }
+    return timestamp(story.reading?.latestReportAt) === time ? 'Latest report' : 'Briefing';
+  }
+
+  dek(story: StorySummary): { text: string; source: string | null; url: string | null; headlineOnly: boolean } | null {
+    const reading = story.reading;
+    if (reading?.summary && reading.source && reading.url) {
+      return {
+        text: reading.summary,
+        source: reading.source,
+        url: reading.url,
+        headlineOnly: reading.headlineOnly
+      };
+    }
+    if (story.summary && !clusterOverview(story.summary)) {
+      return { text: story.summary, source: null, url: null, headlineOnly: false };
+    }
+    return null;
+  }
+
+  differences(story: StorySummary): CoveragePoint[] | null {
+    const points = story.difference ?? [];
+    return points.length >= 2 ? points : null;
+  }
+
+  headlineSides(story: StorySummary): SideHeadline[] | null {
+    const sides = story.sides ?? [];
+    const titles = new Set(sides.map((side) => side.title.trim().toLowerCase()).filter(Boolean));
+    return sides.length >= 2 && titles.size >= 2 ? sides : null;
+  }
+
+  emphasisLine(story: StorySummary): string | null {
+    const sides = this.headlineSides(story);
+    if (sides) {
+      const count = sides.length;
+      return `${count} ${count === 1 ? 'headline' : 'headlines'} emphasize different parts of the same event.`;
+    }
+    if (this.differences(story)) {
+      return 'The collected ledes emphasize different parts of the same event.';
+    }
+    return null;
+  }
+
+  leanLabel(side: string): string {
+    if (side === 'LEFT') {
+      return 'Lean left';
+    }
+    if (side === 'RIGHT') {
+      return 'Lean right';
+    }
+    if (side === 'CENTER') {
+      return 'Center';
+    }
+    return side;
+  }
+
+  storyForFeed(item: FeedItem): StorySummary | undefined {
+    return item.storyId != null ? this.stories.find((story) => story.id === item.storyId) : undefined;
+  }
+
+  feedPublicationLabel(item: FeedItem): string | null {
+    const story = this.storyForFeed(item);
+    return story ? this.publicationLabel(story) : null;
   }
 
   /**
-   * A published event opens that briefing. A headline still on review stays
-   * in the list. Any other headline is stored through the same create path,
-   * then opened.
+   * A known briefing opens that story. Any other headline is stored through
+   * the same create path, then opened.
    */
   openLatest(item: FeedItem, event: Event): void {
-    if (item.storyId != null || item.awaitingReview) {
+    if (item.storyId != null) {
       return;
     }
     event.preventDefault();
@@ -246,52 +434,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     } catch {
       // Storage can be blocked. The flag still closes it for this view.
     }
-  }
-
-  /** Rated outlets on the bar, e.g. "1 Center · 1 Right". */
-  countLine(story: StorySummary): string | null {
-    const dist = story.distribution;
-    if (!dist || dist.trackedTotal === 0) {
-      return null;
-    }
-    const parts = [
-      dist.left > 0 ? `${dist.left} Left` : null,
-      dist.center > 0 ? `${dist.center} Center` : null,
-      dist.right > 0 ? `${dist.right} Right` : null
-    ].filter((part): part is string => part != null);
-    return parts.length > 0 ? parts.join(' · ') : null;
-  }
-
-  /** Two sourced ledes, or null when the list has none. */
-  differences(story: StorySummary): CoveragePoint[] | null {
-    const points = story.difference ?? [];
-    return points.length >= 2 ? points : null;
-  }
-
-  /** Outlet names for the same rated articles the bar counts. */
-  sourceNames(story: StorySummary): string | null {
-    const names = (story.sources ?? []).map((source) => source.outletName).filter((name) => !!name);
-    return names.length > 0 ? names.join(' · ') : null;
-  }
-
-  /**
-   * Footer for a tile or an untracked lead.
-   * Rated names stay in first-seen order, without repeats, capped at three.
-   * articleCount includes failed fetches. One untracked article stays quiet.
-   */
-  sourceLine(story: StorySummary): string | null {
-    const shown = this.ratedOutletNames(story).slice(0, 3);
-    const count = story.articleCount;
-    if (shown.length === 0) {
-      return count >= 2 ? `${count} sources` : null;
-    }
-    const label = shown.join(', ');
-    return count > shown.length ? `${label} · ${count} sources` : label;
-  }
-
-  unratedLine(story: StorySummary): string | null {
-    const untracked = story.distribution?.untracked ?? 0;
-    return untracked > 0 ? `${untracked} unrated` : null;
   }
 
   loadStories(): void {
@@ -333,16 +475,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
   }
 
-  private storiesOutsideTopics(): StorySummary[] {
-    return storiesOutsideTopics(this.frontBoard.remainder, this.topicBlocks);
-  }
-
-  /** The lead, Today, and the rows under it. See frontBoard in front-page.ts. */
-  private get frontBoard(): FrontBoard {
-    return frontBoard(this.visibleStories, this.view);
-  }
-
-  /** The desk, search, and saved desks the page is showing. */
   private get view(): FrontPageView {
     return {
       topicId: this.topicId,
@@ -355,54 +487,9 @@ export class HomeComponent implements OnInit, OnDestroy {
   private savedDeskIds(): string[] {
     return this.accounts.account()?.topicIds ?? [];
   }
+}
 
-  isFollowed(id: string): boolean {
-    return this.savedDeskIds().includes(id);
-  }
-
-  followLabel(topic: Topic): string {
-    return this.isFollowed(topic.id) ? `Following ${topic.label}` : `Follow ${topic.label}`;
-  }
-
-  follow(topic: Topic): void {
-    if (this.followingId) {
-      return;
-    }
-    const account = this.accounts.account();
-    if (!account) {
-      void this.router.navigate(['/signup']);
-      return;
-    }
-    const topicIds = toggleFollowedTopicIds(account.topicIds, topic.id);
-    this.followingId = topic.id;
-    this.followError = '';
-    this.accounts.onboarding(topicIds).subscribe({
-      next: () => {
-        this.followingId = null;
-      },
-      error: () => {
-        this.followingId = null;
-        this.followError = 'Could not update that desk. Try again.';
-      }
-    });
-  }
-
-  private queueRailMeasure(): void {
-    requestAnimationFrame(() => this.onRailScroll());
-  }
-
-  /** Rated outlet names in order, skipping blanks and repeats. */
-  private ratedOutletNames(story: StorySummary): string[] {
-    const seen = new Set<string>();
-    const names: string[] = [];
-    for (const source of story.sources ?? []) {
-      const name = source.outletName?.trim();
-      if (!name || seen.has(name)) {
-        continue;
-      }
-      seen.add(name);
-      names.push(name);
-    }
-    return names;
-  }
+function clusterOverview(summary: string): boolean {
+  const text = summary.trim();
+  return text.startsWith('Reports on ') || text === 'One report is in.';
 }

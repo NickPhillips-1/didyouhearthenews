@@ -1,25 +1,5 @@
-import { StorySummary } from '../../models';
-import { FOR_YOU_TOPIC_ID, retiredLifeStory, storyMatchesTopic, storySubtopic, storyTopic } from '../../topics';
-
-export type StorySegment =
-  | { id: number; kind: 'spread'; lead: StorySummary; side: StorySummary[] }
-  | { id: number; kind: 'row'; stories: StorySummary[] }
-  | { id: number; kind: 'band'; stories: StorySummary[] };
-
-export type TopicBlock = {
-  id: string;
-  label: string;
-  topicId: string;
-  subtopicId: string | null;
-  storyIds: number[];
-  segments: StorySegment[];
-};
-
-export type FrontBoard = {
-  today: StorySummary[];
-  underLead: StorySummary[];
-  remainder: StorySummary[];
-};
+import { FeedItem, StorySummary } from '../../models';
+import { FOR_YOU_TOPIC_ID, offCatalogStory, storyMatchesTopic, storySubtopic, storyTopic } from '../../topics';
 
 /** What the reader asked for: the desk, the subtopic, the search, and the desks they saved. */
 export interface FrontPageView {
@@ -37,251 +17,198 @@ export const SIGNED_OUT_FRONT_PAGE: FrontPageView = {
   savedDeskIds: [],
 };
 
-const RAIL_SIZE = 6;
-const TODAY_LIMIT = 3;
-const TODAY_MINIMUM = 5;
-const UNDER_LEAD_LIMIT = 2;
-/** Desk bands and More stories stop here so the front page stays a finite scroll. */
-const TOPIC_BLOCK_LIMIT = 3;
-const TOPIC_BLOCK_STORY_LIMIT = 6;
-const MORE_STORIES_LIMIT = 9;
+export interface EditionDesk {
+  label: string;
+  query: Record<string, string> | null;
+  stories: StorySummary[];
+}
 
-/** Stories matching the desk and the search, with saved desks first on For you. */
-export function visibleStories(stories: StorySummary[], view: FrontPageView): StorySummary[] {
-  const q = view.query.toLowerCase();
-  const matched = stories.filter((story) => {
-    if (retiredLifeStory(story.title)) {
-      return false;
-    }
-    if (!storyMatchesTopic(story.title, view.topicId, view.subtopicId)) {
-      return false;
-    }
-    if (!q) {
-      return true;
-    }
-    return story.title.toLowerCase().includes(q) || (story.summary ?? '').toLowerCase().includes(q);
-  });
-  return partitionSavedDesks(matched, view);
+export interface Edition {
+  top: StorySummary[];
+  differences: StorySummary[];
+  desks: EditionDesk[];
+  all: StorySummary[];
+}
+
+/** Today's pictured edition, capped for the Daily Briefing card. */
+export interface DailyBriefing {
+  lead: StorySummary;
+  others: StorySummary[];
+  more: boolean;
+  storyCount: number;
+  articleCount: number;
+  readMinutes: number;
+}
+
+const HOUR = 3600000;
+const TOP_LIMIT = 3;
+const DIFFERENCE_LIMIT = 2;
+const DESK_LIMIT = 6;
+const DESK_STORY_LIMIT = 4;
+const LATEST_LIMIT = 8;
+const BRIEFING_LIMIT = 8;
+const BRIEFING_OTHERS = 3;
+const TOP_NEWS_LIMIT = 5;
+
+export function timestamp(iso: string | null | undefined): number {
+  const time = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(time) && time <= Date.now() ? time : 0;
+}
+
+/** Latest report or editorial change, else the briefing date. Future dates are ignored. */
+export function eventTime(story: StorySummary): number {
+  return Math.max(timestamp(story.reading?.latestReportAt), timestamp(story.reading?.developmentAt))
+    || timestamp(story.createdAt);
 }
 
 /**
- * Lead stays the first visible story. Everything else is ranked once:
- * article count, then tracked total, then the current list order.
- * Saved desks then lead the rows under the lead, still in that rank
- * inside each tier. A story id is used once.
+ * Recency plus reviewed impact and evidence. Bonuses are in hours so an old
+ * story cannot hold the lead indefinitely. Political labels add nothing.
  */
-export function frontBoard(visible: StorySummary[], view: FrontPageView): FrontBoard {
-  const ordered = partitionSavedDesks(rankStories(visible.slice(1)), view);
-  const today: StorySummary[] = [];
-  if (ordered.length >= TODAY_MINIMUM) {
-    const seenTopics = new Set<string>();
-    for (const story of ordered) {
-      if (today.length >= TODAY_LIMIT) {
-        break;
+function rank(story: StorySummary): number {
+  const reading = story.reading;
+  const time = eventTime(story);
+  const recentChange = timestamp(reading?.developmentAt);
+  return time + HOUR * (
+    (reading?.hasImpact ? 12 : 0)
+    + (reading?.hasEvidence ? 8 : 0)
+    + (recentChange && time - recentChange <= 24 * HOUR ? 6 : 0)
+    + (reading?.origin === 'CLUSTERED' && reading.publicationCount >= 2 ? 2 : 0)
+  );
+}
+
+/**
+ * Clustered coverage whose rated groups differ by at least 50 points.
+ * Needs four rated articles from at least three rated publications.
+ */
+export function uneven(story: StorySummary): boolean {
+  const dist = story.distribution;
+  if (story.reading?.origin !== 'CLUSTERED' || dist.trackedTotal < 4 || (story.reading?.ratedPublicationCount ?? 0) < 3) {
+    return false;
+  }
+  const counts = [dist.left, dist.center, dist.right];
+  return 2 * (Math.max(...counts) - Math.min(...counts)) >= dist.trackedTotal;
+}
+
+function titleKey(title: string): string {
+  return title.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function matchesView(story: StorySummary, view: FrontPageView): boolean {
+  if (offCatalogStory(story.title)) {
+    return false;
+  }
+  if (!storyMatchesTopic(story.title, view.topicId, view.subtopicId)) {
+    return false;
+  }
+  const query = view.query.toLowerCase();
+  if (!query) {
+    return true;
+  }
+  return [story.title, story.reading?.summary, story.summary]
+    .some((text) => text?.toLowerCase().includes(query));
+}
+
+/**
+ * Finite edition for the current view. Ranked by latest report or development,
+ * with reviewed impact and evidence bonuses. Saved desks lead on For you.
+ * A title is used once.
+ */
+export function edition(stories: StorySummary[], view: FrontPageView): Edition {
+  const preferSaved = !view.query && view.topicId === FOR_YOU_TOPIC_ID && !view.subtopicId;
+  const ranked = stories
+    .filter((story) => matchesView(story, view))
+    .map((story) => ({
+      story,
+      score: rank(story),
+      time: eventTime(story),
+      saved: preferSaved && view.savedDeskIds.some((id) => storyMatchesTopic(story.title, id)),
+    }))
+    .sort((left, right) =>
+      Number(right.saved) - Number(left.saved)
+      || right.score - left.score
+      || right.time - left.time
+    );
+
+  const seen = new Set<number>();
+  const titles = new Set<string>();
+  const top: StorySummary[] = [];
+  const differences: StorySummary[] = [];
+  const desks = new Map<string, EditionDesk>();
+  const all: StorySummary[] = [];
+
+  for (const { story } of ranked) {
+    const title = titleKey(story.title);
+    if (seen.has(story.id) || titles.has(title)) {
+      continue;
+    }
+    seen.add(story.id);
+    titles.add(title);
+    if (top.length < TOP_LIMIT) {
+      top.push(story);
+    } else if (uneven(story) && differences.length < DIFFERENCE_LIMIT) {
+      differences.push(story);
+    } else {
+      const broad = view.topicId === FOR_YOU_TOPIC_ID;
+      const desk = broad ? storyTopic(story.title) : !view.subtopicId ? storySubtopic(story.title, view.topicId) : null;
+      const id = desk?.id ?? 'other';
+      if (!desks.has(id)) {
+        if (desks.size >= DESK_LIMIT) {
+          continue;
+        }
+        desks.set(id, {
+          label: desk?.label ?? 'More stories',
+          query: !desk ? null : broad ? { topic: id } : { topic: view.topicId, subtopic: id },
+          stories: [],
+        });
       }
-      const topicKey = storyTopic(story.title)?.id ?? '';
-      if (seenTopics.has(topicKey)) {
+      const rows = desks.get(id)!.stories;
+      if (rows.length >= DESK_STORY_LIMIT) {
         continue;
       }
-      seenTopics.add(topicKey);
-      today.push(story);
+      rows.push(story);
     }
+    all.push(story);
   }
-  const todayIds = new Set(today.map((story) => story.id));
-  const afterToday = ordered.filter((story) => !todayIds.has(story.id));
+
+  return { top, differences, desks: [...desks.values()], all };
+}
+
+/**
+ * Ids of the stories the home page shows for a signed-out reader on For you
+ * with no search. Latest is a feed of articles and is not part of it.
+ */
+export function frontPageStoryIds(stories: StorySummary[]): number[] {
+  return edition(stories, SIGNED_OUT_FRONT_PAGE).all.map((story) => story.id);
+}
+
+/** Feed rows in the order the API returned, capped. Held review headlines stay in the list. */
+export function latest(items: FeedItem[]): FeedItem[] {
+  return items.slice(0, LATEST_LIMIT);
+}
+
+/**
+ * Daily Briefing for the current edition. The first pictured story leads.
+ * Other titles stay on the card. Each item still opens that briefing.
+ */
+export function dailyBriefing(stories: StorySummary[]): DailyBriefing | null {
+  const picked = stories.slice(0, BRIEFING_LIMIT);
+  const lead = picked[0];
+  if (!lead) {
+    return null;
+  }
+  const others = picked.slice(1, 1 + BRIEFING_OTHERS);
   return {
-    today,
-    underLead: afterToday.slice(0, UNDER_LEAD_LIMIT),
-    remainder: afterToday.slice(UNDER_LEAD_LIMIT),
+    lead,
+    others,
+    more: picked.length > 1 + others.length,
+    storyCount: picked.length,
+    articleCount: picked.reduce((sum, story) => sum + (story.articleCount || 0), 0),
+    readMinutes: Math.max(1, picked.length),
   };
 }
 
-/**
- * Related stories leave the mixed list. Three or more on one desk become a section.
- * Inside a desk, the same rule uses its subtopics.
- */
-export function topicBlocks(remainder: StorySummary[], view: FrontPageView): TopicBlock[] {
-  if (view.subtopicId) {
-    return [];
-  }
-  const stories = remainder;
-  const narrowed = view.topicId !== FOR_YOU_TOPIC_ID;
-  const buckets = new Map<string, TopicBlock & { firstIndex: number; stories: StorySummary[] }>();
-  stories.forEach((story, index) => {
-    const match = narrowed ? storySubtopic(story.title, view.topicId) : storyTopic(story.title);
-    if (!match) {
-      return;
-    }
-    const id = narrowed ? `${view.topicId}:${match.id}` : match.id;
-    let bucket = buckets.get(id);
-    if (!bucket) {
-      bucket = {
-        id,
-        label: match.label,
-        topicId: narrowed ? view.topicId : match.id,
-        subtopicId: narrowed ? match.id : null,
-        storyIds: [],
-        segments: [],
-        stories: [],
-        firstIndex: index
-      };
-      buckets.set(id, bucket);
-    }
-    bucket.stories.push(story);
-    bucket.storyIds.push(story.id);
-  });
-  return [...buckets.values()]
-    .filter((bucket) => bucket.stories.length >= 3)
-    .filter((bucket) => !(narrowed && bucket.stories.length === stories.length && buckets.size === 1))
-    .sort((a, b) => a.firstIndex - b.firstIndex)
-    .slice(0, TOPIC_BLOCK_LIMIT)
-    .map((bucket) => {
-      const shown = bucket.stories.slice(0, TOPIC_BLOCK_STORY_LIMIT);
-      return {
-        id: bucket.id,
-        label: bucket.label,
-        topicId: bucket.topicId,
-        subtopicId: bucket.subtopicId,
-        storyIds: shown.map((story) => story.id),
-        segments: segmentsFor(shown)
-      };
-    });
-}
-
-export function storiesOutsideTopics(remainder: StorySummary[], blocks: TopicBlock[]): StorySummary[] {
-  const grouped = new Set(blocks.flatMap((block) => block.storyIds));
-  return remainder.filter((story) => !grouped.has(story.id));
-}
-
-/** Last stories leave the grid and close the page as a sideways row. */
-export function railStories(outside: StorySummary[]): StorySummary[] {
-  if (outside.length <= 10) {
-    return [];
-  }
-  return outside.slice(-RAIL_SIZE);
-}
-
-/**
- * More stories is a sequence of segments, not one grid.
- * Spread, then a row of three, then a wide pair. A short tail closes the list.
- */
-export function storySegments(outside: StorySummary[], rail: StorySummary[]): StorySegment[] {
-  const railIds = new Set(rail.map((story) => story.id));
-  const stories = outside
-    .filter((story) => !railIds.has(story.id))
-    .slice(0, MORE_STORIES_LIMIT);
-  return segmentsFor(stories);
-}
-
-export function segmentsFor(stories: StorySummary[]): StorySegment[] {
-  const segments: StorySegment[] = [];
-  let index = 0;
-  let pattern = 0;
-  while (index < stories.length) {
-    const remaining = stories.length - index;
-    if (remaining < 3) {
-      segments.push({
-        id: stories[index].id,
-        kind: remaining === 1 ? 'band' : 'row',
-        stories: stories.slice(index)
-      });
-      break;
-    }
-    const step = pattern % 3;
-    if (step === 0) {
-      segments.push({
-        id: stories[index].id,
-        kind: 'spread',
-        lead: stories[index],
-        side: [stories[index + 1], stories[index + 2]]
-      });
-      index += 3;
-    } else if (step === 1) {
-      segments.push({
-        id: stories[index].id,
-        kind: 'row',
-        stories: stories.slice(index, index + 3)
-      });
-      index += 3;
-    } else {
-      segments.push({
-        id: stories[index].id,
-        kind: 'band',
-        stories: stories.slice(index, index + 2)
-      });
-      index += 2;
-    }
-    pattern += 1;
-  }
-  return segments;
-}
-
-/**
- * Ids of the stories the home page shows for a signed-out reader on For you with no search: the lead,
- * Today, the rows under the lead, the desk bands, More stories, and Keep reading. Latest is a feed of
- * articles and is not part of it.
- */
-export function frontPageStoryIds(stories: StorySummary[]): number[] {
-  const view = SIGNED_OUT_FRONT_PAGE;
-  const visible = visibleStories(stories, view);
-  if (visible.length === 0) {
-    return [];
-  }
-  const board = frontBoard(visible, view);
-  const blocks = topicBlocks(board.remainder, view);
-  const outside = storiesOutsideTopics(board.remainder, blocks);
-  const rail = railStories(outside);
-  const more = storySegments(outside, rail).flatMap((segment) =>
-    segment.kind === 'spread' ? [segment.lead, ...segment.side] : segment.stories,
-  );
-  const ids = [
-    visible[0].id,
-    ...board.underLead.map((story) => story.id),
-    ...board.today.map((story) => story.id),
-    ...blocks.flatMap((block) => block.storyIds),
-    ...more.map((story) => story.id),
-    ...rail.map((story) => story.id),
-  ];
-  return [...new Set(ids)];
-}
-
-/** For you, with saved desks and no search: matching stories keep their order and come first. */
-function partitionSavedDesks(stories: StorySummary[], view: FrontPageView): StorySummary[] {
-  if (!prefersSavedDesks(view)) {
-    return stories;
-  }
-  const lead: StorySummary[] = [];
-  const rest: StorySummary[] = [];
-  for (const story of stories) {
-    if (view.savedDeskIds.some((id) => storyMatchesTopic(story.title, id))) {
-      lead.push(story);
-    } else {
-      rest.push(story);
-    }
-  }
-  return lead.concat(rest);
-}
-
-function prefersSavedDesks(view: FrontPageView): boolean {
-  return view.topicId === FOR_YOU_TOPIC_ID
-    && !view.subtopicId
-    && !view.query
-    && view.savedDeskIds.length > 0;
-}
-
-function rankStories(stories: StorySummary[]): StorySummary[] {
-  return stories
-    .map((story, index) => ({ story, index }))
-    .sort((left, right) => {
-      const byCount = right.story.articleCount - left.story.articleCount;
-      if (byCount !== 0) {
-        return byCount;
-      }
-      const byTracked = right.story.distribution.trackedTotal - left.story.distribution.trackedTotal;
-      if (byTracked !== 0) {
-        return byTracked;
-      }
-      return left.index - right.index;
-    })
-    .map((entry) => entry.story);
+/** Top News Stories under Daily Briefing. Same pictured edition order, capped. */
+export function topNewsStories(stories: StorySummary[]): StorySummary[] {
+  return stories.slice(0, TOP_NEWS_LIMIT);
 }

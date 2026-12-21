@@ -25,6 +25,8 @@ From `backend/`:
 mvn spring-boot:run
 ```
 
+Local Docker uses `spring.profiles.active=local`, which loads the technology, economy, business, music, and media ingest catalog from `application-local.properties`. The default file keeps the source list empty.
+
 - Port **8080** (`src/main/resources/application.properties`).
 - H2 file DB: `jdbc:h2:file:./data/newsrater` (relative to `backend/`). `backend/data/` is gitignored. Do not commit `*.mv.db` or lock files.
 - Flyway owns the schema. `spring.jpa.hibernate.ddl-auto=validate`, `open-in-view=false`. `spring.flyway.baseline-on-migrate=true` and `baseline-version=0`. V1 copies a legacy `OUTLETS` / `STORIES` / `ARTICLES` file into the PUBLIC star.
@@ -50,7 +52,7 @@ Constructor injection. No field `@Autowired`.
 
 ## API
 
-`FeedController` serves `GET /api/feed`. `storyId` is the published clustered briefing when this headline is an approved member of that event. `awaitingReview` is true, and `storyId` is null, while the headline is still on the review queue. Otherwise `storyId` is the briefing whose title is the headline and whose articles include the URL.
+`FeedController` serves `GET /api/feed`. `storyId` is the published clustered briefing when this headline is an approved member of that event. A headline still on the review queue does not open the candidate event. Otherwise `storyId` is the briefing whose title is the headline and whose articles include the URL.
 
 `OfficeController` serves `GET /api/office`. `OfficeRosterDto` is `syncedAt`, `holders`, `chambers`. A holder is `id`, `body`, `office`, `name`, `party`, `state`, `district`, `since`, `imageUrl`. `party` is the official roster label, or null. It is not an outlet lean and it is not a caucus. A chamber is `body`, `votingSeats`, `seatedVoting`, `vacant`, `nonVoting`, `complete`, `majorityParty`, `majorityThreshold`, `parties`, `nonVotingParties`. `majorityParty` is null unless that chamber is complete and one party reaches the threshold. `vacant` is zero unless the chamber is complete. `OfficeService` reads schema `office`. The scheduler polls while `news-rater.flags.office` is on. A failed fetch or a short page leaves the last good rows. `news-rater.flags.office-seed` inserts the checked-in roster when the table is empty. House and Senate refresh needs `news-rater.congress.api-key`. Empty skips Congress.
 
@@ -61,6 +63,7 @@ Constructor injection. No field `@Autowired`.
 | `POST` | `/api/stories` | `201` + `StoryDto`. Body: `CreateStoryRequest` (`title` optional, `urls` required). |
 | `GET` | `/api/stories` | `StorySummaryDto` list, newest first. |
 | `GET` | `/api/stories/index` | `StorySearchHitDto` list, newest first. Stored photo and rated outlet names. No page fetch and no coverage curve. |
+| `POST` | `/api/stories/distribution` | `BiasDistributionDto` for the opened story ids in `StoryIdsRequest`. Unknown and hidden ids are skipped. |
 | `GET` | `/api/stories/{id}` | `StoryDto`, or `404`. |
 
 `IllegalArgumentException` from `StoryService.create` becomes `400`.
@@ -92,9 +95,9 @@ Counts keep the article states apart: a published article is a `PUBLIC.fact_arti
 
 ### Response shapes
 
-`StoryDto`: `id`, `title`, `summary`, `origin` (`MANUAL` or `CLUSTERED`), `createdAt`, `distribution`, `articles`.
+`StoryDto`: `id`, `title`, `summary`, `origin` (`MANUAL` or `CLUSTERED`), `createdAt`, `distribution`, `articles`, `notes`.
 
-`StorySummaryDto`: `id`, `title`, `createdAt`, `articleCount`, `distribution`, `imageUrl` (lead image from the first OK article that has one), `summary` (one sentence from fetched reporting, or null), `difference`, `sources`, `sides`.
+`StorySummaryDto`: `id`, `title`, `createdAt`, `articleCount` (public article total), `distribution`, `imageUrl` (lead image from the first OK article that has one), `summary` (one sentence from fetched reporting, or null), `difference`, `sources`, `sides`, `reading` (publication counts and attributed reading).
 
 `StorySearchHitDto`: `id`, `title`, `createdAt`, `articleCount`, `imageUrl` (the same stored-photo rule, never a live fetch), `summary` (cluster overview, or the fetched lede for a manual briefing), `outletNames` (rated outlet names, untracked domains omitted). Empty `CLUSTERED` stories are left out.
 
@@ -104,7 +107,7 @@ Counts keep the article states apart: a published article is a `PUBLIC.fact_arti
 
 `SideHeadlineDto`: `side` (`LEFT`, `CENTER`, or `RIGHT`), `outletName`, `title`. One headline per side: the first fetched-ok article with a title. Lean Left counts as Left, Lean Right as Right. Untracked and failed fetches are omitted.
 
-`ArticleDto`: `id`, `url`, `domain`, `title`, `excerpt`, `imageUrl`, `publishedAt`, `outletName`, `bias` (enum name), `biasLabel`, `fetchStatus` (`OK` or `FAILED`), `fetchError`.
+`ArticleDto`: `id`, `url`, `domain`, `title`, `excerpt`, `imageUrl`, `publishedAt`, `outletName`, `bias` (enum name), `biasLabel`, `displayBias`, `fetchStatus` (`OK` or `FAILED`), `fetchError`.
 
 `BiasDistributionDto`: counts `left`, `center`, `right`, `untracked`, `trackedTotal`, and integer percents `leftPct`, `centerPct`, `rightPct`. Percents are of **tracked** articles only. `untracked` is excluded from the percentage base.
 

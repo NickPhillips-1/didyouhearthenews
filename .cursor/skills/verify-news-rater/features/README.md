@@ -27,13 +27,16 @@ Read this index, then the feature file. The harness is `scripts/control-news-rat
 ## Features
 
 - [Home list](home-list.md) covers empty, load error, and a populated front page.
+- [My News Bias](my-news-bias.md) covers the landing card and the reading list.
+- [Similar News Topics](similar-topics.md) covers the landing list of Business, Technology, Economy, and Media.
+- [Reader edition](reader-edition.md) covers the empty home, then the lead headline before the photo, publication count, Latest photo, numbered sources, and coverage after the briefing.
 - [Daily feed](daily-feed.md) covers Latest with no articles in the last day, and a populated list when ingest rows exist.
 - [Topic filter](topic-filter.md) covers `?topic=` and subtopics.
-- [Story detail](story-detail.md) covers the story page and the article track.
+- [Story detail](story-detail.md) covers the story page, numbered sources, and coverage after the briefing.
 - [Bias distribution](bias-distribution.md) covers percents of tracked outlets only.
 - [Create story API](create-story-api.md) covers `POST /api/stories`. There is no UI for it.
 - [Welcome dialog](welcome-dialog.md) covers the first-visit dialog when the lead story has a photo.
-- [Rating system](rating-system.md) covers the methodology page and the footer link to it.
+- [Rating system](rating-system.md) covers the methodology page.
 - [Cluster review](cluster-review.md) covers the empty Needs review page for an administrator.
 - [Cluster watch](cluster-watch.md) covers Stories, System health, and Algorithm performance for an administrator. The old clustering address opens Stories.
 - [Management](management.md) covers the empty Management pages: `management-overview`, `management-nav`, `management-live`, `management-stories`, `management-needs-review`, `management-coverage`, `management-news-sources`, `management-performance`, `management-health`, and `management-activity`.

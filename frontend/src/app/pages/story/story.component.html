@@ -1,130 +1,277 @@
 <div class="story-page">
-  <a class="back" routerLink="/">All stories</a>
+  @if (story && view) {
+    <div class="page-top">
+      <a routerLink="/" class="back-link">All stories</a>
+      @if (publishedAgo || updatedAgo) {
+        <p class="story-when">
+          @if (publishedAgo) {
+            <span>Published <time [attr.datetime]="publishedAt">{{ publishedAgo }}</time></span>
+          }
+          @if (publishedAgo && updatedAgo) {
+            <span aria-hidden="true">•</span>
+          }
+          @if (updatedAgo) {
+            <span>Updated <time [attr.datetime]="updatedAt">{{ updatedAgo }}</time></span>
+          }
+        </p>
+      }
+      <button
+        type="button"
+        class="method-toggle"
+        [attr.aria-expanded]="methodOpen"
+        aria-controls="story-method"
+        (click)="methodOpen = !methodOpen"
+      >How we analyzed this story</button>
+    </div>
+  }
+
+  @if (methodOpen && story && view) {
+    <div class="method-panel" id="story-method">
+      @if (story.origin === 'CLUSTERED') {
+        <p>Software grouped headlines using shared names, places, actions, and timing. Only approved items from eligible sources appear.</p>
+      } @else {
+        <p>These links were grouped from the submitted reports. Identical URLs are removed.</p>
+      }
+      <p>Publication counts use distinct names. Percentages count rated articles. Untracked articles stay outside that total.
+        Reviewed notes supply attributed paraphrases. Without those notes, the comparison quotes headlines or excerpts.</p>
+      <a [href]="view.issue" target="_blank" rel="noopener noreferrer">Report an error</a>
+    </div>
+  }
 
   @if (loading) {
-    <p class="muted">Loading…</p>
+    <p class="muted" role="status">Loading…</p>
   } @else if (error) {
     <p class="error" role="alert">{{ error }}</p>
-  } @else if (story) {
-    <div class="briefing">
-      <article class="overview">
-        <p class="eyebrow">{{ sourceCount(story.articles.length) }}</p>
-        <h1 id="story-title">{{ story.title }}</h1>
-        <div class="headline-lean">
-          <app-bias-bar [distribution]="story.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
-        </div>
-
-        <div class="side-toggle" role="radiogroup" aria-label="Coverage overview" (keydown)="onOverviewKey($event)">
-          @for (side of overviewSides; track side.id) {
-            <button
-              type="button"
-              role="radio"
-              [id]="'overview-' + side.id"
-              [attr.data-side]="side.id"
-              [class.is-selected]="overviewSide === side.id"
-              [class.is-empty]="!sideHasCoverage(side.id)"
-              [attr.aria-checked]="overviewSide === side.id"
-              (click)="setOverviewSide(side.id)"
-            >
-              {{ side.label }}
-            </button>
-          }
-        </div>
-
-        @if (briefing().length > 0) {
-          <div class="lede">
-            @for (line of briefing(); track line.id) {
-              <p class="sentence" [class.is-current]="line.id === selectedArticleId">
-                <span>{{ line.text }}</span>
-                <a class="chip" [href]="line.url" target="_blank" rel="noopener" [attr.data-bias]="line.bias">
-                  <span class="pip" aria-hidden="true"></span>
-                  {{ line.outlet }}
-                </a>
-              </p>
-            }
-          </div>
-        } @else {
-          <p class="muted">{{ emptyOverview() }}</p>
-        }
-      </article>
-
-      <aside class="rail" aria-label="Coverage">
-        @if (coverage; as details) {
-          <section class="coverage-details" aria-labelledby="coverage-details-title">
-            <h2 id="coverage-details-title">Coverage Details</h2>
-            <dl>
-              <div>
-                <dt>Total News Sources</dt>
-                <dd>{{ details.total }}</dd>
-              </div>
-              <div>
-                <dt>Leaning Left</dt>
-                <dd>{{ details.left }}</dd>
-              </div>
-              <div>
-                <dt>Leaning Right</dt>
-                <dd>{{ details.right }}</dd>
-              </div>
-              <div>
-                <dt>Center</dt>
-                <dd>{{ details.center }}</dd>
-              </div>
-              @if (details.untracked > 0) {
-                <div>
-                  <dt>Untracked</dt>
-                  <dd>{{ details.untracked }}</dd>
-                </div>
+  } @else if (story && view) {
+    <article aria-labelledby="story-title">
+      <div class="masthead">
+        <header>
+          <p class="kicker">Story briefing</p>
+          <h1 id="story-title">{{ story.title }}</h1>
+          @if (storyDek; as dek) {
+            <p class="dek">
+              {{ dek.text }}
+              @if (dek.source && dek.url) {
+                <a [href]="dek.url">{{ dek.source }}</a>
               }
-              <div>
-                <dt>Last Updated</dt>
-                <dd>{{ details.updated }}</dd>
-              </div>
-              <div>
-                <dt>Bias Distribution</dt>
-                <dd>{{ details.bias }}</dd>
-              </div>
-            </dl>
-          </section>
-        }
-
-        <app-bias-distribution
-          [articles]="articles"
-          [distribution]="story.distribution"
-        ></app-bias-distribution>
-
-        @if (related.length > 0) {
-          <section class="block" aria-labelledby="more-like-this">
-            <h2 id="more-like-this">More stories like this</h2>
-            <ul class="more-like">
-              @for (item of related; track item.id) {
-                <li>
-                  <a class="more-link" [routerLink]="['/stories', item.id]">
-                    <span class="more-copy">
-                      <span class="more-title">{{ item.title }}</span>
-                      <span class="more-meta">{{ sourceCount(item.articleCount) }}</span>
-                    </span>
-                    @if (showRelatedImage(item)) {
-                      <img [src]="item.imageUrl" alt="" (error)="hideRelatedImage(item.id)" />
-                    }
-                  </a>
-                </li>
+            </p>
+          }
+          @if (storyPhoto; as photo) {
+            <figure class="story-photo">
+              <img [src]="photo.imageUrl" [alt]="photo.alt" (error)="hideStoryPhoto()" />
+              @if (photo.source) {
+                <figcaption>
+                  Image from
+                  @if (photo.url) {
+                    <a [href]="photo.url">{{ photo.source }}</a>
+                  } @else {
+                    {{ photo.source }}
+                  }
+                </figcaption>
+              }
+            </figure>
+          }
+          @if (briefingPoints.length > 0) {
+            <ul class="briefing-points">
+              @for (point of briefingPoints; track point.id) {
+                <li>{{ point.text }}</li>
               }
             </ul>
-          </section>
+          }
+        </header>
+
+        @if (breakdown; as details) {
+          <div class="coverage-stack">
+            <div class="share-row" aria-label="Share this story">
+              <a class="share-btn" [href]="shareHref('facebook')" aria-label="Share on Facebook" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M9.2 13.5V8.7h1.6l.3-1.9H9.2V5.6c0-.5.2-.9 1-.9h.9V3.1C10.8 3 10.2 3 9.5 3 8 3 7 3.9 7 5.5v1.3H5.5v1.9H7v4.8h2.2z"/></svg>
+              </a>
+              <a class="share-btn" [href]="shareHref('x')" aria-label="Share on X" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M12.6 2.5h1.7L10.6 7l4.1 6.5h-3.3L8.7 9.4 5.6 13.5H3.9l3.9-4.8L3.8 2.5H7l2.3 3.6 3.3-3.6zm-.6 9.9h.9L5.9 3.5H4.9l7.1 8.9z"/></svg>
+              </a>
+              <a class="share-btn" [href]="shareHref('linkedin')" aria-label="Share on LinkedIn" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.2 6.2H2.4V13h1.8V6.2zM3.3 3A1.1 1.1 0 1 0 3.3 5.1 1.1 1.1 0 0 0 3.3 3zM13.6 8.7c0-2-1.1-3-2.6-3-1.2 0-1.7.6-2 1.1V6.2H7.2c0 .5 0 6.8 0 6.8H9V9.4c0-.2 0-.4.1-.6.2-.4.6-.8 1.2-.8.9 0 1.2.6 1.2 1.6V13h1.8V8.7z"/></svg>
+              </a>
+              <a class="share-btn" [href]="shareHref('reddit')" aria-label="Share on Reddit" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13.4 7.3c.5 0 .9.4.9.9 0 .4-.2.7-.5.8.1.3.1.6.1.9 0 2.1-2.4 3.8-5.4 3.8S3.1 12 3.1 9.9c0-.3 0-.6.1-.9-.3-.1-.5-.4-.5-.8 0-.5.4-.9.9-.9.3 0 .6.1.8.4.8-.5 1.8-.9 3-.9l.6-2.5 1.9.4c.1-.4.5-.7.9-.7.5 0 .9.4.9.9s-.4.9-.9.9c-.4 0-.7-.2-.8-.5l-1.5-.3-.5 2.1c1.1.1 2.1.4 2.8.9.2-.2.5-.4.8-.4zM6.2 9.4c-.4 0-.7.3-.7.7s.3.7.7.7.7-.3.7-.7-.3-.7-.7-.7zM6.4 11.4c.4.4 1 .6 1.6.6s1.2-.2 1.6-.6"/></svg>
+              </a>
+              <a class="share-btn" [href]="shareHref('email')" aria-label="Share by email">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2.5 4h11c.6 0 1 .4 1 1v6c0 .6-.4 1-1 1h-11c-.6 0-1-.4-1-1V5c0-.6.4-1 1-1zm0 1.2 5.5 3.4 5.5-3.4H2.5zm11 5.6V6.4L8.3 9.6a.6.6 0 0 1-.6 0L2.5 6.4v4.4h11z"/></svg>
+              </a>
+              <button type="button" class="share-btn" [attr.aria-label]="copied ? 'Link copied' : 'Copy link'" (click)="copyLink()">
+                @if (copied) {
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                } @else {
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M6 4.5 3.5 8 6 11.5M10 4.5 12.5 8 10 11.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                }
+              </button>
+            </div>
+            <aside class="coverage-details" aria-label="Coverage breakdown">
+              <h2>Coverage breakdown</h2>
+              @if (details.publicationLabel) {
+                <p class="coverage-count">{{ details.publicationLabel }}</p>
+              }
+              <app-bias-bar [distribution]="details.distribution" [compact]="true"></app-bias-bar>
+              @if (details.rated > 0) {
+                <dl>
+                  <div>
+                    <dt>Left</dt>
+                    <dd>{{ details.left }} · {{ details.leftPct }}%</dd>
+                  </div>
+                  <div>
+                    <dt>Center</dt>
+                    <dd>{{ details.center }} · {{ details.centerPct }}%</dd>
+                  </div>
+                  <div>
+                    <dt>Right</dt>
+                    <dd>{{ details.right }} · {{ details.rightPct }}%</dd>
+                  </div>
+                  <div>
+                    <dt>Rated articles</dt>
+                    <dd>{{ details.rated }}</dd>
+                  </div>
+                  @if (details.untracked > 0) {
+                    <div>
+                      <dt>Untracked</dt>
+                      <dd>{{ details.untracked }}</dd>
+                    </div>
+                  }
+                </dl>
+              } @else {
+                <p>No rated articles are available for a percentage breakdown.</p>
+                @if (details.untracked > 0) {
+                  <p class="coverage-count">Untracked {{ details.untracked }}</p>
+                }
+              }
+            </aside>
+          </div>
         }
-      </aside>
-    </div>
+      </div>
 
-    @if (articles.length > 0) {
-      <section class="magazine" aria-label="Sources">
-        <p class="sr-only" aria-live="polite">{{ liveMessage }}</p>
-
-        <app-story-article-track
-          [articles]="articles"
-          [selectedId]="selectedArticleId"
-          (selectedChange)="selectArticle($event)"
-        ></app-story-article-track>
+      <section class="coverage-compare" id="coverage" tabindex="-1" aria-labelledby="how-covered">
+        <h2 id="how-covered">How it’s being covered</h2>
+        <div class="lean-tools">
+          <div class="lean-switch" role="radiogroup" aria-label="Coverage by leaning">
+            @for (tab of leanTabs; track tab.id) {
+              <button
+                type="button"
+                role="radio"
+                [attr.data-side]="tab.id"
+                [class.is-selected]="coverageFilter === tab.id"
+                [attr.aria-checked]="coverageFilter === tab.id"
+                (click)="setLean(tab.id)"
+              >{{ tab.label }}</button>
+            }
+          </div>
+        </div>
+        @if (filteredCoverage.length > 0) {
+          <ul class="coverage-rows">
+            @for (row of filteredCoverage; track row.article.id) {
+              <li>
+                <span class="differs-outlet">{{ row.article.outletName }}</span>
+                <span>{{ row.text || row.article.title }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">No collected reports in this group.</p>
+        }
       </section>
-    }
+
+      @if (numberedSources.length > 0) {
+        <section class="source-index" aria-labelledby="sources-evidence">
+          <h2 id="sources-evidence">Sources and evidence</h2>
+          <ol>
+            @for (row of numberedSources; track row.article.id + row.article.url) {
+              <li>
+                @if (row.primary) {
+                  <span class="label">Primary record</span>
+                }
+                <a [href]="row.article.url" target="_blank" rel="noopener">{{ row.article.outletName }}</a>
+                <span>{{ row.article.title || row.article.url }}</span>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+
+      @if (story.articles.length > 0) {
+        <section id="evidence" tabindex="-1" aria-label="Sources">
+          <app-story-article-track
+            [articles]="story.articles"
+            [selectedId]="selectedArticleId"
+            (selectedChange)="selectArticle($event)"
+          ></app-story-article-track>
+        </section>
+      }
+
+      @if (view.context.length > 0) {
+        <section>
+          <h2>Background</h2>
+          @for (note of view.context; track $index) {
+            <ng-container *ngTemplateOutlet="noteBlock; context: { $implicit: note }" />
+          }
+        </section>
+      }
+
+      @if (view.facts.length > 0) {
+        <section>
+          <h2>What the reports say</h2>
+          @for (note of view.facts; track $index) {
+            <ng-container *ngTemplateOutlet="noteBlock; context: { $implicit: note }" />
+          }
+        </section>
+      }
+
+      @if (view.changes.length > 0) {
+        <section id="updates" tabindex="-1">
+          <h2>Corrections and updates</h2>
+          @for (note of view.changes; track $index) {
+            <ng-container *ngTemplateOutlet="noteBlock; context: { $implicit: note }" />
+          }
+        </section>
+      }
+
+      @if (related.length > 0) {
+        <section class="related" aria-labelledby="more-like-this">
+          <h2 id="more-like-this">More stories like this</h2>
+          <ul>
+            @for (item of related; track item.id) {
+              <li>
+                <a [routerLink]="['/stories', item.id]">
+                  <span class="related-copy">
+                    @if (relatedWhen(item); as when) {
+                      <span class="related-meta">{{ when }}</span>
+                    }
+                    <span class="related-title">{{ item.title }}</span>
+                    @if (relatedPublicationLabel(item); as publications) {
+                      <span class="related-meta">{{ publications }}</span>
+                    }
+                    <app-bias-bar [distribution]="item.distribution" [compact]="true" />
+                  </span>
+                  @if (showRelatedImage(item)) {
+                    <img [src]="item.imageUrl" alt="" (error)="hideRelatedImage(item.id)" />
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </article>
+
+    <ng-template #noteBlock let-note>
+      <p>
+        <strong class="label">{{ view.label(note) }}</strong>
+        {{ note.text }} <a class="cite" [href]="note.url">{{ note.source }}</a>
+        @if (note.at) {
+          <time class="cite" [attr.datetime]="note.at">{{ note.at | date:'MMM d, y, h:mm a' }}</time>
+        }
+      </p>
+    </ng-template>
   }
 </div>

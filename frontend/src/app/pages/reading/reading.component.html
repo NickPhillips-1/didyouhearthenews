@@ -1,0 +1,21 @@
+<section class="reading" aria-labelledby="reading-title">
+  <h1 id="reading-title">What you're reading</h1>
+  @if (settled && !reader) {
+    <p class="muted" role="status">Log in to track the stories you open. <a routerLink="/login">Log in</a></p>
+  } @else if (loading) {
+    <p class="muted" role="status">Loading…</p>
+  } @else if (error) {
+    <p class="error" role="alert">{{ error }}</p>
+  } @else if (stories.length === 0) {
+    <p class="muted" role="status">Open a story from the front page. It will show up here.</p>
+  } @else {
+    <ul>
+      @for (story of stories; track story.id) {
+        <li>
+          <a [routerLink]="['/stories', story.id]">{{ story.title }}</a>
+          <app-bias-bar [distribution]="story.distribution" [compact]="true"></app-bias-bar>
+        </li>
+      }
+    </ul>
+  }
+</section>

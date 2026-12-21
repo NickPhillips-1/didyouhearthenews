@@ -4,25 +4,26 @@ Left, Center, and Right percents come from the API. Untracked outlets are counte
 
 ## Sub-features
 
-- `bias-strip`: labelled Left, Center, and Right percents on the tracked home lead and on the story page. Other home tiles do not show those labels.
-- `bias-empty`: when tracked total is 0, the compact bar is still present: an empty track and "Untracked · N articles". The labelled strip is omitted. A tile does not print "No tracked sources" or "unrated".
-- `bias-untracked`: untracked outlets stay out of the percent. The compact line names that count. Percents still sum from tracked only.
+- `bias-strip`: the story Coverage breakdown lists Left, Center, and Right counts with the API percents. The home lead keeps a compact bar with no labelled strip.
+- `bias-empty`: when tracked total is 0, the compact bar is still present on the home lead and on Latest. Latest does not print a visible article line. The labelled strip is omitted. A tile does not print "No tracked sources" or "unrated". The story page says "No rated articles are available for a percentage breakdown."
+- `bias-untracked`: untracked outlets stay out of the percent. The story coverage card names that count. Percents still sum from tracked only.
 
 ## How to get to it (user POV)
 
-- Home: the tracked lead shows the labelled strip. Every story tile shows the compact bar. When nothing is tracked, the bar is an empty track and the line says Untracked, with no percent labels and no "No tracked sources".
-- Story page: the coverage region and the overview radios Left, Center, and Right.
+- Home: the lead shows a compact bar under the publication line. Latest rows show the compact bar and no visible article line. When nothing is tracked, the compact bar stays, with no percent labels and no "No tracked sources".
+- Story page: Coverage breakdown sits after the opening. When articles are rated, it lists Left, Center, and Right with API percents. Coverage groups All, Left, Center, Right, and Untracked switch the comparison.
 
 ## Driving it with scripts/control-news-rater
 
 Preconditions: a story whose `distribution.trackedTotal` is greater than 0. Fresh data has no such story. Stop and say so.
 
-- Action: open that story from the lead link. Command: `scripts/control-news-rater click --name "Lead story:"`. Expect: `text` includes a percent and the story title.
+- Action: open that story from the lead link. Command: `scripts/control-news-rater click --name "Lead story:"`. Expect: `text` includes a percent, "Coverage breakdown", and the story title.
 - Action: screenshot. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/bias-story.png`.
 - The numeric contract is not proved by the screenshot. `mvn -q test` runs `BiasDistributionServiceTest` and `BiasDistributionProperties`.
 
 ## Gotchas
 
 - Do not recompute percents in the page. The template check fails that.
-- A story whose outlets are all untracked still shows the compact bar and an Untracked line. That is success for `bias-empty`. Do not print "No tracked sources" on a tile.
-- Home hides the labelled lead curve when tracked total is 0. The compact bar stays. The tracked lead is the only labelled curve on the home page.
+- A story whose outlets are all untracked still shows the compact bar on home and on Latest. That is success for `bias-empty`. Do not print "No tracked sources" on a tile.
+- Home hides labelled percents on the lead. The compact bar stays. The story Coverage breakdown is where the labelled counts appear.
+- Clustered copies are not a separate distribution exclusion. `BiasDistributionService.compute` counts every article it is given.

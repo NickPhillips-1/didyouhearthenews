@@ -9,7 +9,7 @@ import com.newsrater.repository.ProposalLean;
 import com.newsrater.service.ArticleFetchService;
 import com.newsrater.service.BiasDistributionService;
 import com.newsrater.service.DomainUtil;
-import com.newsrater.service.LifeDesk;
+import com.newsrater.service.CatalogDesk;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -21,14 +21,15 @@ import org.springframework.stereotype.Service;
 /**
  * Recent ingest articles for the home feed: a headline, a canonical URL, and
  * a photo. Published in the last 24 hours, newest first, at most eight.
- * Sports, Entertainment, Education, and Lifestyle headlines are left out. A
+ * Headlines outside Technology, Economy, Business, Music, and Media are left out. A
  * headline is included only when that publisher has a current source with
  * {@code approved} and {@code enabled} set. The corpus row stays either way.
  * The photo is the opened briefing picture when that URL has one, otherwise
  * the image URL stored with the ingest fact. Share defaults stay off the row.
  * The bar is that one outlet, catalog lean first and then a non-abstain proposal.
  * An approved member of a published event points at that clustered briefing.
- * A headline still on the review queue stays in the list and does not.
+ * A headline still on the review queue stays in the list. It does not open the
+ * candidate event. A briefing whose title is that headline can still open.
  * A headline on a story an administrator hid is left out, so a click cannot paste it back.
  */
 @Service
@@ -62,41 +63,28 @@ public class IngestFeedService {
                            FETCH FIRST 1 ROW ONLY
                        ) AS briefing_image,
                        f.image_url AS feed_image,
-                       CASE
-                           WHEN EXISTS (
-                               SELECT 1
-                               FROM cluster.fact_membership pending
-                               WHERE pending.article_key = f.article_key
-                                 AND pending.state = 'PENDING'
-                           ) THEN NULL
-                           ELSE COALESCE(
-                               (
-                                   SELECT e.story_key
-                                   FROM cluster.fact_membership member
-                                   JOIN cluster.dim_event e ON e.event_key = member.event_key
-                                   WHERE member.article_key = f.article_key
-                                     AND member.state = 'APPROVED'
-                                     AND e.story_key IS NOT NULL
-                                   ORDER BY e.event_key
-                                   FETCH FIRST 1 ROW ONLY
-                               ),
-                               (
-                                   SELECT s.story_key
-                                   FROM PUBLIC.dim_story s
-                                   JOIN PUBLIC.fact_article pa ON pa.story_key = s.story_key
-                                   WHERE pa.url = a.canonical_url
-                                     AND s.title = f.headline
-                                   ORDER BY s.story_key DESC
-                                   FETCH FIRST 1 ROW ONLY
-                               )
+                       COALESCE(
+                           (
+                               SELECT e.story_key
+                               FROM cluster.fact_membership member
+                               JOIN cluster.dim_event e ON e.event_key = member.event_key
+                               WHERE member.article_key = f.article_key
+                                 AND member.state = 'APPROVED'
+                                 AND e.story_key IS NOT NULL
+                               ORDER BY e.event_key
+                               FETCH FIRST 1 ROW ONLY
+                           ),
+                           (
+                               SELECT s.story_key
+                               FROM PUBLIC.dim_story s
+                               JOIN PUBLIC.fact_article pa ON pa.story_key = s.story_key
+                               WHERE pa.url = a.canonical_url
+                                 AND s.title = f.headline
+                                 AND s.hidden_at IS NULL
+                               ORDER BY s.story_key DESC
+                               FETCH FIRST 1 ROW ONLY
                            )
-                       END AS story_id,
-                       EXISTS (
-                           SELECT 1
-                           FROM cluster.fact_membership pending
-                           WHERE pending.article_key = f.article_key
-                             AND pending.state = 'PENDING'
-                       ) AS awaiting_review
+                       ) AS story_id
                 FROM ingest.fact_article f
                 JOIN ingest.dim_article a ON a.article_key = f.article_key
                 JOIN ingest.dim_publisher p
@@ -139,11 +127,10 @@ public class IngestFeedService {
                         rs.getString("canonical_url"),
                         firstPhoto(rs.getString("briefing_image"), rs.getString("feed_image")),
                         distributionFor(rs.getString("canonical_url"), proposed),
-                        rs.getObject("story_id", Long.class),
-                        rs.getBoolean("awaiting_review")),
+                        rs.getObject("story_id", Long.class)),
                 SqlTime.ts(cutoff));
         return recent.stream()
-                .filter(item -> !LifeDesk.excluded(item.headline()))
+                .filter(item -> !CatalogDesk.excluded(item.headline()))
                 .limit(8)
                 .toList();
     }

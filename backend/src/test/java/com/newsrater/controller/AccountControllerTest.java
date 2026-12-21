@@ -209,20 +209,22 @@ class AccountControllerTest {
         mvc.perform(put("/api/account/onboarding")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"topicIds\":[\"science\",\"technology\",\"world\",\"world\"]}"))
+                        .content("{\"topicIds\":[\"media\",\"business\",\"technology\",\"music\",\"economy\",\"economy\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.onboarding").value("ready"))
-                .andExpect(jsonPath("$.topicIds[0]").value("world"))
-                .andExpect(jsonPath("$.topicIds[1]").value("technology"))
-                .andExpect(jsonPath("$.topicIds[2]").value("science"))
-                .andExpect(jsonPath("$.topicIds[3]").doesNotExist());
+                .andExpect(jsonPath("$.topicIds[0]").value("technology"))
+                .andExpect(jsonPath("$.topicIds[1]").value("economy"))
+                .andExpect(jsonPath("$.topicIds[2]").value("business"))
+                .andExpect(jsonPath("$.topicIds[3]").value("music"))
+                .andExpect(jsonPath("$.topicIds[4]").value("media"))
+                .andExpect(jsonPath("$.topicIds[5]").doesNotExist());
 
         mvc.perform(post("/api/account/finish")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.onboarding").value("done"))
-                .andExpect(jsonPath("$.topicIds[0]").value("world"));
+                .andExpect(jsonPath("$.topicIds[0]").value("technology"));
 
         mvc.perform(post("/api/account/finish")
                         .session(session)

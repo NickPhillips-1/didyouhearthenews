@@ -1,210 +1,169 @@
-<section class="front" aria-label="Front page">
+<div class="landing">
+  <section class="front" aria-label="Front page">
   @if (welcomeOpen) {
     @if (lead; as story) {
       <app-welcome-dialog
-        [imageUrl]="story.imageUrl ?? ''"
+        [imageUrl]="photo(story) ?? ''"
         (dismissed)="dismissWelcome()"
         (imageFailed)="hideImage(story.id)"
       />
     }
   }
+
+  @if (!briefing) {
+    <div class="folio">
+      <h2>{{ subject || 'Top stories' }}</h2>
+    </div>
+  }
+
   @if (loadingList) {
-    <p class="muted">Loading…</p>
+    <p class="muted" role="status">Loading…</p>
   } @else if (listError) {
     <p class="error" role="alert">{{ listError }}</p>
   } @else if (stories.length === 0) {
     <p class="muted" role="status">No stories yet.</p>
-  } @else if (visibleStories.length === 0) {
+  } @else if (!page.top.length && (topicId !== 'all' || subtopicId || query)) {
     <p class="muted">No stories match {{ emptyMatchLabel }}.</p>
   } @else if (lead) {
-    <div class="front-stage">
-    <div class="front-board">
-    <div class="board-center">
-    <article class="hero" [class.hero--text]="!showImage(lead)">
-      @if (showImage(lead)) {
-        <a class="hero-frame" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
-          <img [src]="lead.imageUrl" alt="" (error)="hideImage(lead.id)" />
-          <span class="hero-frame-copy">
-            <h1 class="story-title story-title--lead story-title--on-photo">{{ lead.title }}</h1>
-            @if (lead.distribution.trackedTotal > 0) {
-              <app-bias-bar [distribution]="lead.distribution" appearance="pill"></app-bias-bar>
-            }
-          </span>
-        </a>
-      }
-      @if (!showImage(lead)) {
-        <div class="hero-copy">
-          <a class="hero-title" [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">
-            <h1 class="story-title story-title--lead">{{ lead.title }}</h1>
-            <app-bias-bar [distribution]="lead.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
-          </a>
-          @if (lead.summary) {
-            <p class="dek">{{ lead.summary }}</p>
+    <div class="open" [class.open--briefing]="!!briefing">
+    @if (briefing; as note) {
+      <div class="open-left">
+      <section class="open-briefing" aria-labelledby="daily-briefing-title">
+        <h2 id="daily-briefing-title">Daily Briefing</h2>
+        <article class="briefing-card">
+          @if (photo(note.lead); as image) {
+            <a class="briefing-photo" [routerLink]="['/stories', note.lead.id]" tabindex="-1" aria-hidden="true">
+              <img [src]="image" alt="" (error)="hideImage(note.lead.id)" />
+            </a>
           }
-          @if (lead.distribution.trackedTotal > 0) {
-            <app-bias-bar [distribution]="lead.distribution" appearance="strip"></app-bias-bar>
-            @if (countLine(lead); as counts) {
-              <p class="counts">{{ counts }}</p>
-            }
-            @if (sourceNames(lead); as names) {
-              <p class="source-names">{{ names }}</p>
-            }
-            @if (unratedLine(lead); as unrated) {
-              <p class="unrated">{{ unrated }}</p>
-            }
-          } @else if (sourceLine(lead); as line) {
-            <p class="source-line">{{ line }}</p>
+          <p class="briefing-meta">
+            {{ note.storyCount }} {{ note.storyCount === 1 ? 'story' : 'stories' }}
+            · {{ note.articleCount }} {{ note.articleCount === 1 ? 'article' : 'articles' }}
+            · {{ note.readMinutes }}m read
+          </p>
+          <h3>
+            <a [routerLink]="['/stories', note.lead.id]">{{ note.lead.title }}</a>
+          </h3>
+          @if (dek(note.lead); as copy) {
+            <p class="briefing-dek">{{ copy.text }}</p>
           }
-          @if (differences(lead); as points) {
-            <section class="differs" aria-label="How coverage differs">
-              <h2>How coverage differs</h2>
-              @for (point of points; track point.url) {
-                <p class="differs-point" [attr.data-side]="point.side">
-                  <a [href]="point.url" target="_blank" rel="noopener">
-                    <span class="differs-outlet">{{ point.outletName }}</span>
-                    {{ point.text }}
-                  </a>
-                </p>
+          @if (note.others.length) {
+            <p class="briefing-also">
+              <span aria-hidden="true">+ </span>
+              @for (story of note.others; track story.id; let last = $last) {
+                <a [routerLink]="['/stories', story.id]">{{ story.title }}</a>@if (!last) {<span>; </span>}
               }
-            </section>
-          }
-        </div>
-      }
-    </article>
-
-    @if (underLeadStories.length > 0) {
-      <div class="board-follow">
-        @for (story of underLeadStories; track story.id) {
-          <div class="follow-row">
-            <div class="follow-copy">
-              @if (deskFor(story); as desk) {
-                <a class="kicker" [routerLink]="['/']" [queryParams]="{ topic: desk.id }">{{ desk.label }}</a>
+              @if (note.more) {
+                <span>; and more.</span>
               }
-              <a class="follow-title" [routerLink]="['/stories', story.id]">{{ story.title }}</a>
-              <app-bias-bar [distribution]="story.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
-            </div>
-            @if (showImage(story)) {
-              <a
-                class="follow-photo"
-                [routerLink]="['/stories', story.id]"
-                tabindex="-1"
-                aria-hidden="true"
-              >
-                <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
-              </a>
-            }
-          </div>
-        }
-      </div>
-    }
-    </div>
-
-    @if (todayStories.length > 0) {
-      <aside class="board-today" aria-label="Today">
-        <h2 class="board-heading">Today</h2>
-        <p class="today-count">{{ pageStoryLabel }}</p>
-        <ol class="today-list">
-          @for (story of todayStories; track story.id; let first = $first) {
-            <li>
-              <a class="today-row" [routerLink]="['/stories', story.id]">
-                <span class="today-title">{{ story.title }}</span>
-                @if (first && story.summary) {
-                  <span class="today-summary">{{ story.summary }}</span>
+            </p>
+          }
+        </article>
+      </section>
+      <section class="top-news" aria-labelledby="top-news-title">
+        <h2 id="top-news-title">Top News Stories</h2>
+        <ol class="top-news-list">
+          @for (story of topNewsStories; track story.id) {
+            <li class="top-news-item">
+              <h3><a [routerLink]="['/stories', story.id]">{{ story.title }}</a></h3>
+              <div class="top-news-coverage">
+                <app-bias-bar [distribution]="story.distribution" [compact]="true"></app-bias-bar>
+                @if (coverageCaption(story); as caption) {
+                  <p>{{ caption }}</p>
                 }
-                @if (!first) {
-                  @if (sourceLine(story); as line) {
-                    <span class="source-line">{{ line }}</span>
-                  }
-                }
-              </a>
+              </div>
             </li>
           }
         </ol>
-      </aside>
-    }
-    </div>
-    </div>
-
-    @for (block of topicBlocks; track block.id) {
-      <section class="band topic-block" [attr.aria-label]="block.label">
-        <div class="section-rule">
-          <h2>{{ block.label }}</h2>
-          <a class="topic-all" [routerLink]="['/']" [queryParams]="blockQuery(block)">See all</a>
-        </div>
-        @for (segment of block.segments; track segment.id) {
-          <ng-container *ngTemplateOutlet="feedSegment; context: { $implicit: segment }" />
-        }
       </section>
-    }
-
-    @if (storySegments.length > 0) {
-      <section class="band" aria-label="More stories">
-        <div class="section-rule">
-          <h2>More stories</h2>
-        </div>
-        @for (segment of storySegments; track segment.id) {
-          <ng-container *ngTemplateOutlet="feedSegment; context: { $implicit: segment }" />
-        }
-      </section>
-    }
-  }
-
-  @if (railStories.length > 0) {
-    <section class="band rail" aria-label="Keep reading">
-      <div class="rail-head">
-        <h2>Keep reading</h2>
       </div>
-      <div class="rail-row" #railRow (scroll)="onRailScroll()">
-        @for (story of railStories; track story.id) {
-          <a class="rail-card" [routerLink]="['/stories', story.id]">
-            <span class="rail-copy">
-              <span class="rail-kicker">{{ railKicker(story) }}</span>
-              <span class="rail-title">{{ story.title }}</span>
-              <app-bias-bar [distribution]="story.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
-            </span>
-            @if (showImage(story)) {
-              <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
+    }
+    <section class="top" aria-label="Top stories">
+      @if (briefing) {
+        <h2>Top stories</h2>
+      }
+      <article class="hero hero--photo">
+        <div class="hero-copy">
+          <p class="kicker-row">
+            <span class="kicker">Top story</span>
+            @if (deskFor(lead); as desk) {
+              <a class="kicker" [routerLink]="['/']" [queryParams]="{ topic: desk.id }">{{ desk.label }}</a>
             }
-          </a>
+          </p>
+          <h1>
+            <a [routerLink]="['/stories', lead.id]" [attr.aria-label]="'Lead story: ' + lead.title">{{ lead.title }}</a>
+          </h1>
+          <ng-container *ngTemplateOutlet="summary; context: { $implicit: lead }" />
+          <ng-container *ngTemplateOutlet="meta; context: { $implicit: lead }" />
+        </div>
+        @if (photo(lead); as image) {
+          <figure class="hero-photo">
+            <a [routerLink]="['/stories', lead.id]" tabindex="-1" aria-hidden="true">
+              <img [src]="image" [alt]="lead.reading?.photo?.alt || ''" (error)="hideImage(lead.id)" />
+            </a>
+            @if (lead.reading?.photo; as caption) {
+              <figcaption>{{ caption.text }} <a [href]="caption.url">{{ caption.source }}</a></figcaption>
+            } @else if (lead.reading?.imageSource) {
+              <figcaption>
+                <a [href]="lead.reading?.imageArticleUrl || ''">{{ lead.reading?.imageSource }}</a>
+              </figcaption>
+            }
+          </figure>
+        }
+      </article>
+    </section>
+    </div>
+
+    @if (topicSections.length) {
+      <div class="topic-grid">
+        @for (block of topicSections; track block.label; let deskIndex = $index) {
+          <section
+            class="topic-block"
+            [class.topic-block--featured]="deskIndex === 0"
+            [class.topic-block--support]="deskIndex === 1"
+            [class.topic-block--rail]="deskIndex > 1"
+            [attr.aria-label]="block.label"
+          >
+            <h2>
+              @if (block.query) {
+                <a [routerLink]="['/']" [queryParams]="block.query">{{ block.label }}</a>
+              } @else {
+                {{ block.label }}
+              }
+            </h2>
+            <div class="topic-list">
+              @for (story of block.stories; track story.id; let leadStory = $first) {
+                <article
+                  class="desk-story desk-story--photo"
+                  [class.desk-story--lead]="leadStory && deskIndex < 2"
+                >
+                  @if (photo(story); as image) {
+                    <a [routerLink]="['/stories', story.id]" tabindex="-1" aria-hidden="true">
+                      <img class="desk-photo" [src]="image" alt="" (error)="hideImage(story.id)" />
+                    </a>
+                  }
+                  <div class="desk-copy">
+                    <h3><a [routerLink]="['/stories', story.id]">{{ story.title }}</a></h3>
+                    <ng-container *ngTemplateOutlet="summary; context: { $implicit: story }" />
+                    <ng-container *ngTemplateOutlet="meta; context: { $implicit: story }" />
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
         }
       </div>
-      <div class="rail-nav">
-        <button
-          type="button"
-          class="rail-arrow"
-          aria-label="Previous stories"
-          [disabled]="railAtStart"
-          (click)="scrollRail(-1)"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          class="rail-arrow"
-          aria-label="Next stories"
-          [disabled]="railAtEnd"
-          (click)="scrollRail(1)"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-      </div>
-    </section>
+    }
   }
 
-  <div class="latest-pair">
-  <section class="band" aria-label="Latest">
-    <div class="section-rule">
-      <h2>Latest</h2>
-    </div>
+  <div class="lower">
+  <section class="section" aria-label="Latest">
+    <h2>Latest News Stories</h2>
     @if (loadingFeed) {
-      <p class="muted">Loading articles…</p>
+      <p class="muted" role="status">Loading articles…</p>
     } @else if (feedError) {
       <p class="error" role="alert">{{ feedError }}</p>
-    } @else if (feedItems.length === 0) {
+    } @else if (latestItems.length === 0) {
       <p class="muted">No articles in the last day.</p>
     } @else {
       @if (openError) {
@@ -213,153 +172,126 @@
       <ul class="latest-list">
         @for (item of latestItems; track item.url) {
           <li class="latest-item">
-            @if (item.awaitingReview) {
-              <div class="latest-link latest-held">
-                <ng-container *ngTemplateOutlet="latestBody; context: { $implicit: item }"></ng-container>
-              </div>
-            } @else {
-              <a
-                class="latest-link"
-                [routerLink]="item.storyId != null ? ['/stories', item.storyId] : null"
-                (click)="openLatest(item, $event)"
-              >
-                <ng-container *ngTemplateOutlet="latestBody; context: { $implicit: item }"></ng-container>
-              </a>
-            }
+            <a
+              class="latest-link"
+              [routerLink]="item.storyId != null ? ['/stories', item.storyId] : null"
+              (click)="openLatest(item, $event)"
+            >
+              <ng-container *ngTemplateOutlet="latestBody; context: { $implicit: item }" />
+            </a>
           </li>
         }
       </ul>
       <ng-template #latestBody let-item>
         <div class="latest-copy">
-          <span class="latest-meta muted">
+          <span class="latest-meta">
+            @if (deskForFeed(item); as desk) {
+              <span class="kicker">{{ desk }}</span>
+            }
             <span>{{ item.publisherName }}</span>
             @if (item.publishedAt) {
               <time [attr.datetime]="item.publishedAt">{{ item.publishedAt | date: 'short' }}</time>
             }
           </span>
           <span class="latest-headline">{{ item.headline }}</span>
+          @if (feedPublicationLabel(item); as publications) {
+            <span class="latest-count">{{ publications }}</span>
+          }
           <app-bias-bar
             [distribution]="item.distribution"
             [compact]="true"
-            [articleLine]="true"
           ></app-bias-bar>
         </div>
-        @if (showFeedImage(item)) {
-          <img
-            class="latest-photo"
-            [src]="item.imageUrl"
-            alt=""
-            (error)="hideFeedImage(item.url)"
-          />
-        }
+        <img
+          class="latest-photo"
+          [src]="item.imageUrl"
+          alt=""
+          (error)="hideFeedImage(item.url)"
+        />
       </ng-template>
     }
   </section>
-  <section class="band similar-topics" aria-label="Similar News Topics">
-    <div class="section-rule">
-      <h2>Similar News Topics</h2>
-    </div>
-    @if (followError) {
-      <p class="similar-error" role="alert">{{ followError }}</p>
-    }
-    <ul class="similar-list">
-      @for (topic of similarTopics; track topic.id) {
-        <li class="similar-row">
-          <a class="similar-link" [routerLink]="['/']" [queryParams]="{ topic: topic.id }">
-            <span class="similar-mark">
-              <app-topic-mark [id]="topic.id" [size]="22" />
-            </span>
-            <span class="similar-label">{{ topic.label }}</span>
-          </a>
-          <button
-            type="button"
-            class="similar-add"
-            [class.is-followed]="isFollowed(topic.id)"
-            [attr.aria-label]="followLabel(topic)"
-            [attr.aria-pressed]="isFollowed(topic.id)"
-            [disabled]="followingId !== null"
-            [attr.aria-busy]="followingId === topic.id"
-            (click)="follow(topic)"
-          >
-            @if (isFollowed(topic.id)) {
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M6 12.5 10.2 16.5 18 8"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            } @else {
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M12 5.25v13.5M5.25 12h13.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                />
-              </svg>
-            }
-          </button>
-        </li>
-      }
-    </ul>
-  </section>
-  </div>
-</section>
 
-<ng-template #feedSegment let-segment>
-  @switch (segment.kind) {
-    @case ('spread') {
-      <div class="segment segment--spread">
-        <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: segment.lead, size: 'lead' }" />
-        <div class="segment-side">
-          @for (story of segment.side; track story.id) {
-            <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story, size: 'side' }" />
+  <section class="section" aria-label="More">
+      <app-similar-topics [images]="similarTopicImages()" />
+      @if (coverageDifferenceStories.length > 0) {
+        <div class="differences" aria-label="Coverage differences">
+          <h2>Coverage differences</h2>
+          @for (story of coverageDifferenceStories; track story.id) {
+            <article>
+              @if (deskFor(story); as desk) {
+                <a class="kicker" [routerLink]="['/']" [queryParams]="{ topic: desk.id }">{{ desk.label }}</a>
+              }
+              <h3><a [routerLink]="['/stories', story.id]">{{ story.title }}</a></h3>
+              @if (emphasisLine(story); as line) {
+                <p class="quiet">{{ line }}</p>
+              } @else if (uneven(story)) {
+                <p class="quiet">Among rated articles, the largest and smallest groups differ by at least 50 percentage points.
+                  This sample needs four rated articles from at least three rated publications.</p>
+              }
+              @if (headlineSides(story); as sides) {
+                <ul class="emphasis">
+                  @for (side of sides; track side.outletName + side.title) {
+                    <li>
+                      <span class="differs-outlet">{{ side.outletName }}</span>
+                      <span class="quiet">{{ leanLabel(side.side) }}</span>
+                      <span>{{ side.title }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else if (differences(story); as points) {
+                <ul class="emphasis">
+                  @for (point of points; track point.url) {
+                    <li>
+                      <a [href]="point.url" target="_blank" rel="noopener">
+                        <span class="differs-outlet">{{ point.outletName }}</span>
+                        {{ point.text }}
+                      </a>
+                    </li>
+                  }
+                </ul>
+              }
+              <p class="quiet">Repeated publishers, unavailable feeds, and the outlets in this sample can affect the comparison.
+                Missing coverage here cannot establish what an entire group reported.</p>
+            </article>
           }
         </div>
-      </div>
-    }
-    @case ('row') {
-      <div class="segment segment--row" [class.segment--pair]="segment.stories.length === 2">
-        @for (story of segment.stories; track story.id) {
-          <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story, size: 'row' }" />
-        }
-      </div>
-    }
-    @case ('band') {
-      <div class="segment segment--band">
-        @for (story of segment.stories; track story.id) {
-          <ng-container *ngTemplateOutlet="storyCard; context: { $implicit: story, size: 'band' }" />
-        }
-      </div>
-    }
-  }
-</ng-template>
+      }
+      @if (reader) {
+        <app-my-news-bias />
+      }
+    </section>
+  </div>
+  </section>
 
-<ng-template #storyCard let-story let-size="size">
-  <a
-    class="card"
-    [class.card--lead]="size === 'lead'"
-    [class.card--side]="size === 'side'"
-    [class.card--band]="size === 'band'"
-    [routerLink]="['/stories', story.id]"
-  >
-    @if (showImage(story)) {
-      <div class="thumb thumb--card">
-        <img [src]="story.imageUrl" alt="" (error)="hideImage(story.id)" />
-      </div>
+  <ng-template #summary let-story>
+  @if (dek(story); as copy) {
+    <p class="dek">
+      @if (copy.headlineOnly && copy.source && copy.url) {
+        <a [href]="copy.url">{{ copy.source }} headline</a> <q>{{ copy.text }}</q>
+      } @else {
+        {{ copy.text }}
+        @if (copy.source && copy.url) {
+          <a [href]="copy.url">{{ copy.source }}</a>
+        }
+      }
+    </p>
+  }
+  </ng-template>
+
+  <ng-template #meta let-story let-short="short">
+  <div class="line">
+    @if (publicationLabel(story); as publications) {
+      <span>{{ publications }}</span>
     }
-    <h2 class="story-title">{{ story.title }}</h2>
-    <app-bias-bar [distribution]="story.distribution" [compact]="true" [articleLine]="true"></app-bias-bar>
-    @if (story.summary) {
-      <p class="card-dek">{{ story.summary }}</p>
+    @if (eventTime(story); as time) {
+      <time [attr.datetime]="time | date:'yyyy-MM-ddTHH:mm:ssZZZZZ'">{{ timeLabel(story) }} {{ time | date:'MMM d, h:mm a' }}</time>
     }
-    @if (sourceLine(story); as line) {
-      <p class="source-line">{{ line }}</p>
-    }
-  </a>
-</ng-template>
+  </div>
+  @if (!short) {
+    <div class="mix">
+      <app-bias-bar [distribution]="story.distribution" [compact]="true"></app-bias-bar>
+    </div>
+  }
+  </ng-template>
+</div>

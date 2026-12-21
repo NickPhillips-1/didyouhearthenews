@@ -4,14 +4,13 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Sports, Entertainment, Education, and Lifestyle left the reader catalog.
- * A headline belongs to one of them when its longest keyword is longer than every
- * keyword on a desk that is still listed. Ties stay with the remaining desk.
- * The same keywords live in {@code frontend/src/app/topics.ts}.
+ * Historical rule for {@code V22__Drop_world_desk}. Current reader filtering is
+ * {@link CatalogDesk}.
  */
 public final class LifeDesk {
 
     private static final String[] LIFE = {
+            "war", "ukraine", "gaza", "china", "europe", "israel", "nato",
             "nfl", "nba", "mlb", "nhl", "football", "basketball", "baseball", "soccer",
             "olympic", "championship",
             "movie", "film", "hollywood", "television", "music", "album", "concert",
@@ -23,7 +22,6 @@ public final class LifeDesk {
     private static final String[] NEWS = {
             "congress", "white house", "federal", "senate", "america",
             "election", "campaign", "vote", "voting", "democrat", "republican", "trump",
-            "war", "ukraine", "gaza", "china", "europe", "israel", "nato",
             "market", "stock", "inflation", "company", "bank", "trade", "economy",
             "ai", "apple", "google", "software", "tech",
             "health", "hospital", "vaccine", "fda", "drug",

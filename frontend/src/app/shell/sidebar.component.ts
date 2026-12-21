@@ -169,7 +169,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     const reader = this.reader();
     if (!reader) {
       return TOPICS.filter(
-        (topic) => topic.id !== FOR_YOU_TOPIC_ID && topic.id !== 'us',
+        (topic) => topic.id !== FOR_YOU_TOPIC_ID,
       );
     }
     if (reader.topicIds.length === 0) {

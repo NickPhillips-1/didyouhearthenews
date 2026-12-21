@@ -20,7 +20,7 @@ A change is done when the check that defines it passes.
 
 | Work | Path | Call |
 | --- | --- | --- |
-| HTTP from the UI | `frontend/src/app/story-api.service.ts` and `frontend/src/app/account-api.service.ts` | `list`, `searchIndex`, `get`, `create`, `feed`, `office`; `me`, `signup`, `login`, `onboarding`, `finish`, `logout` |
+| HTTP from the UI | `frontend/src/app/story-api.service.ts` and `frontend/src/app/account-api.service.ts` | `list`, `searchIndex`, `get`, `distributionFor`, `create`, `feed`, `office`; `me`, `signup`, `login`, `onboarding`, `finish`, `logout` |
 | Screens | `frontend/src/app/pages/` and the components next to them | `StoryApiService` or `AccountApiService` |
 | HTTP in | `backend/.../controller/` | `StoryController` → `StoryService`, `FeedController` → `IngestFeedService`, `OfficeController` → `OfficeService`, and `AccountController` → `AccountService` |
 | Create, fetch, bias, summary | `backend/.../service/` | repositories and each other |

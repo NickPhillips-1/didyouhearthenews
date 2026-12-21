@@ -17,6 +17,7 @@ services:
       NEWS_RATER_CONGRESS_API_KEY: ${NEWS_RATER_CONGRESS_API_KEY:-}
       NEWS_RATER_ADMIN_EMAILS: admin@localhost.test
       NEWS_RATER_FLAGS_MANAGEMENT_WRITES: "true"
+      SPRING_PROFILES_ACTIVE: local
     volumes:
       - ./backend:/src
       - backend-target:/src/target

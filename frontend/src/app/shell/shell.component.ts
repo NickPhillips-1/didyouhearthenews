@@ -1,24 +1,20 @@
 import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, effect, viewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AccountApiService } from '../account-api.service';
 import { StoryApiService } from '../story-api.service';
-import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
 import { OnboardingDialogComponent } from '../onboarding-dialog/onboarding-dialog.component';
 import { SearchPanelComponent } from '../search-panel/search-panel.component';
 import { Account, StorySummary } from '../models';
-import { FOR_YOU_TOPIC_ID, findSubtopic, footerColumns, TOPICS, Topic } from '../topics';
+import { FOR_YOU_TOPIC_ID, findSubtopic, TOPICS } from '../topics';
 import { SidebarComponent, readSidebarCollapsed } from './sidebar.component';
 
 @Component({
   selector: 'app-shell',
   imports: [
-    CommonModule,
     RouterOutlet,
     RouterLink,
     SearchPanelComponent,
-    BrandMarkComponent,
     OnboardingDialogComponent,
     SidebarComponent
   ],
@@ -26,8 +22,6 @@ import { SidebarComponent, readSidebarCollapsed } from './sidebar.component';
   styleUrl: './shell.component.css'
 })
 export class ShellComponent implements OnInit, OnDestroy {
-  today = new Date();
-  readonly footerColumns: { label: string; topics: Topic[] }[] = footerColumns();
   selectedTopicId = FOR_YOU_TOPIC_ID;
   selectedSubtopicId: string | null = null;
   searchOpen = false;
@@ -194,10 +188,6 @@ export class ShellComponent implements OnInit, OnDestroy {
     if (window.innerWidth > 860) {
       this.sidebar()?.focusSearch();
     }
-  }
-
-  topicQuery(topic: Topic): { topic: string } | null {
-    return topic.id === FOR_YOU_TOPIC_ID ? null : { topic: topic.id };
   }
 
   @HostListener('document:click')

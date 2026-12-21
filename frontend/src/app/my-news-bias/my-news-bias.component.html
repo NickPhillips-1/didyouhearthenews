@@ -1,0 +1,19 @@
+<aside class="card" aria-labelledby="my-news-bias-title">
+  <h2 id="my-news-bias-title">My News Bias</h2>
+  <p class="name">{{ name }}</p>
+  <p class="counts">{{ storyCount }} {{ storyLabel }} · {{ articleCount }} {{ articleLabel }}</p>
+  @if (distribution.trackedTotal > 0) {
+    <app-bias-bar
+      [distribution]="distribution"
+      appearance="pill"
+      [shortLabels]="true"
+    ></app-bias-bar>
+  } @else {
+    <div class="empty-bar" role="img" aria-label="No rated articles yet">
+      <span class="seg left">?</span>
+      <span class="seg center">?</span>
+      <span class="seg right">?</span>
+    </div>
+  }
+  <a routerLink="/reading" class="see">See what you're reading</a>
+</aside>

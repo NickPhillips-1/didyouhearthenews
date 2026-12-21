@@ -35,7 +35,7 @@ The harness is `scripts/control-news-rater`. It clicks by accessible name and fi
 
 ```bash
 scripts/control-news-rater goto /
-scripts/control-news-rater click --name "U.S."
+scripts/control-news-rater click --name "Technology"
 scripts/control-news-rater fill --name "Email" --text "reader@example.test"
 scripts/control-news-rater aria
 scripts/control-news-rater text

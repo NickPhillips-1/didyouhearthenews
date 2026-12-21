@@ -3,7 +3,7 @@
     @for (side of sides; track side.id) {
       @if (pct(side) > 0) {
         <div class="seg {{ side.id.toLowerCase() }}" [style.flex-grow]="pct(side)">
-          <span>{{ side.label }} {{ pct(side) }}%</span>
+          <span>{{ mark(side) }} {{ pct(side) }}%</span>
         </div>
       }
     }

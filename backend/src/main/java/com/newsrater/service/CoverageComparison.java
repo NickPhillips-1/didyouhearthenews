@@ -135,7 +135,7 @@ final class CoverageComparison {
         return null;
     }
 
-    private static String firstSentence(String excerpt) {
+    static String firstSentence(String excerpt) {
         String text = excerpt.trim().replaceAll("\\s+", " ");
         int end = -1;
         for (int i = 0; i < text.length(); i++) {

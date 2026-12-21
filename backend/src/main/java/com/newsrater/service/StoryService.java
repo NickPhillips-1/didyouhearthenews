@@ -1,7 +1,9 @@
 package com.newsrater.service;
 
 import com.newsrater.dto.ArticleDto;
+import com.newsrater.dto.BiasDistributionDto;
 import com.newsrater.dto.CreateStoryRequest;
+import com.newsrater.dto.EditorialNoteDto;
 import com.newsrater.dto.RatedSourceDto;
 import com.newsrater.dto.SideHeadlineDto;
 import com.newsrater.dto.StoryDto;
@@ -40,6 +42,7 @@ public class StoryService {
     private final Summarizer summarizer;
     private final BiasDistributionService distributionService;
     private final ProposalLean proposals;
+    private final EditorialNotes editorial;
     /** Newest story whose page had no usable photo, so list does not fetch it again. */
     private final Set<Long> leadImageMisses = ConcurrentHashMap.newKeySet();
 
@@ -49,7 +52,8 @@ public class StoryService {
                         OutletMatcher outletMatcher,
                         Summarizer summarizer,
                         BiasDistributionService distributionService,
-                        ProposalLean proposals) {
+                        ProposalLean proposals,
+                        EditorialNotes editorial) {
         this.stories = stories;
         this.articles = articles;
         this.fetchService = fetchService;
@@ -57,6 +61,7 @@ public class StoryService {
         this.summarizer = summarizer;
         this.distributionService = distributionService;
         this.proposals = proposals;
+        this.editorial = editorial;
     }
 
     @Transactional
@@ -185,25 +190,25 @@ public class StoryService {
 
     /** Readers can open this story: it has an article (or was pasted) and is not hidden. */
     public static boolean visible(Story story) {
-        if (story.isHidden() || LifeDesk.excluded(story.getTitle())) {
+        if (story.isHidden() || CatalogDesk.excluded(story.getTitle())) {
             return false;
         }
         if (story.getOrigin() == Story.Origin.CLUSTERED) {
-            return story.getArticles().stream().anyMatch(article -> !LifeDesk.excluded(article.getTitle()));
+            return story.getArticles().stream().anyMatch(article -> !CatalogDesk.excluded(article.getTitle()));
         }
         return true;
     }
 
-    /** Articles a reader still sees. Life-desk headlines stay off the briefing. */
+    /** Articles a reader still sees. Off-catalog headlines stay off the briefing. */
     private static List<Article> readerArticles(Story story) {
         return story.getArticles().stream()
-                .filter(article -> !LifeDesk.excluded(article.getTitle()))
+                .filter(article -> !CatalogDesk.excluded(article.getTitle()))
                 .toList();
     }
 
     @Transactional
     public List<StorySummaryDto> list() {
-        Map<String, Bias> proposed = proposals.latestNonAbstain();
+        Map<String, Bias> proposed = BiasDistributionService.normalize(proposals.latestNonAbstain());
         List<Story> ordered = stories.findAllByOrderByCreatedAtDesc().stream()
                 .filter(StoryService::visible)
                 .toList();
@@ -211,14 +216,17 @@ public class StoryService {
         return ordered.stream()
                 .map(story -> {
                     List<Article> articles = readerArticles(story);
+                    String image = pickLeadImageUrl(articles);
+                    List<EditorialNoteDto> notes = editorial.forStory(story, articles);
                     return StorySummaryDto.from(
                             story,
                             distributionService.compute(articles, proposed),
-                            pickLeadImageUrl(articles),
+                            image,
                             briefingSummary(story, articles),
                             CoverageComparison.difference(articles),
                             CoverageComparison.sources(articles),
-                            sideHeadlines(articles));
+                            sideHeadlines(articles),
+                            ReadingMetadata.from(story, articles, notes, image, proposed));
                 })
                 .toList();
     }
@@ -295,12 +303,42 @@ public class StoryService {
                 .map(story -> toDto(story, proposed));
     }
 
+    /**
+     * Combined Left / Center / Right coverage for the stories a reader opened.
+     * Each visible article is counted once. Unknown and hidden ids are skipped.
+     * Percents use the same rounding as a single story.
+     */
+    @Transactional(readOnly = true)
+    public BiasDistributionDto distributionFor(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return distributionService.fromCounts(0, 0, 0, 0);
+        }
+        Map<String, Bias> proposed = proposals.latestNonAbstain();
+        LinkedHashSet<Long> unique = new LinkedHashSet<>();
+        for (Long id : ids) {
+            if (id != null && id > 0) {
+                unique.add(id);
+            }
+            if (unique.size() >= 200) {
+                break;
+            }
+        }
+        List<Article> articles = new ArrayList<>();
+        for (Long id : unique) {
+            stories.findById(id)
+                    .filter(StoryService::visible)
+                    .ifPresent(story -> articles.addAll(readerArticles(story)));
+        }
+        return distributionService.compute(articles, proposed);
+    }
+
     private StoryDto toDto(Story story, Map<String, Bias> proposed) {
         List<Article> storyArticles = readerArticles(story);
         List<ArticleDto> articles = storyArticles.stream()
                 .map(article -> ArticleDto.from(article, distributionService.countedBias(article, proposed)))
                 .toList();
-        return StoryDto.from(story, distributionService.compute(storyArticles, proposed), articles);
+        return StoryDto.from(story, distributionService.compute(storyArticles, proposed), articles,
+                editorial.forStory(story, storyArticles));
     }
 
     private Article buildArticle(String url) {

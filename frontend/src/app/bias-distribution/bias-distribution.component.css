@@ -1,10 +1,10 @@
 :host {
   display: block;
+  --story-ink: var(--color-text);
 }
 
 h2,
 h3,
-.title,
 .subhead,
 .seg,
 .extra,
@@ -21,8 +21,10 @@ h3,
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
+  min-height: 0;
+  margin-bottom: 4px;
 }
 
 .expand {
@@ -36,7 +38,7 @@ h3,
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--story-ink, #0a0a0a);
+  color: var(--story-ink, var(--color-text));
   cursor: pointer;
 }
 
@@ -56,7 +58,6 @@ h3,
 
 h2,
 h3,
-.title,
 .subhead {
   margin: 0;
   font-weight: 700;
@@ -64,15 +65,21 @@ h3,
   color: var(--story-ink, #0a0a0a);
 }
 
-h2,
-.title {
+h2 {
   display: block;
   font-size: 17px;
 }
 
-.head h2 {
-  flex: 1;
-  min-width: 0;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 h3,
@@ -281,16 +288,17 @@ h3,
 
 .panel-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px 14px 0 20px;
+  padding: 16px 16px 0 20px;
 }
 
 .panel h2 {
-  font-size: 26px;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .close {
@@ -327,36 +335,38 @@ h3,
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  padding: 0 18px 22px;
+  padding: 12px 20px 20px;
   overflow: auto;
 }
 
 .share {
-  margin: 14px 0 0;
-  padding-left: 1.2em;
-  color: var(--story-ink, #0a0a0a);
-  font-size: 15px;
+  margin: 0;
+  color: var(--story-ink, var(--color-text));
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  line-height: 1.35;
+  line-height: 1.4;
+}
+
+.panel .bar {
+  margin-top: 14px;
 }
 
 .columns.is-full {
   flex: 1 1 auto;
-  align-items: flex-start;
-  height: auto;
-  min-height: 0;
+  align-items: stretch;
+  height: 280px;
+  min-height: 280px;
+  margin-top: 14px;
 }
 
 .columns.is-full .col {
   flex: 1 1 0;
-  align-self: flex-start;
-  justify-content: flex-start;
+  justify-content: flex-end;
   height: auto;
-  /* Room for the title, share line, and bar. Shorter columns stay content-sized. */
-  max-height: min(560px, calc(100dvh - 240px));
-  padding-top: 16px;
-  padding-bottom: 16px;
+  max-height: none;
+  padding-top: 14px;
+  padding-bottom: 14px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -405,12 +415,9 @@ h3,
     max-height: calc(100dvh - var(--tab-bar-space, 0px) - 32px);
   }
 
-  .panel h2 {
-    font-size: 22px;
-  }
-
-  .columns.is-full .col {
-    max-height: calc(100dvh - var(--tab-bar-space, 0px) - 220px);
+  .columns.is-full {
+    height: 240px;
+    min-height: 240px;
   }
 }
 

@@ -1,10 +1,12 @@
 import {
   Component,
+  ElementRef,
   EventEmitter,
   Input,
   OnChanges,
   Output,
-  SimpleChanges
+  SimpleChanges,
+  ViewChild
 } from '@angular/core';
 import { logoForDomain } from '../article-card/outlet-skins';
 import { biasSide } from '../bias-axis';
@@ -40,6 +42,10 @@ export class StoryArticleTrackComponent implements OnChanges {
   ];
 
   group: SourceGroup = 'ALL';
+  searchOpen = false;
+  query = '';
+
+  @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
 
   private hiddenLogos = new Set<string>();
 
@@ -47,25 +53,55 @@ export class StoryArticleTrackComponent implements OnChanges {
     if (changes['articles']) {
       this.hiddenLogos = new Set();
       this.group = 'ALL';
+      this.searchOpen = false;
+      this.query = '';
     }
   }
 
   get visibleArticles(): Article[] {
-    if (this.group === 'ALL') {
-      return this.articles;
+    const grouped = this.group === 'ALL'
+      ? this.articles
+      : this.articles.filter((article) => biasSide(article.displayBias ?? article.bias) === this.group);
+    const needle = this.query.trim().toLowerCase();
+    if (!needle) {
+      return grouped;
     }
-    return this.articles.filter((article) => biasSide(article.bias) === this.group);
+    return grouped.filter((article) =>
+      article.outletName.toLowerCase().includes(needle)
+      || (article.title ?? '').toLowerCase().includes(needle)
+    );
   }
 
   count(group: SourceGroup): number {
     if (group === 'ALL') {
       return this.articles.length;
     }
-    return this.articles.filter((article) => biasSide(article.bias) === group).length;
+    return this.articles.filter((article) => biasSide(article.displayBias ?? article.bias) === group).length;
   }
 
   setGroup(group: SourceGroup): void {
     this.group = group;
+  }
+
+  toggleSearch(): void {
+    this.searchOpen = !this.searchOpen;
+    if (!this.searchOpen) {
+      this.query = '';
+      return;
+    }
+    queueMicrotask(() => this.searchInput?.nativeElement.focus());
+  }
+
+  setQuery(event: Event): void {
+    this.query = (event.target as HTMLInputElement).value;
+  }
+
+  lean(article: Article): string {
+    return article.biasLabel?.trim() || '';
+  }
+
+  initial(article: Article): string {
+    return (article.outletName.trim()[0] || '?').toUpperCase();
   }
 
   headline(article: Article): string {

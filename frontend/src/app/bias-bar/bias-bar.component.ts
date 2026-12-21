@@ -20,6 +20,8 @@ export class BiasBarComponent {
   @Input() compact = false;
   /** `strip` labels percents under the bar. `pill` draws them inside a tall bar. */
   @Input() appearance: 'default' | 'strip' | 'pill' = 'default';
+  /** Pill labels use L, C, and R instead of Left, Center, and Right. */
+  @Input() shortLabels = false;
   /** Bar, then the leading side and how many articles are in it. */
   @Input() articleLine = false;
 
@@ -49,6 +51,10 @@ export class BiasBarComponent {
 
   pct(side: BarSide): number {
     return side.pct(this.distribution);
+  }
+
+  mark(side: BarSide): string {
+    return this.shortLabels ? side.id.charAt(0) : side.label;
   }
 
   /**

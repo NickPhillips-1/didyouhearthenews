@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.newsrater.dto.ArticleDto;
 import com.newsrater.dto.CreateStoryRequest;
+import com.newsrater.dto.ReadingDto;
 import com.newsrater.dto.SideHeadlineDto;
 import com.newsrater.dto.StoryDto;
 import com.newsrater.dto.StorySearchHitDto;
+import com.newsrater.dto.StorySummaryDto;
 import com.newsrater.model.Article;
 import com.newsrater.model.Bias;
 import com.newsrater.model.Outlet;
@@ -17,12 +19,14 @@ import com.newsrater.repository.ArticleRepository;
 import com.newsrater.repository.OutletRepository;
 import com.newsrater.repository.StoryRepository;
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class StoryServiceTest {
 
@@ -54,7 +58,8 @@ class StoryServiceTest {
                 new OutletMatcher(outlets()),
                 (title, articles) -> "summary",
                 new BiasDistributionService(),
-                () -> proposed);
+                () -> proposed,
+                new EditorialNotes());
     }
 
     @Test
@@ -268,6 +273,79 @@ class StoryServiceTest {
     }
 
     @Test
+    void listAndGetAttachReadingAndEmptyNotesWhenUnconfigured() {
+        Story story = new Story("Harbor vote", Story.Origin.CLUSTERED);
+        ReflectionTestUtils.setField(story, "id", 4L);
+        Article first = article(
+                "https://www.cnn.com/vote", "cnn.com", Bias.LEAN_LEFT, "CNN",
+                "Harbor vote", Article.FetchStatus.OK);
+        first.setExcerpt("The council approved the harbor plan on Tuesday.");
+        first.setPublishedAt(Instant.parse("2026-01-02T12:00:00Z"));
+        first.setImageUrl("https://cdn.example/harbor.jpg");
+        Article second = article(
+                "https://www.foxnews.com/vote", "foxnews.com", Bias.RIGHT, "Fox News",
+                "Harbor vote", Article.FetchStatus.OK);
+        second.setExcerpt("Harbor vote");
+        story.addArticle(first);
+        story.addArticle(second);
+        savedStories.add(story);
+
+        StorySummaryDto listed = service.list().get(0);
+        ReadingDto reading = listed.reading();
+        assertThat(listed.articleCount()).isEqualTo(2);
+        assertThat(reading).isNotNull();
+        assertThat(reading.origin()).isEqualTo("CLUSTERED");
+        assertThat(reading.publicationCount()).isEqualTo(2);
+        assertThat(reading.ratedPublicationCount()).isEqualTo(2);
+        assertThat(reading.latestReportAt()).isEqualTo(first.getPublishedAt());
+        assertThat(reading.headlineOnly()).isFalse();
+        assertThat(reading.summary()).isEqualTo("The council approved the harbor plan on Tuesday.");
+        assertThat(reading.source()).isEqualTo("CNN");
+        assertThat(reading.url()).isEqualTo(first.getUrl());
+        assertThat(reading.imageSource()).isEqualTo("CNN");
+        assertThat(reading.imageArticleUrl()).isEqualTo(first.getUrl());
+        assertThat(reading.photo()).isNull();
+        assertThat(reading.hasImpact()).isFalse();
+        assertThat(reading.hasEvidence()).isFalse();
+        assertThat(reading.developmentAt()).isNull();
+
+        StoryDto detail = service.get(4L).orElseThrow();
+        assertThat(detail.notes()).isEmpty();
+        assertThat(detail.articles()).hasSize(2);
+    }
+
+    @Test
+    void openedStoriesShareOneCoverageBar() {
+        Story left = new Story("Left desk", Story.Origin.CLUSTERED);
+        ReflectionTestUtils.setField(left, "id", 11L);
+        left.addArticle(article(
+                "https://www.nytimes.com/one", "nytimes.com", Bias.LEAN_LEFT, "New York Times",
+                "Left desk", Article.FetchStatus.OK));
+        Story right = new Story("Right desk", Story.Origin.CLUSTERED);
+        ReflectionTestUtils.setField(right, "id", 12L);
+        right.addArticle(article(
+                "https://www.foxnews.com/two", "foxnews.com", Bias.RIGHT, "Fox News",
+                "Right desk", Article.FetchStatus.OK));
+        Story hidden = new Story("Hidden desk", Story.Origin.CLUSTERED);
+        ReflectionTestUtils.setField(hidden, "id", 13L);
+        hidden.hide(Instant.parse("2026-12-21T12:00:00Z"), "admin@localhost.test");
+        hidden.addArticle(article(
+                "https://www.reuters.com/three", "reuters.com", Bias.CENTER, "Reuters",
+                "Hidden desk", Article.FetchStatus.OK));
+        savedStories.add(left);
+        savedStories.add(right);
+        savedStories.add(hidden);
+
+        var combined = service.distributionFor(List.of(11L, 12L, 13L, 99L, 11L));
+        assertThat(combined.left()).isEqualTo(1);
+        assertThat(combined.right()).isEqualTo(1);
+        assertThat(combined.center()).isEqualTo(0);
+        assertThat(combined.trackedTotal()).isEqualTo(2);
+        assertThat(combined.leftPct() + combined.centerPct() + combined.rightPct()).isEqualTo(100);
+        assertThat(service.distributionFor(List.of()).trackedTotal()).isEqualTo(0);
+    }
+
+    @Test
     void blankUrlsAreRejected() {
         assertThatThrownBy(() -> service.create(new CreateStoryRequest("T", List.of("  \n"))))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -303,6 +381,10 @@ class StoryServiceTest {
             if ("findAllByOrderByCreatedAtDesc".equals(method.getName())
                     || "findAllForSearchIndex".equals(method.getName())) {
                 return List.copyOf(savedStories);
+            }
+            if ("findById".equals(method.getName())) {
+                Long id = (Long) args[0];
+                return savedStories.stream().filter(story -> id.equals(story.getId())).findFirst();
             }
             return defaultValue(method.getReturnType());
         });

@@ -34,14 +34,17 @@ export function leadSentence(excerpt: string): string {
   let end = -1;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if ((c === '.' || c === '!' || c === '?') && i >= 40) {
+    if (c === '.' && /\b(?:[A-Z]\.){2,}$|\b(?:Dr|Mr|Mrs|Ms|Rep|Sen|Gov)\.$/.test(text.slice(0, i + 1))) {
+      continue;
+    }
+    if ((c === '.' || c === '!' || c === '?') && i >= 40 && (!text[i + 1] || /\s/.test(text[i + 1]))) {
       end = i + 1;
       break;
     }
   }
   let sentence = end > 0 ? text.slice(0, end) : text;
   if (sentence.length > 240) {
-    sentence = sentence.slice(0, 240).trim() + '…';
+    sentence = sentence.slice(0, 240).replace(/\s+\S*$/, '').trim() + '…';
   }
   return sentence;
 }
