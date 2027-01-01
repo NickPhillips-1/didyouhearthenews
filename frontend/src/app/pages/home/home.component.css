@@ -161,14 +161,19 @@ a:hover:not(.latest-link) { text-decoration: underline; text-decoration-thicknes
 
 .folio h2, .kicker {
   font: 600 12px/1.5 var(--font-sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-text-secondary);
 }
 
+.kicker {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.folio h2,
+a.kicker,
 .latest-meta .kicker {
-  text-transform: none;
   letter-spacing: normal;
+  text-transform: none;
 }
 
 .kicker-row { margin-bottom: 10px; }

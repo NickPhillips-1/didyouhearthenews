@@ -5,13 +5,13 @@ Left, Center, and Right percents come from the API. Untracked outlets are counte
 ## Sub-features
 
 - `bias-strip`: the story Coverage breakdown lists Left, Center, and Right counts with the API percents. The home lead keeps a compact bar with no labelled strip.
-- `bias-empty`: when tracked total is 0, the compact bar is still present on the home lead and on Latest. Latest does not print a visible article line. The labelled strip is omitted. A tile does not print "No tracked sources" or "unrated". The story page says "No rated articles are available for a percentage breakdown."
+- `bias-empty`: when tracked total is 0, the compact bar is still present on the home lead and on Latest. Latest does not print a visible article line. The labelled strip is omitted. A tile does not print "No tracked sources" or "unrated". The story page says "No coverage labels yet." and still names Untracked.
 - `bias-untracked`: untracked outlets stay out of the percent. The story coverage card names that count. Percents still sum from tracked only.
 
 ## How to get to it (user POV)
 
 - Home: the lead shows a compact bar under the publication line. Latest rows show the compact bar and no visible article line. When nothing is tracked, the compact bar stays, with no percent labels and no "No tracked sources".
-- Story page: Coverage breakdown sits after the opening. When articles are rated, it lists Left, Center, and Right with API percents. Coverage groups All, Left, Center, and Right switch the comparison.
+- Story page: Coverage breakdown sits beside the opening on a wide canvas. When articles are rated, it lists Left, Center, and Right with API percents. Coverage groups All, Left, Center, and Right sit above the photo and switch the comparison.
 
 ## Driving it with scripts/control-news-rater
 

@@ -1,6 +1,6 @@
 # Reader edition
 
-The front page opens on the event. The story page keeps coverage after that briefing. A fresh database can prove the empty home. Populated steps need stories and ingest rows.
+The front page opens on the event. The story page keeps coverage above the photo. A fresh database can prove the empty home. Populated steps need stories and ingest rows.
 
 ## Sub-features
 
@@ -8,7 +8,7 @@ The front page opens on the event. The story page keeps coverage after that brie
 - `reader-edition-lead`: the lead headline comes before the photo. The publication count is distinct names, not article volume.
 - `reader-edition-briefing`: on For you, Daily Briefing sits to the left of the top story. Top News Stories sits directly below that card, in the same column width, and lists at most five stories. The lead headline on the card opens that briefing. Each title in the list opens that briefing. The briefing lead and the top story are the same pictured lead. Saved desks lead that ranking. Top stories shows the lead, then up to four other pictured edition stories under it on For you, each with a photo, headline, dek, and coverage bar. A supporting headline opens that briefing.
 - `reader-edition-latest`: a Latest row keeps its photo beside the headline when a real photo exists.
-- `reader-edition-story`: the story page shows the article track in the region named "Sources". "How it’s being covered" follows the briefing.
+- `reader-edition-story`: the story page shows the article track in the region named "Sources". All, Left, Center, and Right sit above the photo, after the headline.
 
 ## How to get to it (user POV)
 
@@ -17,7 +17,7 @@ The front page opens on the event. The story page keeps coverage after that brie
 - The lead link is named "Lead story: " plus the title.
 - Daily Briefing sits to the left of the top story when the front page has a pictured lead. Top News Stories sits directly below Daily Briefing, in the same column width. Under Top stories, the other pictured top stories follow the lead, each with a photo, headline, and dek.
 - Latest News Stories sits under the topic sections.
-- A story opens on the headline. Sources and coverage comparison follow.
+- A story opens on the headline and the All, Left, Center, and Right groups. The photo and Sources follow. Publication count and Untracked sit in Coverage breakdown.
 
 ## Driving it with scripts/control-news-rater
 
@@ -35,7 +35,7 @@ Preconditions: `up` and `doctor ok`. Fresh data has no stories.
 
 - Lead: `aria` includes "Lead story:". The headline is above the photo in the page order. A publication count uses "publication" or "publications" when `reading.publicationCount` is greater than 0. Do not treat `articleCount` as that count.
 - Latest: when a feed row has a real photo, that photo sits beside the headline. Capture `artifacts/verify/evidence/reader-edition-home.png`.
-- Story: open the lead. Expect the title, a region named "Sources", and "How it’s being covered" after the opening. Capture `artifacts/verify/evidence/reader-edition-story.png`.
+- Story: open the lead. Expect the title, a region named "Sources", and All, Left, Center, and Right above the photo when one exists. `text` does not include "How it’s being covered" or "Image from". Capture `artifacts/verify/evidence/reader-edition-story.png`.
 
 ## Gotchas
 

@@ -13,7 +13,7 @@ The app runs locally. Angular 21 is `frontend/`. The Spring Boot 3 / Java 21 API
 | Surface | What it does | What it does not do |
 | --- | --- | --- |
 | Front page `/` | A finite edition: a lead with a photo, the headline and attributed dek first, then the credited rounded photo, a compact coverage bar, and a publication count. Topic sections, Latest News Stories, coverage differences, and My News Bias follow, each separated by a rule. Empty copy is "No stories yet". For you is the default. A signed-in reader with saved desks sees those title matches first on Daily Briefing and Top stories. Those two headlines are the same pictured lead. A guest with a lead photo gets a first-visit dialog. See [reader-edition.md](reader-edition.md). | Desks are keyword matches on the title (`storyTopic` in `topics.ts`). Saved desks reorder the edition. They do not replace it. Extra matches past the edition cap stay off the home page. Search still uses `/api/stories/index`. |
-| Story `/stories/:id` | One briefing. The page opens on the headline and attributed dek, then the photo and coverage breakdown. Coverage comparison follows that reading, then the article track. Related briefings whose titles share two content words sit after the article. | The dek is a reviewed note, a fetched excerpt, or the headline when that is all that was stored. Coverage groups switch which collected reports are listed. The page does not fact-check claims. |
+| Story `/stories/:id` | One briefing. The page opens on the headline and coverage comparison, then the photo with no credit line under it. Coverage breakdown sits to the right on a wide canvas. The article track follows. Similar News Topics and related briefings sit in that rail. | Coverage groups switch which collected reports are listed. The page does not fact-check claims. |
 | Latest | Up to eight headlines from the last 24 hours, under the topic sections, headed Latest News Stories. A rounded photo sits beside the headline when the briefing or the feed has one. Publication count appears when that briefing is known. The bar is that one outlet. A headline that is an approved member of a published clustered story opens that briefing. | A headline still waiting for review stays in the list and does not open the candidate event. Any headline links when that briefing's title is the headline and its articles include the URL. Otherwise it is created as a one-URL story through `POST /api/stories`, then opened. |
 | Search | A panel over the shell. It matches loaded briefings by title, summary, and outlet name, and it matches desk and subtopic labels. | It does not search the ingest corpus. Headlines that never became briefings are absent. |
 | Account | Sign up, log in, choose at least three desks or skip, log out. `/account` shows the email, appearance (system, light, dark), and the line "This reading is free." | The session is the local API. There is no paid tier. |
@@ -42,7 +42,7 @@ Three bets. The first two make the reading the event the cluster already knows h
 
 A reader should be able to finish the event in one pass, then open any outlet that covered it.
 
-Home and the story page now open on the event: headline, attributed dek, then photo. Search still shows the cluster overview. For a clustered story the collected excerpt is often the headline. The grant is `headline` and `image_url`. Clustered pages are not fetched. `ArticleImageBackfill` skips `CLUSTERED` rows. A missing lead image may be fetched once for the newest briefing.
+Home opens on the event: headline, attributed dek, then photo. The story page opens on the headline, then coverage comparison and the photo. Search still shows the cluster overview. For a clustered story the collected excerpt is often the headline. The grant is `headline` and `image_url`. Clustered pages are not fetched. `ArticleImageBackfill` skips `CLUSTERED` rows. A missing lead image may be fetched once for the newest briefing.
 
 The reading has to be composed from permitted headlines, the way `ClusterBriefing` already refuses to invent a fact. Each line still opens the outlet URL. This does not add excerpt, byline, or body.
 
@@ -62,7 +62,7 @@ Each story should have a summary a reader can finish in one pass, then open the 
 
 The summary is composed for that reading from the text the grant allows. Today that text is the headline. `ClusterBriefing` already refuses to invent a fact. A summary of the full article waits until a grant includes the article text. Excerpt, byline, and body stay null on the stored feed, and clustered pages stay unfetched.
 
-Home and the story page show an attributed dek from a reviewed note or a fetched excerpt. Search still shows the stored summary field. A summary of the full article waits until a grant includes that text. Reviewed notes can add paraphrases. A model cannot, unless a later task asks.
+Home shows an attributed dek from a reviewed note or a fetched excerpt. Search still shows the stored summary field. A summary of the full article waits until a grant includes that text. Reviewed notes can add paraphrases. A model cannot, unless a later task asks.
 
 ## Later
 

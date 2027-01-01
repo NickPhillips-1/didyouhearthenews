@@ -1,4 +1,4 @@
-<section class="similar" aria-labelledby="similar-topics-title">
+<section class="similar" [class.is-compact]="compact" aria-labelledby="similar-topics-title">
   <h2 id="similar-topics-title">Similar News Topics</h2>
   <ul>
     @for (topic of topics; track topic.id) {

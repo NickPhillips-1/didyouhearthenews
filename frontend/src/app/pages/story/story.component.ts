@@ -5,16 +5,18 @@ import { EMPTY, Subscription, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { BiasBarComponent } from '../../bias-bar/bias-bar.component';
 import { Article, BiasDistribution, Story, StorySummary } from '../../models';
 import { ReadingHistoryService } from '../../reading-history.service';
+import { SimilarTopicsComponent } from '../../similar-topics/similar-topics.component';
 import { StoryApiService } from '../../story-api.service';
 import { StoryArticleTrackComponent } from '../../story-article-track/story-article-track.component';
+import { storyTopic } from '../../topics';
 import { storiesLikeThis } from './related-stories';
-import { briefingView, dateValue, reportedText } from './briefing';
+import { briefingView, dateValue } from './briefing';
 
 type CoverageFilter = 'ALL' | 'LEFT' | 'CENTER' | 'RIGHT';
 
 @Component({
   selector: 'app-story',
-  imports: [RouterLink, DatePipe, NgTemplateOutlet, StoryArticleTrackComponent, BiasBarComponent],
+  imports: [RouterLink, DatePipe, NgTemplateOutlet, StoryArticleTrackComponent, BiasBarComponent, SimilarTopicsComponent],
   templateUrl: './story.component.html',
   styleUrl: './story.component.css',
 })
@@ -22,6 +24,7 @@ export class StoryComponent implements OnInit, OnDestroy {
   story: Story | null = null;
   view: ReturnType<typeof briefingView> | null = null;
   related: StorySummary[] = [];
+  catalog: StorySummary[] = [];
   loading = true;
   error: string | null = null;
   selectedArticleId: number | null = null;
@@ -75,6 +78,7 @@ export class StoryComponent implements OnInit, OnDestroy {
         this.story = story;
         this.history.record(story.id);
         this.view = briefingView(story);
+        this.catalog = catalog;
         this.related = storiesLikeThis(story.title, catalog, story.id);
         this.selectedArticleId = story.articles[0]?.id ?? null;
         this.coverageFilter = 'ALL';
@@ -155,22 +159,6 @@ export class StoryComponent implements OnInit, OnDestroy {
     return Number.isFinite(at) ? relativeTime(at) : null;
   }
 
-  get storyDek(): { text: string; source: string | null; url: string | null } | null {
-    const summary = this.view?.summary;
-    if (summary?.text) {
-      return { text: summary.text, source: summary.source, url: summary.url };
-    }
-    const lead = this.view?.lead;
-    if (!lead) {
-      return null;
-    }
-    const text = reportedText(lead);
-    if (!text || text === this.story?.title) {
-      return null;
-    }
-    return { text, source: lead.outletName, url: lead.url };
-  }
-
   get storyPhoto(): { imageUrl: string; alt: string; source: string | null; url: string | null } | null {
     if (this.photoHidden || !this.story) {
       return null;
@@ -188,15 +176,6 @@ export class StoryComponent implements OnInit, OnDestroy {
 
   hideStoryPhoto(): void {
     this.photoHidden = true;
-  }
-
-  get briefingPoints() {
-    return (this.view?.coverage ?? [])
-      .map((row) => ({
-        id: row.article.id,
-        text: row.text || row.article.title?.trim() || row.article.outletName,
-      }))
-      .filter((row) => !!row.text && row.text !== this.story?.title);
   }
 
   get filteredCoverage() {
@@ -260,12 +239,47 @@ export class StoryComponent implements OnInit, OnDestroy {
     this.hiddenRelatedImages.add(id);
   }
 
+  get matchingTopicId(): string | null {
+    const title = this.story?.title;
+    return title ? storyTopic(title)?.id ?? null : null;
+  }
+
+  get similarTopicIds(): string[] {
+    const id = this.matchingTopicId;
+    return id ? [id] : [];
+  }
+
+  similarTopicImages(): Record<string, string> {
+    const id = this.matchingTopicId;
+    if (!id) {
+      return {};
+    }
+    const openPhoto = this.storyPhoto?.imageUrl;
+    if (openPhoto) {
+      return { [id]: openPhoto };
+    }
+    for (const item of this.catalog) {
+      if (item.id === this.story?.id) {
+        continue;
+      }
+      if (storyTopic(item.title)?.id !== id) {
+        continue;
+      }
+      const image = item.reading?.photo?.imageUrl || item.imageUrl;
+      if (image) {
+        return { [id]: image };
+      }
+    }
+    return {};
+  }
+
   private resetForNavigation(): void {
     this.loading = true;
     this.error = null;
     this.story = null;
     this.view = null;
     this.related = [];
+    this.catalog = [];
     this.hiddenRelatedImages.clear();
     this.selectedArticleId = null;
     this.coverageFilter = 'ALL';

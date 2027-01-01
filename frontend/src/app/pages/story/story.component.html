@@ -46,52 +46,38 @@
       <div class="masthead">
         <header>
           <h1 id="story-title">{{ story.title }}</h1>
-          @if (storyDek; as dek) {
-            <p class="dek">
-              {{ dek.text }}
-              @if (dek.source && dek.url) {
-                <a [href]="dek.url">{{ dek.source }}</a>
-              }
-            </p>
-          }
-          @if (storyPhoto; as photo) {
-            <figure class="story-photo">
-              <img [src]="photo.imageUrl" [alt]="photo.alt" (error)="hideStoryPhoto()" />
-              @if (photo.source) {
-                <figcaption>
-                  Image from
-                  @if (photo.url) {
-                    <a [href]="photo.url">{{ photo.source }}</a>
-                  } @else {
-                    {{ photo.source }}
-                  }
-                </figcaption>
-              }
-            </figure>
-          }
-          @if (briefingPoints.length > 0) {
-            <ul class="briefing-points">
-              @for (point of briefingPoints; track point.id) {
-                <li>{{ point.text }}</li>
-              }
-            </ul>
-          }
-          @if (breakdown; as details) {
-            @if (details.publicationLabel || details.rated > 0 || details.untracked > 0) {
-              <ul class="coverage-chips" aria-label="Coverage">
-                @if (details.publicationLabel) {
-                  <li>{{ details.publicationLabel }}</li>
+          <section class="coverage-compare" id="coverage" tabindex="-1" aria-label="Coverage comparison">
+            <div class="lean-tools">
+              <div class="lean-switch" role="radiogroup" aria-label="Coverage by leaning">
+                @for (tab of leanTabs; track tab.id) {
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.data-side]="tab.id"
+                    [class.is-selected]="coverageFilter === tab.id"
+                    [attr.aria-checked]="coverageFilter === tab.id"
+                    (click)="setLean(tab.id)"
+                  >{{ tab.label }}</button>
                 }
-                @if (details.rated > 0) {
-                  <li>Left {{ details.leftPct }}%</li>
-                  <li>Center {{ details.centerPct }}%</li>
-                  <li>Right {{ details.rightPct }}%</li>
-                }
-                @if (details.untracked > 0) {
-                  <li>Untracked {{ details.untracked }}</li>
+              </div>
+            </div>
+            @if (filteredCoverage.length > 0) {
+              <ul class="coverage-rows">
+                @for (row of filteredCoverage; track row.article.id) {
+                  <li>
+                    <span class="differs-outlet">{{ row.article.outletName }}</span>
+                    <span>{{ row.text || row.article.title }}</span>
+                  </li>
                 }
               </ul>
+            } @else {
+              <p class="muted">No collected reports in this group.</p>
             }
+          </section>
+          @if (storyPhoto; as photo) {
+            <figure class="story-photo">
+              <img [src]="photo.imageUrl" [alt]="photo.alt || photo.source || ''" (error)="hideStoryPhoto()" />
+            </figure>
           }
         </header>
 
@@ -130,72 +116,92 @@
               @if (details.publicationLabel) {
                 <p class="coverage-count">{{ details.publicationLabel }}</p>
               }
-              <app-bias-bar [distribution]="details.distribution" [compact]="true"></app-bias-bar>
               @if (details.rated > 0) {
+                <app-bias-bar [distribution]="details.distribution" [compact]="true"></app-bias-bar>
+                <div class="coverage-legend" aria-hidden="true">
+                  <span></span>
+                  <span>Articles</span>
+                  <span>Share</span>
+                </div>
                 <dl>
-                  <div>
+                  <div [class.is-zero]="details.left === 0">
                     <dt>Left</dt>
-                    <dd>{{ details.left }} · {{ details.leftPct }}%</dd>
+                    <dd>{{ details.left }}<span class="visually-hidden"> articles</span></dd>
+                    <dd>{{ details.leftPct }}%</dd>
                   </div>
-                  <div>
+                  <div [class.is-zero]="details.center === 0">
                     <dt>Center</dt>
-                    <dd>{{ details.center }} · {{ details.centerPct }}%</dd>
+                    <dd>{{ details.center }}<span class="visually-hidden"> articles</span></dd>
+                    <dd>{{ details.centerPct }}%</dd>
                   </div>
-                  <div>
+                  <div [class.is-zero]="details.right === 0">
                     <dt>Right</dt>
-                    <dd>{{ details.right }} · {{ details.rightPct }}%</dd>
+                    <dd>{{ details.right }}<span class="visually-hidden"> articles</span></dd>
+                    <dd>{{ details.rightPct }}%</dd>
                   </div>
-                  <div>
+                  <div class="coverage-total">
                     <dt>Rated articles</dt>
                     <dd>{{ details.rated }}</dd>
+                    <dd></dd>
                   </div>
                   @if (details.untracked > 0) {
-                    <div>
+                    <div class="coverage-total">
                       <dt>Untracked</dt>
                       <dd>{{ details.untracked }}</dd>
+                      <dd></dd>
                     </div>
                   }
                 </dl>
               } @else {
-                <p>No rated articles are available for a percentage breakdown.</p>
+                <p>No coverage labels yet.</p>
                 @if (details.untracked > 0) {
-                  <p class="coverage-count">Untracked {{ details.untracked }}</p>
+                  <dl class="coverage-plain">
+                    <div>
+                      <dt>Untracked</dt>
+                      <dd>{{ details.untracked }}</dd>
+                    </div>
+                  </dl>
                 }
               }
             </aside>
+            @if (similarTopicIds.length > 0) {
+              <div class="story-similar">
+                <app-similar-topics
+                  [compact]="true"
+                  [topicIds]="similarTopicIds"
+                  [images]="similarTopicImages()"
+                />
+              </div>
+            }
+            @if (related.length > 0) {
+              <section class="related" aria-labelledby="more-like-this">
+                <h2 id="more-like-this">More stories like this</h2>
+                <ul>
+                  @for (item of related; track item.id) {
+                    <li>
+                      <a [routerLink]="['/stories', item.id]">
+                        <span class="related-copy">
+                          @if (relatedWhen(item); as when) {
+                            <span class="related-meta">{{ when }}</span>
+                          }
+                          <span class="related-title">{{ item.title }}</span>
+                          @if (relatedPublicationLabel(item); as publications) {
+                            <span class="related-meta">{{ publications }}</span>
+                          }
+                          <app-bias-bar [distribution]="item.distribution" [compact]="true" />
+                        </span>
+                        @if (showRelatedImage(item)) {
+                          <img [src]="item.imageUrl" alt="" (error)="hideRelatedImage(item.id)" />
+                        }
+                      </a>
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
           </div>
         }
       </div>
-
-      <section class="coverage-compare" id="coverage" tabindex="-1" aria-labelledby="how-covered">
-        <h2 id="how-covered">How it’s being covered</h2>
-        <div class="lean-tools">
-          <div class="lean-switch" role="radiogroup" aria-label="Coverage by leaning">
-            @for (tab of leanTabs; track tab.id) {
-              <button
-                type="button"
-                role="radio"
-                [attr.data-side]="tab.id"
-                [class.is-selected]="coverageFilter === tab.id"
-                [attr.aria-checked]="coverageFilter === tab.id"
-                (click)="setLean(tab.id)"
-              >{{ tab.label }}</button>
-            }
-          </div>
-        </div>
-        @if (filteredCoverage.length > 0) {
-          <ul class="coverage-rows">
-            @for (row of filteredCoverage; track row.article.id) {
-              <li>
-                <span class="differs-outlet">{{ row.article.outletName }}</span>
-                <span>{{ row.text || row.article.title }}</span>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="muted">No collected reports in this group.</p>
-        }
-      </section>
 
       @if (story.articles.length > 0) {
         <section id="evidence" tabindex="-1" aria-label="Sources">
@@ -231,33 +237,6 @@
           @for (note of view.changes; track $index) {
             <ng-container *ngTemplateOutlet="noteBlock; context: { $implicit: note }" />
           }
-        </section>
-      }
-
-      @if (related.length > 0) {
-        <section class="related" aria-labelledby="more-like-this">
-          <h2 id="more-like-this">More stories like this</h2>
-          <ul>
-            @for (item of related; track item.id) {
-              <li>
-                <a [routerLink]="['/stories', item.id]">
-                  <span class="related-copy">
-                    @if (relatedWhen(item); as when) {
-                      <span class="related-meta">{{ when }}</span>
-                    }
-                    <span class="related-title">{{ item.title }}</span>
-                    @if (relatedPublicationLabel(item); as publications) {
-                      <span class="related-meta">{{ publications }}</span>
-                    }
-                    <app-bias-bar [distribution]="item.distribution" [compact]="true" />
-                  </span>
-                  @if (showRelatedImage(item)) {
-                    <img [src]="item.imageUrl" alt="" (error)="hideRelatedImage(item.id)" />
-                  }
-                </a>
-              </li>
-            }
-          </ul>
         </section>
       }
     </article>

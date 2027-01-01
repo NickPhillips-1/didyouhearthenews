@@ -107,3 +107,45 @@ li {
 .follow:disabled {
   opacity: 0.5;
 }
+
+.similar.is-compact {
+  max-width: none;
+}
+
+.similar.is-compact h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.similar.is-compact li {
+  padding: 8px 0;
+}
+
+.similar.is-compact .topic {
+  gap: 10px;
+}
+
+.similar.is-compact .mark,
+.similar.is-compact .photo {
+  width: 32px;
+  height: 32px;
+}
+
+.similar.is-compact .label {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.similar.is-compact .follow {
+  width: 28px;
+  height: 28px;
+  font-size: 22px;
+}
+
+.similar.is-compact .follow.is-followed {
+  font-size: 15px;
+}

@@ -13,14 +13,21 @@ const SIMILAR_TOPIC_IDS = ['business', 'technology', 'economy', 'politics', 'med
   styleUrl: './similar-topics.component.css'
 })
 export class SimilarTopicsComponent {
-  readonly topics: Topic[] = SIMILAR_TOPIC_IDS
-    .map((id) => TOPICS.find((topic) => topic.id === id))
-    .filter((topic): topic is Topic => !!topic);
-
   followingId: string | null = null;
   private readonly hiddenImages = new Set<string>();
 
   @Input() images: Record<string, string> = {};
+  /** Desk ids to list. Home omits this and keeps the five landing desks. */
+  @Input() topicIds: string[] | null = null;
+  /** Story rail under Coverage breakdown. Home keeps the larger landing list. */
+  @Input() compact = false;
+
+  get topics(): Topic[] {
+    const ids = this.topicIds ?? SIMILAR_TOPIC_IDS;
+    return ids
+      .map((id) => TOPICS.find((topic) => topic.id === id))
+      .filter((topic): topic is Topic => !!topic);
+  }
 
   constructor(
     private accounts: AccountApiService,
