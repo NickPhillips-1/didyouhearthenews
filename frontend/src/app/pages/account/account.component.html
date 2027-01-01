@@ -36,6 +36,16 @@
       <p class="auth-notice" role="alert">{{ error }}</p>
     }
   </form>
+  @if (mode === 'login' && localAdminLogin) {
+    <button
+      type="button"
+      class="auth-local"
+      [disabled]="pending"
+      (click)="loginAsAdmin()"
+    >
+      Log in as admin
+    </button>
+  }
   <p class="auth-switch">
     @if (mode === 'signup') {
       Already have an account? <a routerLink="/login">Log in</a>

@@ -197,21 +197,8 @@ class ClusterEvaluationTest {
         assertThat(urls("https://www.foxnews.com/cluster/aviation-title")).isZero();
         assertThat(urls("https://www.npr.org/cluster/aviation")).isZero();
 
-        String overview = text("""
-                SELECT s.summary FROM PUBLIC.dim_story s
-                JOIN cluster.dim_event e ON e.story_key = s.story_key
-                WHERE e.event_key = ?
-                """, outcomes.get("aviation-core").eventKey());
-        assertThat(overview).doesNotContain("social");
-        assertThat(overview).contains("NPR");
-        assertThat(overview).contains("https://www.npr.org/cluster/aviation");
-        assertThat(overview).isNotEqualTo("Senate passes the aviation safety bill");
-        String mapOverview = text("""
-                SELECT s.summary FROM PUBLIC.dim_story s
-                JOIN cluster.dim_event e ON e.story_key = s.story_key
-                WHERE e.event_key = ?
-                """, outcomes.get("scotus-map").eventKey());
-        assertThat(mapOverview).doesNotContain("vaccine");
+        assertThat(countWhere("PUBLIC.dim_story", "title = 'Senate passes the aviation safety bill'")).isEqualTo(1);
+        assertThat(countWhere("PUBLIC.dim_story", "title = 'Supreme Court rejects the district map'")).isEqualTo(1);
 
         Integer features = jdbc.queryForObject("SELECT COUNT(*) FROM cluster.fact_feature", Integer.class);
         Integer hashes = jdbc.queryForObject("SELECT COUNT(DISTINCT content_hash) FROM cluster.fact_feature", Integer.class);

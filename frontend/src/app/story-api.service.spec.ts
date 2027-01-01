@@ -38,6 +38,24 @@ describe('StoryApiService', () => {
     req.flush({ id: 4 });
   });
 
+  it('POST /api/stories/distribution for opened stories', () => {
+    const distribution = {
+      left: 1,
+      center: 0,
+      right: 1,
+      untracked: 0,
+      trackedTotal: 2,
+      leftPct: 50,
+      centerPct: 0,
+      rightPct: 50
+    };
+    service.distributionFor([11, 12]).subscribe((value) => expect(value).toEqual(distribution));
+    const req = http.expectOne('/api/stories/distribution');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ ids: [11, 12] });
+    req.flush(distribution);
+  });
+
   it('POST /api/stories to create', () => {
     const body = { title: 'City housing plan', urls: ['https://example.com/a'] };
     service.create(body).subscribe((story) => expect(story.id).toBe(9));
@@ -64,8 +82,7 @@ describe('StoryApiService', () => {
         centerPct: 0,
         rightPct: 0
       },
-      storyId: null,
-      awaitingReview: false
+      storyId: null
     };
     service.feed().subscribe((items) => expect(items).toEqual([item]));
     const req = http.expectOne('/api/feed');

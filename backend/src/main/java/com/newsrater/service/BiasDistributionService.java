@@ -105,7 +105,7 @@ public class BiasDistributionService {
         return bias == null ? null : bias.side();
     }
 
-    private static Bias counted(Article article, Map<String, Bias> proposals) {
+    static Bias counted(Article article, Map<String, Bias> proposals) {
         Bias catalog = article.bias();
         if (catalog != null && catalog.side() != null) {
             return catalog;
@@ -121,7 +121,7 @@ public class BiasDistributionService {
         return proposed;
     }
 
-    private static Map<String, Bias> normalize(Map<String, Bias> proposals) {
+    static Map<String, Bias> normalize(Map<String, Bias> proposals) {
         if (proposals == null || proposals.isEmpty()) {
             return Map.of();
         }

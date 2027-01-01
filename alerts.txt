@@ -1,0 +1,55 @@
+domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets() #132
+High
+Development
+Transitive
+Opened 2 days ago
+· Detected in domutils (npm)
+· frontend/package-lock.json
+
+Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern` #82
+Moderate
+Development
+Transitive
+Opened on Dec 1, 2026
+· Detected in glob (npm)
+· frontend/package-lock.json
+
+minimatch: Superlinear Compile-Time CPU DoS in mergeRows via Repeated #mergeKeys Recomputation #130
+Moderate
+Development
+Transitive
+Opened 2 days ago
+· Detected in minimatch (npm)
+· frontend/package-lock.json
+
+node-tar creates a symlink pointing outside the extraction directory on Linux and macOS #129
+Moderate
+Development
+Transitive
+Opened 3 days ago
+· Detected in tar (npm)
+· frontend/package-lock.json
+
+domutils: Deeply nested documents make find() and findAll() take quadratic time #127
+Moderate
+Development
+Transitive
+Opened last week
+· Detected in domutils (npm)
+· frontend/package-lock.json
+
+domutils: Comparing the positions of deeply nested nodes takes quadratic time #131
+Moderate
+Development
+Transitive
+Opened 2 days ago
+· Detected in domutils (npm)
+· frontend/package-lock.json
+
+Hono: AWS Lambda adapters put the `Host` header into the request URL without a check, leading to path confusion behind an Application Load Balancer #126
+Low
+Development
+Transitive
+Opened last week
+· Detected in hono (npm)
+· frontend/package-lock.json

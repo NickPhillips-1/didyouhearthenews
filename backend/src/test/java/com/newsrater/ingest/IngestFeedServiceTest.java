@@ -58,7 +58,7 @@ class IngestFeedServiceTest {
     }
 
     @Test
-    void leavesOutALifeDeskHeadline() {
+    void leavesOutAnOffCatalogHeadline() {
         Instant now = Instant.now();
         insertPublisher("example", "Example");
         insertSource("example", "example-wire", true, true, true);
@@ -70,12 +70,12 @@ class IngestFeedServiceTest {
         insertArticle(
                 "example",
                 "https://example.com/senate",
-                "Senate passes the farm bill",
+                "Stock market rises on jobs data",
                 now.minus(Duration.ofMinutes(2)));
 
         assertThat(feeds.list())
                 .extracting(FeedItemDto::headline)
-                .containsExactly("Senate passes the farm bill");
+                .containsExactly("Stock market rises on jobs data");
     }
 
     @Test
@@ -119,7 +119,6 @@ class IngestFeedServiceTest {
         insertOpenedStory("Browns fans after the game", "https://example.com/recent");
 
         assertThat(feeds.list()).extracting(FeedItemDto::storyId).containsExactly((Long) null);
-        assertThat(feeds.list()).extracting(FeedItemDto::awaitingReview).containsExactly(false);
     }
 
     @Test
@@ -130,55 +129,59 @@ class IngestFeedServiceTest {
         insertArticle(
                 "example",
                 "https://example.com/senate",
-                "Senate passes the aviation bill",
+                "Nvidia ships a new AI chip",
                 now.minus(Duration.ofMinutes(1)));
         insertArticle(
                 "example",
                 "https://example.com/house",
-                "House sends the aviation bill",
+                "Software makers ship a cloud patch",
                 now.minus(Duration.ofMinutes(2)));
         long eventStory = insertOpenedStory(
-                "Senate passes the aviation bill", "https://example.com/senate", "CLUSTERED");
+                "Nvidia ships a new AI chip", "https://example.com/senate", "CLUSTERED");
         long decoy = insertOpenedStory(
-                "House sends the aviation bill", "https://example.com/house", "MANUAL");
+                "Software makers ship a cloud patch", "https://example.com/house", "MANUAL");
         long eventKey = insertEvent(
                 articleKey("https://example.com/senate"),
-                "Senate passes the aviation bill",
+                "Nvidia ships a new AI chip",
                 eventStory);
         insertMembership(articleKey("https://example.com/senate"), eventKey, "APPROVED");
         insertMembership(articleKey("https://example.com/house"), eventKey, "APPROVED");
 
         assertThat(feeds.list())
-                .extracting(FeedItemDto::headline, FeedItemDto::storyId, FeedItemDto::awaitingReview)
+                .extracting(FeedItemDto::headline, FeedItemDto::storyId)
                 .containsExactly(
-                        tuple("Senate passes the aviation bill", eventStory, false),
-                        tuple("House sends the aviation bill", eventStory, false));
+                        tuple("Nvidia ships a new AI chip", eventStory),
+                        tuple("Software makers ship a cloud patch", eventStory));
         assertThat(decoy).isNotEqualTo(eventStory);
     }
 
     @Test
-    void leavesAReviewHeadlineOffTheBriefing() {
+    void leavesAReviewHeadlineOffTheCandidateEvent() {
         Instant now = Instant.now();
         insertPublisher("example", "Example");
         insertSource("example", "example-wire", true, true, true);
         insertArticle(
                 "example",
                 "https://example.com/senate",
-                "Senate passes the aviation bill",
+                "Nvidia ships a new AI chip",
                 now.minus(Duration.ofMinutes(1)));
-        long manual = insertOpenedStory(
-                "Senate passes the aviation bill", "https://example.com/senate", "MANUAL");
         long eventStory = insertOpenedStory(
                 "The aviation bill", "https://example.com/other", "CLUSTERED");
         long eventKey = insertEvent(
                 articleKey("https://example.com/senate"),
-                "Senate passes the aviation bill",
+                "Nvidia ships a new AI chip",
                 eventStory);
         insertMembership(articleKey("https://example.com/senate"), eventKey, "PENDING");
 
         assertThat(feeds.list())
-                .extracting(FeedItemDto::headline, FeedItemDto::storyId, FeedItemDto::awaitingReview)
-                .containsExactly(tuple("Senate passes the aviation bill", null, true));
+                .extracting(FeedItemDto::headline, FeedItemDto::storyId)
+                .containsExactly(tuple("Nvidia ships a new AI chip", null));
+
+        long manual = insertOpenedStory(
+                "Nvidia ships a new AI chip", "https://example.com/senate", "MANUAL");
+        assertThat(feeds.list())
+                .extracting(FeedItemDto::headline, FeedItemDto::storyId)
+                .containsExactly(tuple("Nvidia ships a new AI chip", manual));
         assertThat(manual).isNotEqualTo(eventStory);
     }
 
@@ -190,14 +193,14 @@ class IngestFeedServiceTest {
         insertArticle(
                 "example",
                 "https://example.com/house",
-                "House sends the aviation bill",
+                "Software makers ship a cloud patch",
                 now.minus(Duration.ofMinutes(1)));
-        long eventKey = insertEvent(articleKey("https://example.com/house"), "Senate passes the aviation bill", null);
+        long eventKey = insertEvent(articleKey("https://example.com/house"), "Nvidia ships a new AI chip", null);
         insertMembership(articleKey("https://example.com/house"), eventKey, "APPROVED");
 
         assertThat(feeds.list())
-                .extracting(FeedItemDto::storyId, FeedItemDto::awaitingReview)
-                .containsExactly(tuple(null, false));
+                .extracting(FeedItemDto::storyId)
+                .containsExactly((Long) null);
     }
 
     @Test
@@ -301,7 +304,7 @@ class IngestFeedServiceTest {
         Instant now = Instant.now();
         insertPublisher("npr", "NPR");
         insertSource("npr", "npr-politics", true, true, true);
-        insertArticle("npr", "https://npr.org/senate", "Senate sets the vote", now.minus(Duration.ofHours(1)));
+        insertArticle("npr", "https://npr.org/senate", "Nvidia ships a new AI chip", now.minus(Duration.ofHours(1)));
 
         insertPublisher("nasa", "NASA");
         insertArticle("nasa", "https://www.nasa.gov/storm", "Storm over the coast", now.minus(Duration.ofHours(1)));
@@ -310,9 +313,9 @@ class IngestFeedServiceTest {
 
         assertThat(feeds.list())
                 .extracting(FeedItemDto::publisherName, FeedItemDto::headline, FeedItemDto::url)
-                .containsExactly(tuple("NPR", "Senate sets the vote", "https://npr.org/senate"));
+                .containsExactly(tuple("NPR", "Nvidia ships a new AI chip", "https://npr.org/senate"));
         assertThat(headlines("Storm over the coast")).isEqualTo(1);
-        assertThat(headlines("Senate sets the vote")).isEqualTo(1);
+        assertThat(headlines("Nvidia ships a new AI chip")).isEqualTo(1);
     }
 
     @Test

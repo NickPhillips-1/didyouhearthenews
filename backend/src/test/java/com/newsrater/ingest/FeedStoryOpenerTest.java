@@ -31,7 +31,7 @@ class FeedStoryOpenerTest {
         private int created;
 
         private RecordingStories() {
-            super(null, null, null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null);
         }
 
         @Override

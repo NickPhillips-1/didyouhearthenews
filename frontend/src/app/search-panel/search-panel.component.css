@@ -32,8 +32,8 @@
   width: min(640px, 100%);
   max-height: min(560px, calc(100dvh - 128px));
   overflow: hidden;
-  background: var(--color-bg-surface);
-  border-radius: 16px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-card);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
   opacity: 0;
   transform: translate3d(0, -10px, 0) scale(0.98);

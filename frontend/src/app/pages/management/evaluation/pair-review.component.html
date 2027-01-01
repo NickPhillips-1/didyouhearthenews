@@ -43,7 +43,7 @@
             </svg>
           </button>
           @if (settingsOpen()) {
-            <form id="pair-settings" class="pair-settings" (submit)="$event.preventDefault(); saveSettings()">
+            <form id="pair-settings" class="pair-settings glass-overlay" (submit)="$event.preventDefault(); saveSettings()">
               <div class="m-field">
                 <label for="pair-daily">Pairs to review each day</label>
                 <input

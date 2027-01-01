@@ -486,9 +486,8 @@
   width: min(28rem, calc(100vw - 1.5rem));
   height: calc(100vh - 1.5rem);
   overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--m-radius-panel, 12px);
-  background: var(--color-bg-surface);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--m-radius-panel, 20px);
   transform: translateX(calc(100% + 1.5rem));
   visibility: hidden;
 }
@@ -597,11 +596,10 @@
   }
 
   .ac-drawer {
-    top: 0;
-    right: 0;
-    width: 100vw;
-    height: 100vh;
-    border-radius: 0;
+    top: var(--chrome-inset);
+    right: var(--chrome-inset);
+    width: calc(100vw - (var(--chrome-inset) * 2));
+    height: calc(100dvh - (var(--chrome-inset) * 2));
   }
 }
 

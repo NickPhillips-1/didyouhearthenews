@@ -38,6 +38,11 @@ public class FeatureFlags {
      */
     private boolean monitoring = false;
 
+    /**
+     * Passwordless administrator login for local testing. Off unless the local profile turns it on.
+     */
+    private boolean localAdminLogin = false;
+
     public boolean isMonitoring() {
         return monitoring;
     }
@@ -100,5 +105,13 @@ public class FeatureFlags {
 
     public void setManagementWrites(boolean managementWrites) {
         this.managementWrites = managementWrites;
+    }
+
+    public boolean isLocalAdminLogin() {
+        return localAdminLogin;
+    }
+
+    public void setLocalAdminLogin(boolean localAdminLogin) {
+        this.localAdminLogin = localAdminLogin;
     }
 }

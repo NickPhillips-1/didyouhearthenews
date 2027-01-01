@@ -1,13 +1,13 @@
 <div class="mgmt" [class.mgmt--collapsed]="collapsed()" [class.mgmt--narrow]="narrow()" [class.mgmt--menu-open]="menuOpen()">
   <a class="mgmt-skip" href="#mgmt-main" (click)="skipToMain($event)">Skip to content</a>
 
-  <header class="mgmt-top">
+  <header class="mgmt-top glass-regular">
     <a class="mgmt-logo" routerLink="/" aria-label="Did you hear the news">
       <app-brand-mark [size]="22" />
     </a>
   </header>
 
-  <aside class="mgmt-rail" aria-label="Management navigation">
+  <aside class="mgmt-rail glass-regular" aria-label="Management navigation">
     <div class="mgmt-rail-head">
       <a class="mgmt-brand" routerLink="/" [attr.title]="collapsed() ? 'Did you hear the news' : null">
         <span class="mgmt-brand-name mgmt-fold">Did you hear the news</span>

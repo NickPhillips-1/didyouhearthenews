@@ -12,6 +12,7 @@ A first-visit dialog on the front page when the lead story has a photo.
 
 - Open the site root.
 - The dialog covers the front page only when the visible lead still has a photo and `news-rater.welcome-dismissed` is unset.
+- The lead itself prints the headline first. The photo follows that claim.
 - "Read the briefing", "I'm not interested", "Close", Escape, and the backdrop all dismiss it and leave the reader on the briefing.
 - The wordmark in the dialog is text. The link named "Did you hear the news" stays in the sidebar.
 

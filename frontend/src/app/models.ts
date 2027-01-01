@@ -11,6 +11,11 @@ export interface BiasDistribution {
   rightPct: number;
 }
 
+/** Story ids a reader has opened. Matches `StoryIdsRequest`. */
+export interface StoryIdsRequest {
+  ids: number[];
+}
+
 export interface Article {
   id: number;
   url: string;
@@ -29,6 +34,49 @@ export interface Article {
   fetchError: string | null;
 }
 
+export type EditorialNoteKind =
+  | 'SUMMARY'
+  | 'IMPACT'
+  | 'CONTEXT'
+  | 'FACT'
+  | 'ALLEGATION'
+  | 'DISPUTE'
+  | 'QUESTION'
+  | 'ANALYSIS'
+  | 'UPDATE'
+  | 'CORRECTION'
+  | 'PHOTO';
+
+/** One editor-approved statement with its public citation. */
+export interface EditorialNote {
+  kind: EditorialNoteKind;
+  text: string;
+  source: string;
+  url: string;
+  at: string | null;
+  primary: boolean;
+  imageUrl: string | null;
+  alt: string | null;
+}
+
+/** Public list metadata, built from the same visible article rows as the detail. */
+export interface Reading {
+  origin: string;
+  publicationCount: number;
+  ratedPublicationCount: number;
+  latestReportAt: string | null;
+  developmentAt: string | null;
+  hasImpact: boolean;
+  hasEvidence: boolean;
+  headlineOnly: boolean;
+  summary: string | null;
+  source: string | null;
+  url: string | null;
+  imageSource: string | null;
+  imageArticleUrl: string | null;
+  photo: EditorialNote | null;
+}
+
 export interface Story {
   id: number;
   title: string;
@@ -37,6 +85,8 @@ export interface Story {
   createdAt: string;
   distribution: BiasDistribution;
   articles: Article[];
+  /** Reviewed notes. Absent on older responses. */
+  notes?: EditorialNote[];
 }
 
 export interface SideHeadline {
@@ -71,6 +121,8 @@ export interface StorySummary {
   /** Rated outlets behind the bar, one per tracked article. */
   sources: RatedSource[];
   sides: SideHeadline[];
+  /** Publication counts and attributed reading. Absent on older responses. */
+  reading?: Reading;
 }
 
 /** One briefing in the search panel. No coverage curve. */
@@ -103,10 +155,9 @@ export interface FeedItem {
   /**
    * Published clustered briefing when this headline is an approved member.
    * Otherwise the briefing whose title is this headline. Null when neither exists.
+   * A headline still on review does not use the candidate event.
    */
   storyId: number | null;
-  /** True when the headline is still on the review queue and must not open a briefing. */
-  awaitingReview: boolean;
 }
 
 /** One headline waiting in the editorial cluster queue. */

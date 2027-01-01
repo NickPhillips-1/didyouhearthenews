@@ -1,6 +1,5 @@
-<section class="dist" aria-labelledby="bias-dist-label">
+<section class="dist" aria-label="Coverage by leaning">
   <div class="head">
-    <h2 id="bias-dist-label">Bias distribution</h2>
     <button
       type="button"
       class="expand"
@@ -30,7 +29,7 @@
         aria-labelledby="bias-dialog-title"
       >
         <div class="panel-head">
-          <h2 id="bias-dialog-title">Bias distribution</h2>
+          <h2 id="bias-dialog-title">Bias Distribution</h2>
           <button #closeButton type="button" class="close" aria-label="Close" (click)="close()">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
@@ -39,9 +38,7 @@
         </div>
         <div class="panel-body">
           @if (shareSentence) {
-            <ul class="share">
-              <li>{{ shareSentence }}</li>
-            </ul>
+            <p class="share">{{ shareSentence }}</p>
           }
           <ng-container
             [ngTemplateOutlet]="chart"
@@ -91,9 +88,9 @@
 
   @if (untracked.length > 0) {
     @if (limitUntracked) {
-      <span class="subhead">Untracked bias</span>
+      <span class="subhead">Untracked articles</span>
     } @else {
-      <h3 id="untracked-bias-label">Untracked bias</h3>
+      <h3 id="untracked-bias-label">Untracked articles</h3>
     }
     <div
       class="untracked"

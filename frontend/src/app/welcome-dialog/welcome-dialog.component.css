@@ -32,8 +32,8 @@
   width: min(880px, 100%);
   height: min(520px, calc(100dvh - 48px));
   overflow: hidden;
-  background: var(--color-bg-surface);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-card);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
   opacity: 0;
   transform: translate3d(0, 8px, 0);
@@ -62,7 +62,7 @@
   padding: 56px 40px 40px;
   overflow: auto;
   text-align: center;
-  background: var(--color-bg-surface);
+  background: transparent;
 }
 
 .welcome-close {
@@ -150,7 +150,7 @@
 .welcome-primary,
 .welcome-secondary {
   height: 44px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-capsule);
   font: inherit;
   font-size: 14px;
   font-weight: 600;

@@ -11,8 +11,7 @@ import java.time.Instant;
  * {@code storyId} is the published clustered briefing when this headline is an
  * approved member of that event. Otherwise it is the briefing whose title is
  * this headline and whose articles include this URL. Null when neither exists.
- * {@code awaitingReview} is true when the headline is still on the review
- * queue. That row has no {@code storyId} and does not open a briefing.
+ * A headline still on the review queue does not open the candidate event.
  */
 public record FeedItemDto(
         String publisherName,
@@ -21,7 +20,6 @@ public record FeedItemDto(
         String url,
         String imageUrl,
         BiasDistributionDto distribution,
-        Long storyId,
-        boolean awaitingReview
+        Long storyId
 ) {
 }

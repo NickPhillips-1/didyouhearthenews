@@ -43,6 +43,18 @@ public class AccountController {
         return accountService.login(request, http, response);
     }
 
+    @GetMapping("/local-admin")
+    public ResponseEntity<Void> localAdmin() {
+        return accountService.localAdminLoginAvailable()
+                ? ResponseEntity.noContent().build()
+                : ResponseEntity.notFound().build();
+    }
+
+    @PostMapping("/local-admin")
+    public AccountDto localAdminLogin(HttpServletRequest http, HttpServletResponse response) {
+        return accountService.localAdminLogin(http, response);
+    }
+
     @GetMapping("/me")
     public ResponseEntity<AccountDto> me() {
         return accountService.current()

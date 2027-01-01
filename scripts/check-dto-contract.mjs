@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const pairs = [
+  ['backend/src/main/java/com/newsrater/dto/ReadingDto.java', 'ReadingDto', 'Reading'],
+  ['backend/src/main/java/com/newsrater/dto/EditorialNoteDto.java', 'EditorialNoteDto', 'EditorialNote'],
   ['backend/src/main/java/com/newsrater/dto/StoryDto.java', 'StoryDto', 'Story'],
   ['backend/src/main/java/com/newsrater/dto/StorySummaryDto.java', 'StorySummaryDto', 'StorySummary'],
   ['backend/src/main/java/com/newsrater/dto/StorySearchHitDto.java', 'StorySearchHitDto', 'StorySearchHit'],
@@ -13,6 +15,7 @@ const pairs = [
   ['backend/src/main/java/com/newsrater/dto/RatedSourceDto.java', 'RatedSourceDto', 'RatedSource'],
   ['backend/src/main/java/com/newsrater/dto/ArticleDto.java', 'ArticleDto', 'Article'],
   ['backend/src/main/java/com/newsrater/dto/BiasDistributionDto.java', 'BiasDistributionDto', 'BiasDistribution'],
+  ['backend/src/main/java/com/newsrater/dto/StoryIdsRequest.java', 'StoryIdsRequest', 'StoryIdsRequest'],
   ['backend/src/main/java/com/newsrater/dto/CreateStoryRequest.java', 'CreateStoryRequest', 'CreateStoryRequest'],
   ['backend/src/main/java/com/newsrater/dto/FeedItemDto.java', 'FeedItemDto', 'FeedItem'],
   ['backend/src/main/java/com/newsrater/dto/ClusterReviewDto.java', 'ClusterReviewDto', 'ClusterReview'],

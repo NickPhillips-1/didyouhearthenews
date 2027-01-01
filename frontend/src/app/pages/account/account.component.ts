@@ -14,9 +14,11 @@ export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
   mode: 'login' | 'signup' = 'login';
   error = '';
   pending = false;
+  localAdminLogin = false;
   @ViewChild('email') emailInput?: ElementRef<HTMLInputElement>;
   private dataSub?: Subscription;
   private inflight?: Subscription;
+  private localAdminSub?: Subscription;
 
   constructor(
     private route: ActivatedRoute,
@@ -30,6 +32,13 @@ export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
       this.error = '';
       this.pending = false;
       this.inflight?.unsubscribe();
+      this.localAdminLogin = false;
+      this.localAdminSub?.unsubscribe();
+      if (this.mode === 'login') {
+        this.localAdminSub = this.accounts.localAdminLoginAvailable().subscribe((available) => {
+          this.localAdminLogin = available;
+        });
+      }
     });
   }
 
@@ -40,6 +49,7 @@ export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.dataSub?.unsubscribe();
     this.inflight?.unsubscribe();
+    this.localAdminSub?.unsubscribe();
   }
 
   get heading(): string {
@@ -70,6 +80,27 @@ export class AccountComponent implements OnInit, AfterViewInit, OnDestroy {
     this.inflight?.unsubscribe();
     this.inflight = request.subscribe({
         next: () => {
+        this.pending = false;
+        const next = this.route.snapshot.queryParamMap.get('next');
+        const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+        void this.router.navigateByUrl(target);
+      },
+      error: (failure: unknown) => {
+        this.pending = false;
+        this.error = messageFrom(failure);
+      }
+    });
+  }
+
+  loginAsAdmin(): void {
+    if (this.pending || this.mode !== 'login' || !this.localAdminLogin) {
+      return;
+    }
+    this.pending = true;
+    this.error = '';
+    this.inflight?.unsubscribe();
+    this.inflight = this.accounts.localAdminLogin().subscribe({
+      next: () => {
         this.pending = false;
         const next = this.route.snapshot.queryParamMap.get('next');
         const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';

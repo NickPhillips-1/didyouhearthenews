@@ -1,7 +1,9 @@
 package com.newsrater.controller;
 
+import com.newsrater.dto.BiasDistributionDto;
 import com.newsrater.dto.CreateStoryRequest;
 import com.newsrater.dto.StoryDto;
+import com.newsrater.dto.StoryIdsRequest;
 import com.newsrater.dto.StorySearchHitDto;
 import com.newsrater.dto.StorySummaryDto;
 import com.newsrater.service.StoryService;
@@ -77,6 +79,15 @@ public class StoryController {
     @GetMapping("/index")
     public List<StorySearchHitDto> index() {
         return storyService.searchIndex();
+    }
+
+    @PostMapping("/distribution")
+    @Operation(
+            summary = "Coverage for opened stories",
+            description = "Combine Left, Center, and Right coverage for the story ids a reader has opened."
+    )
+    public BiasDistributionDto distribution(@RequestBody(required = false) StoryIdsRequest request) {
+        return storyService.distributionFor(request == null ? List.of() : request.ids());
     }
 
     @GetMapping("/{id}")

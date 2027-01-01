@@ -6,8 +6,8 @@
   --m-text: 0.875rem;
   --m-text-md: 0.9375rem;
   --m-radius: 6px;
-  --m-radius-tile: 10px;
-  --m-radius-panel: 12px;
+  --m-radius-tile: var(--radius-lg);
+  --m-radius-panel: var(--radius-chrome);
   --m-ok: #1a7f37;
   --m-warn: #be185d;
   --m-bad: #c62828;
@@ -315,6 +315,37 @@
   color: var(--color-text);
   font: inherit;
   font-size: var(--m-text-sm);
+}
+
+/* Safari ignores min-height on native selects and grows date fields past the search box. */
+.m-input,
+.m-select {
+  height: 2rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1.2;
+}
+
+.m-select,
+select.m-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 1.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236b6f76' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 0.7rem;
+  cursor: pointer;
+}
+
+:root[data-theme='dark'] .mgmt .m-select,
+:root[data-theme='dark'] .mgmt select.m-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%239d9b93' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.m-input[type='date']::-webkit-datetime-edit,
+.m-input[type='date']::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
 }
 
 .m-textarea {

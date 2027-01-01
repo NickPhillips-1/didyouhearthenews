@@ -6,8 +6,10 @@
   --mgmt-ease: 460ms cubic-bezier(0.22, 1, 0.36, 1);
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  grid-template-rows: var(--mgmt-bar) minmax(0, 1fr);
-  min-height: 100vh;
+  grid-template-rows: max-content minmax(0, 1fr);
+  gap: var(--chrome-inset);
+  min-height: 100dvh;
+  padding: var(--chrome-inset);
   background: var(--color-bg-page);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -32,12 +34,12 @@
 }
 
 .mgmt-skip:focus {
-  top: 0.75rem;
+  top: calc(var(--chrome-inset) + 0.25rem);
 }
 
 .mgmt-top {
   position: sticky;
-  top: 0;
+  top: var(--chrome-inset);
   z-index: 20;
   grid-column: 2;
   grid-row: 1;
@@ -45,14 +47,14 @@
   align-items: center;
   justify-content: flex-end;
   height: var(--mgmt-bar);
-  padding: 0.75rem 1.25rem 0;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-page);
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-chrome);
 }
 
 .mgmt-rail {
   position: sticky;
-  top: 0;
+  top: var(--chrome-inset);
   z-index: 25;
   grid-column: 1;
   grid-row: 1 / -1;
@@ -60,13 +62,13 @@
   flex-direction: column;
   gap: 0.5rem;
   width: var(--mgmt-rail);
-  height: 100vh;
+  height: calc(100dvh - (var(--chrome-inset) * 2));
   min-width: 0;
   padding: 0.75rem 0.625rem;
   overflow-x: hidden;
   overflow-y: auto;
-  border-right: 1px solid var(--color-border);
-  background: var(--color-bg-page);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-chrome);
   align-self: start;
   transition: width var(--mgmt-ease);
 }
@@ -452,13 +454,11 @@ button.mgmt-nav-section:hover {
 .mgmt--narrow .mgmt-rail {
   grid-row: 2;
   z-index: 25;
-  top: var(--mgmt-bar);
+  top: calc(var(--chrome-inset) + var(--mgmt-bar) + var(--chrome-inset));
   width: auto;
   height: auto;
-  max-height: calc(100vh - var(--mgmt-bar));
+  max-height: calc(100dvh - (var(--chrome-inset) * 3) - var(--mgmt-bar));
   padding: 0.5rem 0.875rem;
-  border-right: 0;
-  border-bottom: 1px solid var(--color-border);
   transition: none;
 }
 

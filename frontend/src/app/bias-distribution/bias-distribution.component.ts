@@ -33,7 +33,7 @@ function joinShares(sides: { label: string; pct: number }[]): string {
   return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
 }
 
-/** Open-distribution line. Percents come from the API. "69% of the sources are Center". */
+/** Open-distribution line. Percents come from the API. "69% of rated articles are Center". */
 function biasShareSentence(dist: BiasDistribution): string {
   if (dist.trackedTotal === 0) {
     return '';
@@ -44,7 +44,7 @@ function biasShareSentence(dist: BiasDistribution): string {
   }
   const parts = sides.map((side, index) =>
     index === 0
-      ? `${side.pct}% of the sources are ${side.label}`
+      ? `${side.pct}% of rated articles are ${side.label}`
       : `${side.pct}% are ${side.label}`
   );
   if (parts.length === 1) {
@@ -162,7 +162,7 @@ export class BiasDistributionComponent implements OnInit, OnDestroy, AfterViewCh
     return this.buildColumns(null);
   }
 
-  /** "69% of the sources are Center". Empty when nothing is tracked. */
+  /** "69% of rated articles are Center". Empty when nothing is tracked. */
   get shareSentence(): string {
     return this.distribution ? biasShareSentence(this.distribution) : '';
   }

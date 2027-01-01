@@ -74,7 +74,7 @@ class ManagementMonitoringIsolationTest {
     @Test
     void aFailingMeasurementLeavesCollectingGroupingAndPublishingAlone() {
         long article = fixtures.collected("test-wire", "https://testwire.example/one",
-                "Senate passes the funding bill", Instant.parse("2026-12-17T12:00:00Z"),
+                "Federal Reserve holds interest rates", Instant.parse("2026-12-17T12:00:00Z"),
                 Instant.parse("2026-12-17T12:01:00Z"));
         long run = succeededRun("2026-12-17T12:01:00Z");
 

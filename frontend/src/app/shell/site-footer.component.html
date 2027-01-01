@@ -1,0 +1,41 @@
+<footer class="site-footer">
+  <div class="site-footer-inner">
+  <div class="site-footer-brand">
+    <a routerLink="/" class="site-footer-logo" aria-label="Did you hear the news">
+      <app-brand-mark [size]="28" />
+      <span class="site-footer-name">Did you hear the news</span>
+    </a>
+  </div>
+
+  <nav class="site-footer-nav" aria-labelledby="footer-topics-heading">
+    <h2 id="footer-topics-heading" class="site-footer-heading">Topics</h2>
+    <ul class="site-footer-links">
+      <li>
+        <a routerLink="/">For you</a>
+      </li>
+      @for (desk of desks; track desk.id) {
+        <li>
+          <a [routerLink]="['/']" [queryParams]="{ topic: desk.id }">{{ desk.label }}</a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <nav class="site-footer-nav" aria-labelledby="footer-resources-heading">
+    <h2 id="footer-resources-heading" class="site-footer-heading">Resources</h2>
+    <ul class="site-footer-links">
+      @for (branch of officeBranches; track branch.label) {
+        <li>
+          <a [routerLink]="branch.path">{{ branch.label }}</a>
+        </li>
+      }
+      <li>
+        <a routerLink="/rating-system">How we label coverage</a>
+      </li>
+      <li>
+        <a routerLink="/reading">What you&rsquo;re reading</a>
+      </li>
+    </ul>
+  </nav>
+  </div>
+</footer>

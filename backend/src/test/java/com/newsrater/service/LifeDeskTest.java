@@ -18,5 +18,7 @@ class LifeDeskTest {
         assertThat(LifeDesk.excluded("Movie stars, skeptics square off over federal film tax credit")).isFalse();
         assertThat(LifeDesk.excluded("Senate passes the aviation safety bill")).isFalse();
         assertThat(LifeDesk.excluded("Elena Kagan questions the lawyer")).isFalse();
+        assertThat(LifeDesk.excluded("Ukraine and Russia extend the grain corridor deal")).isTrue();
+        assertThat(LifeDesk.excluded("Congress debates aid to Ukraine after the latest vote")).isFalse();
     }
 }

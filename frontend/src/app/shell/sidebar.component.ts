@@ -22,6 +22,7 @@ import { StoryApiService } from '../story-api.service';
 import { BrandMarkComponent } from '../brand-mark/brand-mark.component';
 import { StorySummary } from '../models';
 import { TopicMarkComponent } from '../topic-mark/topic-mark.component';
+import { OFFICE_BRANCH_LINKS } from '../office-nav';
 import {
   FOR_YOU_TOPIC_ID,
   TOPICS,
@@ -140,11 +141,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   @ViewChild('searchButton') searchButton?: ElementRef<HTMLButtonElement>;
 
   readonly forYou = TOPICS[0];
-  readonly officeBranches = [
-    { id: 'judicial', label: 'Judicial', path: '/office/judicial' },
-    { id: 'executive', label: 'Executive', path: '/office/executive' },
-    { id: 'legislative', label: 'Legislative', path: '/office/legislative' },
-  ] as const;
+  readonly officeBranches = OFFICE_BRANCH_LINKS;
   readonly sidebarRail = RAIL;
   readonly followingId = signal<string | null>(null);
   sidebarWidth = readSidebarWidth();
@@ -161,6 +158,8 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
 
   readonly reader = computed(() => this.accounts.account());
   private readonly administratorState = signal(false);
+  private readonly railFollowIds = signal<string[]>([]);
+  private railEmail: string | null | undefined = undefined;
   readonly administrator = this.administratorState.asReadonly();
   readonly deskSectionLabel = computed(() =>
     this.reader() ? 'Following' : 'Topics',
@@ -169,13 +168,13 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     const reader = this.reader();
     if (!reader) {
       return TOPICS.filter(
-        (topic) => topic.id !== FOR_YOU_TOPIC_ID && topic.id !== 'us',
+        (topic) => topic.id !== FOR_YOU_TOPIC_ID,
       );
     }
-    if (reader.topicIds.length === 0) {
+    const wanted = new Set(this.railFollowIds());
+    if (wanted.size === 0) {
       return [];
     }
-    const wanted = new Set(reader.topicIds);
     return TOPICS.filter((topic) => wanted.has(topic.id));
   });
   readonly railTopics = computed(() => this.deskTopics());
@@ -186,12 +185,7 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
       (topic) => topic.id === this.selectedTopicState(),
     ),
   );
-  readonly trendingTopics = computed(() => {
-    const followed = new Set(this.reader()?.topicIds ?? []);
-    return trendingDesks(this.storiesState()).filter(
-      (topic) => !followed.has(topic.id),
-    );
-  });
+  readonly trendingTopics = computed(() => trendingDesks(this.storiesState()));
 
   private readonly onScroll = (): void => {
     if (!this.moreTopicsOpen) {
@@ -257,6 +251,13 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
     private accounts: AccountApiService,
     private storiesApi: StoryApiService,
   ) {
+    effect(() => {
+      const reader = this.accounts.account();
+      const email = reader?.email ?? null;
+      if (this.railEmail === undefined || this.railEmail !== email) {
+        this.refreshFollowRail();
+      }
+    });
     effect((onCleanup) => {
       const reader = this.accounts.account();
       if (!reader) {
@@ -283,7 +284,10 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.changeDetector.markForCheck());
+      .subscribe(() => {
+        this.refreshFollowRail();
+        this.changeDetector.markForCheck();
+      });
   }
 
   ngAfterViewInit(): void {
@@ -409,6 +413,16 @@ export class SidebarComponent implements AfterViewInit, OnDestroy {
   selectOverflowTopic(topic: Topic): void {
     this.closeMoreTopics();
     this.selectTopic(topic);
+  }
+
+  deskFollowed(topic: Topic): boolean {
+    return this.reader()?.topicIds.includes(topic.id) ?? false;
+  }
+
+  private refreshFollowRail(): void {
+    const reader = this.accounts.account();
+    this.railEmail = reader?.email ?? null;
+    this.railFollowIds.set([...(reader?.topicIds ?? [])]);
   }
 
   followFromTrending(topic: Topic, event: Event): void {

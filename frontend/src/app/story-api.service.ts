@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import {
+  BiasDistribution,
   CreateStoryRequest,
   ClusterReview,
   FeedItem,
@@ -88,7 +89,7 @@ import {
   StorySearchHit,
   StorySummary,
 } from './models';
-import { retiredLifeStory } from './topics';
+import { offCatalogStory } from './topics';
 
 /** Stories page query. from and to are ISO date-times on last updated. ids narrows to story ids. */
 export interface ManagementStoryQuery {
@@ -218,13 +219,13 @@ export class StoryApiService {
 
   list(): Observable<StorySummary[]> {
     return this.http.get<StorySummary[]>(this.base).pipe(
-      map((stories) => stories.filter((story) => !retiredLifeStory(story.title)))
+      map((stories) => stories.filter((story) => !offCatalogStory(story.title)))
     );
   }
 
   searchIndex(): Observable<StorySearchHit[]> {
     return this.http.get<StorySearchHit[]>(`${this.base}/index`).pipe(
-      map((stories) => stories.filter((story) => !retiredLifeStory(story.title)))
+      map((stories) => stories.filter((story) => !offCatalogStory(story.title)))
     );
   }
 
@@ -232,9 +233,13 @@ export class StoryApiService {
     return this.http.get<Story>(`${this.base}/${id}`).pipe(
       map((story) => ({
         ...story,
-        articles: (story.articles ?? []).filter((article) => !retiredLifeStory(article.title ?? ''))
+        articles: (story.articles ?? []).filter((article) => !offCatalogStory(article.title ?? ''))
       }))
     );
+  }
+
+  distributionFor(ids: number[]): Observable<BiasDistribution> {
+    return this.http.post<BiasDistribution>(`${this.base}/distribution`, { ids });
   }
 
   create(request: CreateStoryRequest): Observable<Story> {
@@ -243,7 +248,7 @@ export class StoryApiService {
 
   feed(): Observable<FeedItem[]> {
     return this.http.get<FeedItem[]>('/api/feed').pipe(
-      map((items) => items.filter((item) => !retiredLifeStory(item.headline)))
+      map((items) => items.filter((item) => !offCatalogStory(item.headline)))
     );
   }
 
