@@ -10,7 +10,7 @@ import { StoryArticleTrackComponent } from '../../story-article-track/story-arti
 import { storiesLikeThis } from './related-stories';
 import { briefingView, dateValue, reportedText } from './briefing';
 
-type CoverageFilter = 'ALL' | 'LEFT' | 'CENTER' | 'RIGHT' | 'UNTRACKED';
+type CoverageFilter = 'ALL' | 'LEFT' | 'CENTER' | 'RIGHT';
 
 @Component({
   selector: 'app-story',
@@ -35,7 +35,6 @@ export class StoryComponent implements OnInit, OnDestroy {
     { id: 'LEFT', label: 'Left' },
     { id: 'CENTER', label: 'Center' },
     { id: 'RIGHT', label: 'Right' },
-    { id: 'UNTRACKED', label: 'Untracked' },
   ];
 
   private routeSub?: Subscription;
@@ -206,39 +205,6 @@ export class StoryComponent implements OnInit, OnDestroy {
       return rows;
     }
     return rows.filter((row) => row.side === this.coverageFilter);
-  }
-
-  get numberedSources(): { article: Article; primary: boolean }[] {
-    const story = this.story;
-    if (!story) {
-      return [];
-    }
-    const primary = (story.notes ?? []).find((note) => note.primary);
-    const rows = story.articles.map((article) => ({
-      article,
-      primary: !!primary && article.url === primary.url,
-    }));
-    if (primary && !rows.some((row) => row.article.url === primary.url)) {
-      rows.unshift({
-        article: {
-          id: -1,
-          url: primary.url,
-          domain: '',
-          title: primary.text,
-          excerpt: primary.text,
-          imageUrl: null,
-          publishedAt: primary.at,
-          outletName: primary.source,
-          bias: 'UNTRACKED',
-          biasLabel: 'Untracked',
-          displayBias: null,
-          fetchStatus: 'OK',
-          fetchError: null,
-        },
-        primary: true,
-      });
-    }
-    return rows;
   }
 
   get breakdown(): CoverageBreakdown | null {

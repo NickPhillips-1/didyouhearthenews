@@ -4,16 +4,16 @@
   container-type: inline-size;
   container-name: sidebar;
   position: sticky;
-  top: 0;
+  top: var(--chrome-inset);
   z-index: 20;
   align-self: flex-start;
   flex: 0 0 var(--sidebar-width, 192px);
   display: flex;
   flex-direction: column;
   width: var(--sidebar-width, 192px);
-  height: 100vh;
-  background: var(--color-bg-chrome);
-  border-right: 1px solid var(--color-hairline);
+  height: calc(100dvh - (var(--chrome-inset) * 2));
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-chrome);
   transition:
     width var(--sidebar-duration) var(--sidebar-ease),
     flex-basis var(--sidebar-duration) var(--sidebar-ease),
@@ -81,7 +81,7 @@
 .sidebar-resize {
   position: absolute;
   top: 0;
-  right: -3px;
+  right: 0;
   z-index: 6;
   width: 7px;
   height: 100%;
@@ -333,8 +333,7 @@
   margin: 0;
   padding: 6px;
   overflow-y: auto;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-hairline);
+  border: 1px solid var(--glass-edge);
   border-radius: 12px;
   box-shadow: var(--shadow-menu);
   visibility: hidden;
@@ -354,26 +353,32 @@
   min-width: 0;
 }
 
-.sidebar-section[aria-label='Following'] .sidebar-desk {
+.sidebar-desk:has(.sidebar-follow),
+.more-topics-row:has(.sidebar-follow) {
   padding-right: 4px;
   border-radius: 8px;
   transition: background 160ms ease;
 }
 
-.sidebar-section[aria-label='Following'] .sidebar-desk:hover {
+.sidebar-desk:has(.sidebar-follow):hover,
+.more-topics-row:has(.sidebar-follow):hover {
   background: color-mix(in srgb, var(--color-text) 6%, transparent);
 }
 
-.sidebar-section[aria-label='Following'] .sidebar-desk:has(.sidebar-link.is-current) {
+.sidebar-desk:has(.sidebar-follow):has(.sidebar-link.is-current),
+.more-topics-row:has(.sidebar-follow):has(.more-topics-option[aria-current='true']) {
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 
-.sidebar-section[aria-label='Following'] .sidebar-desk .sidebar-link:hover,
-.sidebar-section[aria-label='Following'] .sidebar-desk .sidebar-link.is-current {
+.sidebar-desk:has(.sidebar-follow) .sidebar-link:hover,
+.sidebar-desk:has(.sidebar-follow) .sidebar-link.is-current,
+.more-topics-row:has(.sidebar-follow) .more-topics-option:hover,
+.more-topics-row:has(.sidebar-follow) .more-topics-option[aria-current='true'] {
   background: transparent;
 }
 
-.sidebar-section[aria-label='Following'] .sidebar-follow {
+.sidebar-desk:has(.sidebar-follow) .sidebar-follow,
+.more-topics-row:has(.sidebar-follow) .sidebar-follow {
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -793,6 +798,7 @@
 .sidebar.is-collapsed .sidebar-desk {
   justify-content: center;
   width: 100%;
+  padding-right: 0;
 }
 
 .sidebar.is-collapsed app-topic-mark {
@@ -1064,10 +1070,12 @@
   .sidebar:not(.is-collapsed) {
     position: fixed;
     z-index: 40;
-    top: 0;
-    height: calc(100dvh - var(--tab-bar-space));
+    top: var(--chrome-inset);
+    left: var(--chrome-inset);
+    height: calc(100dvh - var(--tab-bar-space) - var(--chrome-inset));
     width: min(280px, calc(100vw - 56px));
     flex-basis: min(280px, calc(100vw - 56px));
+    border-radius: var(--radius-chrome);
   }
 
   .sidebar.is-collapsed {

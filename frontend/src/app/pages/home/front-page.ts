@@ -33,8 +33,6 @@ export interface Edition {
 /** Today's pictured edition, capped for the Daily Briefing card. */
 export interface DailyBriefing {
   lead: StorySummary;
-  others: StorySummary[];
-  more: boolean;
   storyCount: number;
   articleCount: number;
   readMinutes: number;
@@ -47,8 +45,9 @@ const DESK_LIMIT = 6;
 const DESK_STORY_LIMIT = 4;
 const LATEST_LIMIT = 8;
 const BRIEFING_LIMIT = 8;
-const BRIEFING_OTHERS = 3;
 const TOP_NEWS_LIMIT = 5;
+/** On For you, pictured stories under the lead in Top stories, to balance Daily Briefing + Top News Stories. */
+const TOP_SUPPORT_LIMIT = TOP_NEWS_LIMIT - 1;
 
 export function timestamp(iso: string | null | undefined): number {
   const time = iso ? Date.parse(iso) : NaN;
@@ -188,8 +187,9 @@ export function latest(items: FeedItem[]): FeedItem[] {
 }
 
 /**
- * Daily Briefing for the current edition. The first pictured story leads.
- * Other titles stay on the card. Each item still opens that briefing.
+ * Daily Briefing for the reader's pictured edition. The first pictured story
+ * of that ranking leads, and it is the same lead as Top stories.
+ * Counts cover the pictured stories on the card. The lead title opens that briefing.
  */
 export function dailyBriefing(stories: StorySummary[]): DailyBriefing | null {
   const picked = stories.slice(0, BRIEFING_LIMIT);
@@ -197,18 +197,20 @@ export function dailyBriefing(stories: StorySummary[]): DailyBriefing | null {
   if (!lead) {
     return null;
   }
-  const others = picked.slice(1, 1 + BRIEFING_OTHERS);
   return {
     lead,
-    others,
-    more: picked.length > 1 + others.length,
     storyCount: picked.length,
     articleCount: picked.reduce((sum, story) => sum + (story.articleCount || 0), 0),
     readMinutes: Math.max(1, picked.length),
   };
 }
 
-/** Top News Stories under Daily Briefing. Same pictured edition order, capped. */
+/** Top News Stories under Daily Briefing. The reader's pictured edition order, capped. */
 export function topNewsStories(stories: StorySummary[]): StorySummary[] {
   return stories.slice(0, TOP_NEWS_LIMIT);
+}
+
+/** Pictured stories under the For you lead, excluding the lead, capped. */
+export function supportingTopStories(all: StorySummary[], leadId: number): StorySummary[] {
+  return all.filter((story) => story.id !== leadId).slice(0, TOP_SUPPORT_LIMIT);
 }

@@ -6,16 +6,16 @@ The front page opens on the event. The story page keeps coverage after that brie
 
 - `reader-edition-empty`: a fresh database shows "No stories yet" and the brand "Did you hear the news". Daily Briefing stays off that empty page.
 - `reader-edition-lead`: the lead headline comes before the photo. The publication count is distinct names, not article volume.
-- `reader-edition-briefing`: on For you, Daily Briefing sits to the left of the top story. Top News Stories sits directly below that card, in the same column width, and lists at most five stories. Each title on the card or in the list opens that briefing.
+- `reader-edition-briefing`: on For you, Daily Briefing sits to the left of the top story. Top News Stories sits directly below that card, in the same column width, and lists at most five stories. The lead headline on the card opens that briefing. Each title in the list opens that briefing. The briefing lead and the top story are the same pictured lead. Saved desks lead that ranking. Top stories shows the lead, then up to four other pictured edition stories under it on For you, each with a photo, headline, dek, and coverage bar. A supporting headline opens that briefing.
 - `reader-edition-latest`: a Latest row keeps its photo beside the headline when a real photo exists.
-- `reader-edition-story`: the story page lists numbered sources. "How it’s being covered" follows the briefing.
+- `reader-edition-story`: the story page shows the article track in the region named "Sources". "How it’s being covered" follows the briefing.
 
 ## How to get to it (user POV)
 
 - Open the site root.
 - The header brand "Did you hear the news" is always on that page.
 - The lead link is named "Lead story: " plus the title.
-- Daily Briefing sits to the left of the top story when the front page has a pictured lead. Top News Stories sits directly below Daily Briefing, in the same column width.
+- Daily Briefing sits to the left of the top story when the front page has a pictured lead. Top News Stories sits directly below Daily Briefing, in the same column width. Under Top stories, the other pictured top stories follow the lead, each with a photo, headline, and dek.
 - Latest News Stories sits under the topic sections.
 - A story opens on the headline. Sources and coverage comparison follow.
 
@@ -31,11 +31,11 @@ Preconditions: `up` and `doctor ok`. Fresh data has no stories.
 
 `reader-edition-lead`, `reader-edition-briefing`, `reader-edition-latest`, and `reader-edition-story` are unmet on a fresh verify database. Do not seed through a hidden endpoint. When stories exist:
 
-- Briefing: `text` includes "Daily Briefing" and "Top News Stories". The Daily Briefing region is left of the top story on a wide canvas. Top News Stories follows Daily Briefing in that same column and lists at most five stories. A title on the card or in the list opens `/stories/:id`. Capture `artifacts/verify/evidence/reader-edition-briefing.png`.
+- Briefing: `text` includes "Daily Briefing" and "Top News Stories". The Daily Briefing region is left of the top story on a wide canvas. Top News Stories follows Daily Briefing in that same column and lists at most five stories. The lead headline on the card opens `/stories/:id`. A title in the list opens `/stories/:id`. The briefing lead and the top story are the same title. Under Top stories, up to four pictured edition stories follow the lead on For you, each with a photo, headline, dek, and coverage bar. A supporting headline opens `/stories/:id`. Capture `artifacts/verify/evidence/reader-edition-briefing.png`. A topic page still hides Daily Briefing and Top News Stories, and still shows those supporting top stories under the lead when the edition has them.
 
 - Lead: `aria` includes "Lead story:". The headline is above the photo in the page order. A publication count uses "publication" or "publications" when `reading.publicationCount` is greater than 0. Do not treat `articleCount` as that count.
 - Latest: when a feed row has a real photo, that photo sits beside the headline. Capture `artifacts/verify/evidence/reader-edition-home.png`.
-- Story: open the lead. Expect "STORY BRIEFING", the title, numbered sources under "Sources and evidence", and "How it’s being covered" after the opening. Capture `artifacts/verify/evidence/reader-edition-story.png`.
+- Story: open the lead. Expect the title, a region named "Sources", and "How it’s being covered" after the opening. Capture `artifacts/verify/evidence/reader-edition-story.png`.
 
 ## Gotchas
 

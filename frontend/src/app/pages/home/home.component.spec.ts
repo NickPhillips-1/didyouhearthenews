@@ -81,6 +81,7 @@ describe('HomeComponent', () => {
     expect(root.textContent).toContain('Business');
     expect(root.textContent).toContain('Technology');
     expect(root.textContent).toContain('Economy');
+    expect(root.textContent).toContain('Politics');
     expect(root.textContent).toContain('Media');
   });
 

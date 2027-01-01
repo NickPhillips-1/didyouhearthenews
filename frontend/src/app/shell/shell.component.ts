@@ -7,6 +7,7 @@ import { OnboardingDialogComponent } from '../onboarding-dialog/onboarding-dialo
 import { SearchPanelComponent } from '../search-panel/search-panel.component';
 import { Account, StorySummary } from '../models';
 import { FOR_YOU_TOPIC_ID, findSubtopic, TOPICS } from '../topics';
+import { SiteFooterComponent } from './site-footer.component';
 import { SidebarComponent, readSidebarCollapsed } from './sidebar.component';
 
 @Component({
@@ -16,7 +17,8 @@ import { SidebarComponent, readSidebarCollapsed } from './sidebar.component';
     RouterLink,
     SearchPanelComponent,
     OnboardingDialogComponent,
-    SidebarComponent
+    SidebarComponent,
+    SiteFooterComponent
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.css'

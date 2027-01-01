@@ -11,7 +11,7 @@ Left, Center, and Right percents come from the API. Untracked outlets are counte
 ## How to get to it (user POV)
 
 - Home: the lead shows a compact bar under the publication line. Latest rows show the compact bar and no visible article line. When nothing is tracked, the compact bar stays, with no percent labels and no "No tracked sources".
-- Story page: Coverage breakdown sits after the opening. When articles are rated, it lists Left, Center, and Right with API percents. Coverage groups All, Left, Center, Right, and Untracked switch the comparison.
+- Story page: Coverage breakdown sits after the opening. When articles are rated, it lists Left, Center, and Right with API percents. Coverage groups All, Left, Center, and Right switch the comparison.
 
 ## Driving it with scripts/control-news-rater
 

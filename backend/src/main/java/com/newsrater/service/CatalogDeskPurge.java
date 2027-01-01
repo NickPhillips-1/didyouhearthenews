@@ -17,9 +17,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Drops briefings and ingest rows filed outside Technology, Economy, Business, Music, and Media.
+ * Drops briefings and ingest rows filed outside Technology, Economy, Business, Politics, and Media.
  * Saved reader desks that left the catalog are cleared. Clustering will not copy
- * a purged ingest headline back.
+ * a purged ingest headline back. Billboard, Pitchfork, and Rolling Stone rows leave
+ * even when the headline has no music keyword.
  */
 @Component
 public class CatalogDeskPurge {
@@ -40,7 +41,7 @@ public class CatalogDeskPurge {
     public void remove() {
         int followed = jdbc.update("""
                 DELETE FROM reader_interest
-                WHERE topic_id NOT IN ('technology', 'economy', 'business', 'music', 'media')
+                WHERE topic_id NOT IN ('technology', 'economy', 'business', 'politics', 'media')
                 """);
         List<Story> dropStories = new ArrayList<>();
         int looseArticles = 0;
@@ -50,7 +51,8 @@ public class CatalogDeskPurge {
                 continue;
             }
             List<Article> drop = story.getArticles().stream()
-                    .filter(article -> CatalogDesk.excluded(article.getTitle()))
+                    .filter(article -> CatalogDesk.excluded(article.getTitle())
+                            || CatalogDesk.musicPublisher(article.getUrl()))
                     .toList();
             if (drop.isEmpty()) {
                 continue;
@@ -79,8 +81,13 @@ public class CatalogDeskPurge {
 
     private int purgeOffCatalogIngest() {
         List<Long> drop = new ArrayList<>();
-        jdbc.query("SELECT article_key, headline FROM ingest.fact_article", rs -> {
-            if (CatalogDesk.excluded(rs.getString("headline"))) {
+        jdbc.query("""
+                SELECT f.article_key, f.headline, a.canonical_url
+                FROM ingest.fact_article f
+                JOIN ingest.dim_article a ON a.article_key = f.article_key
+                """, rs -> {
+            if (CatalogDesk.excluded(rs.getString("headline"))
+                    || CatalogDesk.musicPublisher(rs.getString("canonical_url"))) {
                 drop.add(rs.getLong("article_key"));
             }
         });

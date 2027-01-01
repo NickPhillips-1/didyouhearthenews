@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, finalize, map, tap } from 'rxjs';
+import { Observable, catchError, finalize, map, of, tap } from 'rxjs';
 import { Account } from './models';
 
 /**
@@ -44,6 +44,25 @@ export class AccountApiService {
   login(email: string, password: string): Observable<Account> {
     this.generation += 1;
     return this.http.post<Account>(`${this.base}/login`, { email, password }, { withCredentials: true }).pipe(
+      tap((account) => {
+        this.account.set(account);
+        this.settled.set(true);
+      }),
+      finalize(() => this.settled.set(true))
+    );
+  }
+
+  /** True when the local profile offers passwordless administrator login. */
+  localAdminLoginAvailable(): Observable<boolean> {
+    return this.http.get(`${this.base}/local-admin`, { observe: 'response', withCredentials: true }).pipe(
+      map((response) => response.status === 204),
+      catchError(() => of(false))
+    );
+  }
+
+  localAdminLogin(): Observable<Account> {
+    this.generation += 1;
+    return this.http.post<Account>(`${this.base}/local-admin`, {}, { withCredentials: true }).pipe(
       tap((account) => {
         this.account.set(account);
         this.settled.set(true);

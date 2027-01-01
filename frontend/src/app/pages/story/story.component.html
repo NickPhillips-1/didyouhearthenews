@@ -1,7 +1,6 @@
 <div class="story-page">
   @if (story && view) {
     <div class="page-top">
-      <a routerLink="/" class="back-link">All stories</a>
       @if (publishedAgo || updatedAgo) {
         <p class="story-when">
           @if (publishedAgo) {
@@ -46,7 +45,6 @@
     <article aria-labelledby="story-title">
       <div class="masthead">
         <header>
-          <p class="kicker">Story briefing</p>
           <h1 id="story-title">{{ story.title }}</h1>
           @if (storyDek; as dek) {
             <p class="dek">
@@ -77,6 +75,23 @@
                 <li>{{ point.text }}</li>
               }
             </ul>
+          }
+          @if (breakdown; as details) {
+            @if (details.publicationLabel || details.rated > 0 || details.untracked > 0) {
+              <ul class="coverage-chips" aria-label="Coverage">
+                @if (details.publicationLabel) {
+                  <li>{{ details.publicationLabel }}</li>
+                }
+                @if (details.rated > 0) {
+                  <li>Left {{ details.leftPct }}%</li>
+                  <li>Center {{ details.centerPct }}%</li>
+                  <li>Right {{ details.rightPct }}%</li>
+                }
+                @if (details.untracked > 0) {
+                  <li>Untracked {{ details.untracked }}</li>
+                }
+              </ul>
+            }
           }
         </header>
 
@@ -181,23 +196,6 @@
           <p class="muted">No collected reports in this group.</p>
         }
       </section>
-
-      @if (numberedSources.length > 0) {
-        <section class="source-index" aria-labelledby="sources-evidence">
-          <h2 id="sources-evidence">Sources and evidence</h2>
-          <ol>
-            @for (row of numberedSources; track row.article.id + row.article.url) {
-              <li>
-                @if (row.primary) {
-                  <span class="label">Primary record</span>
-                }
-                <a [href]="row.article.url" target="_blank" rel="noopener">{{ row.article.outletName }}</a>
-                <span>{{ row.article.title || row.article.url }}</span>
-              </li>
-            }
-          </ol>
-        </section>
-      }
 
       @if (story.articles.length > 0) {
         <section id="evidence" tabindex="-1" aria-label="Sources">

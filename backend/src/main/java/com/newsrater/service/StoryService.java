@@ -194,7 +194,8 @@ public class StoryService {
             return false;
         }
         if (story.getOrigin() == Story.Origin.CLUSTERED) {
-            return story.getArticles().stream().anyMatch(article -> !CatalogDesk.excluded(article.getTitle()));
+            return story.getArticles().stream().anyMatch(article ->
+                    !CatalogDesk.excluded(article.getTitle()) && !CatalogDesk.musicPublisher(article.getUrl()));
         }
         return true;
     }
@@ -202,7 +203,8 @@ public class StoryService {
     /** Articles a reader still sees. Off-catalog headlines stay off the briefing. */
     private static List<Article> readerArticles(Story story) {
         return story.getArticles().stream()
-                .filter(article -> !CatalogDesk.excluded(article.getTitle()))
+                .filter(article -> !CatalogDesk.excluded(article.getTitle())
+                        && !CatalogDesk.musicPublisher(article.getUrl()))
                 .toList();
     }
 

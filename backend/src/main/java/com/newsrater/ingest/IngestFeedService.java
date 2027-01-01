@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 /**
  * Recent ingest articles for the home feed: a headline, a canonical URL, and
  * a photo. Published in the last 24 hours, newest first, at most eight.
- * Headlines outside Technology, Economy, Business, Music, and Media are left out. A
+ * Headlines outside Technology, Economy, Business, Politics, and Media are left out. A
  * headline is included only when that publisher has a current source with
  * {@code approved} and {@code enabled} set. The corpus row stays either way.
  * The photo is the opened briefing picture when that URL has one, otherwise
@@ -130,7 +130,8 @@ public class IngestFeedService {
                         rs.getObject("story_id", Long.class)),
                 SqlTime.ts(cutoff));
         return recent.stream()
-                .filter(item -> !CatalogDesk.excluded(item.headline()))
+                .filter(item -> !CatalogDesk.excluded(item.headline())
+                        && !CatalogDesk.musicPublisher(item.url()))
                 .limit(8)
                 .toList();
     }

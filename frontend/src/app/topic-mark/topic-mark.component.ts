@@ -17,10 +17,10 @@ import { Component, Input } from '@angular/core';
           <path d="M6 18.5V11M12 18.5V6.5M18 18.5V9.5" />
           <path d="M4 18.5h16" />
         }
-        @case ('music') {
-          <path d="M9 18.5a2.25 2.25 0 1 1-2.25-2.25" />
-          <path d="M18 16.5a2.25 2.25 0 1 1-2.25-2.25" />
-          <path d="M9 16.25V6.5l9-2v9.75" />
+        @case ('politics') {
+          <path d="M4.5 18.5h15" />
+          <path d="M6.5 18.5V10.5L12 6.5l5.5 4v8" />
+          <path d="M10 18.5v-4h4v4" />
         }
         @case ('media') {
           <rect x="4.5" y="6.5" width="15" height="11" rx="1.5" />

@@ -11,7 +11,7 @@ Sidebar desks filter the front page by query `topic` and `subtopic`.
 ## How to get to it (user POV)
 
 - On the front page, a guest sees the sidebar section labeled "Topics". A signed-in reader sees "Following".
-- Guest Topics lists Technology, Economy, Business, Music, and Media. Sidebar "Technology" goes to `/?topic=technology`.
+- Guest Topics lists Technology, Economy, Business, Politics, and Media. Sidebar "Technology" goes to `/?topic=technology`.
 - "For you" is the default and does not put `topic` in the URL.
 - The edition is finite. A matching story past the cap can stay off the page.
 
@@ -26,5 +26,5 @@ Preconditions: `up`, `doctor ok`, and at least one story whose title does not ma
 ## Gotchas
 
 - With zero stories the template shows "No stories yet" and never "No stories match". That is not a topic-filter pass.
-- Guest sidebar Topics lists Technology, Economy, Business, Music, and Media. `click` uses the first button or link with that name.
+- Guest sidebar Topics lists Technology, Economy, Business, Politics, and Media. `click` uses the first button or link with that name.
 - There is no subtopic hover panel on the current shell. If a subtopic step cannot find the name, open it from search or `goto /?topic=technology&subtopic=artificial-intelligence` and report a click miss. Do not click by coordinates.

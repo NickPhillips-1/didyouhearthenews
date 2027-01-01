@@ -60,4 +60,19 @@ describe('AccountApiService', () => {
     http.expectOne('/api/account/logout').flush({ message: 'down' }, { status: 500, statusText: 'Error' });
     expect(service.settled()).toBeTrue();
   });
+
+  it('reports local administrator login from a 204 and hides it on 404', () => {
+    let available: boolean | undefined;
+    service.localAdminLoginAvailable().subscribe((value) => {
+      available = value;
+    });
+    http.expectOne('/api/account/local-admin').flush(null, { status: 204, statusText: 'No Content' });
+    expect(available).toBeTrue();
+
+    service.localAdminLoginAvailable().subscribe((value) => {
+      available = value;
+    });
+    http.expectOne('/api/account/local-admin').flush(null, { status: 404, statusText: 'Not Found' });
+    expect(available).toBeFalse();
+  });
 });

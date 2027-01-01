@@ -5,7 +5,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { AccountApiService } from '../../account-api.service';
 import { BiasDistribution, FeedItem, StorySummary } from '../../models';
 import { StoryApiService } from '../../story-api.service';
-import { frontPageStoryIds } from './front-page';
+import { frontPageStoryIds, supportingTopStories } from './front-page';
 import { HomeComponent } from './home.component';
 
 const TITLES = [
@@ -102,6 +102,16 @@ export function renderedFrontPage(root: HTMLElement): number[] {
   return ids;
 }
 
+describe('supportingTopStories', () => {
+  it('skips the lead and caps at four', () => {
+    const stories = frontPageFixture(8);
+    const lead = stories[0];
+    const support = supportingTopStories(stories, lead.id);
+    expect(support.map((story) => story.id)).toEqual([2, 3, 4, 5]);
+    expect(support.some((story) => story.id === lead.id)).toBeFalse();
+  });
+});
+
 describe('Home front page selection', () => {
   let fixture: ComponentFixture<HomeComponent>;
 
@@ -153,22 +163,19 @@ describe('Home front page selection', () => {
 
   it('places different desks in one topic grid', () => {
     const root = render(frontPageFixture(20));
-    const grid = root.querySelector('.topic-grid');
-    expect(grid).not.toBeNull();
-    const labels = Array.from(grid!.querySelectorAll(':scope > .topic-block')).map(
-      (block) => block.getAttribute('aria-label')
-    );
+    const front = root.querySelector('section.front') as HTMLElement;
+    const blocks = Array.from(front.querySelectorAll('.topic-grid .topic-block'));
+    const labels = blocks.map((block) => block.getAttribute('aria-label'));
     expect(labels.length).toBeGreaterThan(1);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(grid!.querySelector('.topic-block .topic-block')).toBeNull();
-    const blocks = Array.from(grid!.querySelectorAll(':scope > .topic-block'));
+    expect(front.querySelector('.topic-block .topic-block')).toBeNull();
     expect(blocks[0].classList.contains('topic-block--featured')).toBeTrue();
     expect(blocks[0].querySelector('.desk-story--lead')).not.toBeNull();
     if (blocks.length > 1) {
       expect(blocks[1].classList.contains('topic-block--support')).toBeTrue();
     }
     if (blocks.length > 2) {
-      expect(blocks[2].classList.contains('topic-block--rail')).toBeTrue();
+      expect(blocks.some((block) => block.classList.contains('topic-block--rail'))).toBeTrue();
     }
   });
 

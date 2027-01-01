@@ -28,11 +28,11 @@ Read this index, then the feature file. The harness is `scripts/control-news-rat
 
 - [Home list](home-list.md) covers empty, load error, and a populated front page.
 - [My News Bias](my-news-bias.md) covers the landing card and the reading list.
-- [Similar News Topics](similar-topics.md) covers the landing list of Business, Technology, Economy, and Media.
-- [Reader edition](reader-edition.md) covers the empty home, then the lead headline before the photo, publication count, Latest photo, numbered sources, and coverage after the briefing.
+- [Similar News Topics](similar-topics.md) covers the landing list of Business, Technology, Economy, Politics, and Media.
+- [Reader edition](reader-edition.md) covers the empty home, then the lead headline before the photo, publication count, Latest photo, the story article track, and coverage after the briefing.
 - [Daily feed](daily-feed.md) covers Latest with no articles in the last day, and a populated list when ingest rows exist.
 - [Topic filter](topic-filter.md) covers `?topic=` and subtopics.
-- [Story detail](story-detail.md) covers the story page, numbered sources, and coverage after the briefing.
+- [Story detail](story-detail.md) covers the story page, the article track, and coverage after the briefing.
 - [Bias distribution](bias-distribution.md) covers percents of tracked outlets only.
 - [Create story API](create-story-api.md) covers `POST /api/stories`. There is no UI for it.
 - [Welcome dialog](welcome-dialog.md) covers the first-visit dialog when the lead story has a photo.

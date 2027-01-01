@@ -75,16 +75,13 @@ describe('StoryComponent', () => {
     expect(root.querySelector('#story-title')?.textContent?.trim()).toBe(
       'Senate passes the aviation safety bill',
     );
-    expect(root.textContent).toContain('Story briefing');
     expect(root.textContent).toContain('How it’s being covered');
     expect(root.textContent).toContain('Coverage breakdown');
     expect(root.textContent).toContain('1 publication');
-    expect(root.textContent).toContain('Sources and evidence');
-    expect(root.textContent).toContain('All stories');
+    expect(root.querySelector('.story-when')).not.toBeNull();
     expect(root.textContent).not.toContain('Bias Distribution');
     expect(root.textContent).not.toContain('Coverage Details');
     expect(root.querySelector('section[aria-label="Sources"]')).not.toBeNull();
-    expect(root.querySelector('.source-index ol')).not.toBeNull();
     expect(root.textContent).not.toContain('What do we know?');
     expect(root.textContent).not.toContain('Documented fact');
     expect(root.textContent).not.toContain('independently verified');
@@ -93,7 +90,9 @@ describe('StoryComponent', () => {
     expect(title && coverage && (title.compareDocumentPosition(coverage) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
     expect(root.querySelector('#coverage')?.textContent).toContain('All');
     expect(root.querySelector('#coverage')?.textContent).toContain('Left');
-    expect(root.querySelector('#coverage')?.textContent).toContain('Untracked');
+    expect(root.querySelector('#coverage')?.textContent).toContain('Center');
+    expect(root.querySelector('#coverage')?.textContent).toContain('Right');
+    expect(root.querySelector('#coverage .lean-switch')?.textContent).not.toContain('Untracked');
   });
 
   it('shows an attributed dek and photo when the report has them', () => {

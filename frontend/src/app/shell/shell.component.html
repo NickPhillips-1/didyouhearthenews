@@ -17,7 +17,7 @@
   />
 
   <div class="shell-main">
-    <header class="site-header">
+    <header class="site-header glass-regular">
       <a
         routerLink="/"
         class="header-brand"
@@ -43,7 +43,7 @@
           @if (profileMenuOpen) {
             <div
               id="header-profile-menu"
-              class="header-profile-menu"
+              class="header-profile-menu glass-overlay"
               role="menu"
               aria-label="Profile"
             >
@@ -69,11 +69,12 @@
     <main class="container" tabindex="-1">
       <router-outlet></router-outlet>
     </main>
+    <app-site-footer />
   </div>
   @if (searchOpen) {
     <app-search-panel (closed)="closeSearch()"></app-search-panel>
   }
-  <nav class="tab-bar" aria-label="Mobile">
+  <nav class="tab-bar glass-regular" aria-label="Mobile">
     <a
       class="tab"
       routerLink="/"

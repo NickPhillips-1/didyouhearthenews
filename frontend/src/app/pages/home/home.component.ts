@@ -25,6 +25,7 @@ import {
   latest,
   timestamp,
   topNewsStories,
+  supportingTopStories,
   uneven
 } from './front-page';
 
@@ -59,6 +60,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   private cachedSubtopicId: string | null = null;
   private cachedQuery: string | null = null;
   private cachedSaved = '';
+  private rankingEmail: string | null | undefined = undefined;
+  private rankingDesks: string[] = [];
   private cachedLead: StorySummary | undefined;
   private cachedLeadPage: ReturnType<typeof edition> | null = null;
   private cachedLeadEpoch = -1;
@@ -87,6 +90,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       this.topicId = id && TOPICS.some((topic) => topic.id === id) ? id : FOR_YOU_TOPIC_ID;
       this.subtopicId = params.get('subtopic');
       this.query = (params.get('q') ?? '').trim();
+      this.refreshRankingDesks();
     });
     this.loadStories();
     this.loadFeed();
@@ -148,7 +152,10 @@ export class HomeComponent implements OnInit, OnDestroy {
       return this.cachedTopicSections;
     }
     const held = new Set(page.differences.map((story) => story.id));
-    const listed = new Set(this.briefing ? this.topNewsStories.map((story) => story.id) : leadId != null ? [leadId] : []);
+    const listed = new Set([
+      ...(this.briefing ? this.topNewsStories.map((story) => story.id) : leadId != null ? [leadId] : []),
+      ...this.supportingStories.map((story) => story.id),
+    ]);
     const desks = new Map<string, EditionDesk>();
     for (const story of page.all) {
       if (listed.has(story.id) || held.has(story.id)) {
@@ -221,6 +228,18 @@ export class HomeComponent implements OnInit, OnDestroy {
   /** Headlines under Daily Briefing, in the same column. Empty when the briefing is off. */
   get topNewsStories(): StorySummary[] {
     return this.briefing ? topNewsStories(this.page.all) : [];
+  }
+
+  /** Pictured stories under the lead. On For you, up to four in edition order; else remaining top stories. */
+  get supportingStories(): StorySummary[] {
+    const leadId = this.lead?.id;
+    if (leadId == null) {
+      return [];
+    }
+    if (this.briefing) {
+      return supportingTopStories(this.page.all, leadId);
+    }
+    return this.page.top.filter((story) => story.id !== leadId);
   }
 
   /** Leading API percent, then the publication count when one exists. */
@@ -485,7 +504,17 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   private savedDeskIds(): string[] {
-    return this.accounts.account()?.topicIds ?? [];
+    const email = this.accounts.account()?.email ?? null;
+    if (this.rankingEmail === undefined || this.rankingEmail !== email) {
+      this.refreshRankingDesks();
+    }
+    return this.rankingDesks;
+  }
+
+  private refreshRankingDesks(): void {
+    const reader = this.accounts.account();
+    this.rankingEmail = reader?.email ?? null;
+    this.rankingDesks = [...(reader?.topicIds ?? [])];
   }
 }
 

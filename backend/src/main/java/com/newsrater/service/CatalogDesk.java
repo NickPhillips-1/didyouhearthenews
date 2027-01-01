@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Reader catalog is Technology, Economy, Business, Music, and Media. A headline
+ * Reader catalog is Technology, Economy, Business, Politics, and Media. A headline
  * stays when no retired-desk keyword is at least as long as its longest catalog
  * keyword. Headlines with no keyword on either list stay. The same keywords
  * live in {@code frontend/src/app/topics.ts}.
@@ -44,12 +44,10 @@ public final class CatalogDesk {
             "chief executive", "executive change", "ceo",
             "e-commerce", "ecommerce", "consumer trend", "consumer trends", "retail sales",
             "emerging industry", "emerging industries",
-            "new music", "music", "album", "albums", "single release",
-            "concert", "concerts", "concert tour", "world tour", "festival lineup",
-            "billboard", "music chart", "music charts", "spotify", "streaming numbers",
-            "singer", "rapper", "musician", "music artist",
-            "music industry", "record label", "record labels", "music business",
-            "grammy", "grammys", "music award", "music awards",
+            "congress", "white house", "senate",
+            "election", "elections", "campaign", "democrat", "republican", "trump",
+            "politics", "supreme court", "scotus", "immigration", "deportation",
+            "justice department", "pentagon", "homeland security",
             "movie", "movies", "film", "films", "cinema", "box office",
             "television", "tv show", "tv shows", "tv series", "sitcom",
             "streaming service", "netflix", "disney+", "hulu", "max series",
@@ -58,9 +56,12 @@ public final class CatalogDesk {
     };
 
     static final String[] RETIRED = {
-            "congress", "white house", "senate",
-            "election", "elections", "campaign", "democrat", "republican", "trump",
-            "politics", "supreme court", "scotus", "immigration", "pentagon",
+            "new music", "music", "album", "albums", "single release",
+            "concert", "concerts", "concert tour", "world tour", "festival lineup",
+            "billboard", "music chart", "music charts", "spotify", "streaming numbers",
+            "singer", "rapper", "musician", "music artist",
+            "music industry", "record label", "record labels", "music business",
+            "grammy", "grammys", "music award", "music awards",
             "health", "hospital", "vaccine", "fda", "drug",
             "opinion", "editorial", "columnist", "commentary", "op-ed", "oped",
             "science", "research", "scientist", "mars", "biology", "genome",
@@ -73,12 +74,26 @@ public final class CatalogDesk {
             "crossword", "horoscope"
     };
 
+    private static final String[] MUSIC_PUBLISHERS = {
+            "billboard.com", "pitchfork.com", "rollingstone.com"
+    };
+
     private CatalogDesk() {
     }
 
     public static boolean excluded(String title) {
         int retired = longest(title, RETIRED);
         return retired > 0 && retired >= longest(title, CATALOG);
+    }
+
+    /** Billboard, Pitchfork, and Rolling Stone stay out even when the headline has no music keyword. */
+    public static boolean musicPublisher(String url) {
+        for (String domain : MUSIC_PUBLISHERS) {
+            if (DomainUtil.matchesPublisherDomain(url, domain)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int longest(String title, String[] keywords) {

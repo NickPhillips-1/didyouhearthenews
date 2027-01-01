@@ -43,7 +43,9 @@ public class ClusterPublisher {
             if (!store.granted(article.publisherCode())) {
                 continue;
             }
-            if (CatalogDesk.excluded(article.headline()) || LocalDesk.excludedUrl(article.url())) {
+            if (CatalogDesk.excluded(article.headline())
+                    || CatalogDesk.musicPublisher(article.url())
+                    || LocalDesk.excludedUrl(article.url())) {
                 continue;
             }
             if (article.duplicateOf() == null) {
@@ -111,6 +113,7 @@ public class ClusterPublisher {
             if (article.headline() != null && !article.headline().isBlank()
                     && article.url() != null && !article.url().isBlank()
                     && !CatalogDesk.excluded(article.headline())
+                    && !CatalogDesk.musicPublisher(article.url())
                     && !LocalDesk.excludedUrl(article.url())
                     && article.duplicateOf() == null && store.granted(article.publisherCode())) {
                 counted.add(article);

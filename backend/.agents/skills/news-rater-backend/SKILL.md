@@ -25,7 +25,7 @@ From `backend/`:
 mvn spring-boot:run
 ```
 
-Local Docker uses `spring.profiles.active=local`, which loads the technology, economy, business, music, and media ingest catalog from `application-local.properties`. The default file keeps the source list empty.
+Local Docker uses `spring.profiles.active=local`, which loads the technology, economy, business, politics, and media ingest catalog from `application-local.properties`. The default file keeps the source list empty.
 
 - Port **8080** (`src/main/resources/application.properties`).
 - H2 file DB: `jdbc:h2:file:./data/newsrater` (relative to `backend/`). `backend/data/` is gitignored. Do not commit `*.mv.db` or lock files.
@@ -69,6 +69,8 @@ Constructor injection. No field `@Autowired`.
 `IllegalArgumentException` from `StoryService.create` becomes `400`.
 
 `AccountController` at `/api/account` calls `AccountService` only. `GET /me` is 204 when the session is anonymous or the row is gone. Signup and login set a session. `PUT /onboarding` and `POST /finish` require that session. Errors are JSON `{ "message": string }`. `AccountDto` matches `Account` in `models.ts`: `email`, `onboarding`, `topicIds`.
+
+`news-rater.flags.local-admin-login` is on in the local profile. `GET /api/account/local-admin` is 204 while that flag and an administrator email are set, and 404 otherwise. `POST /api/account/local-admin` signs in the first `news-rater.admin.emails` account, creating it when missing, and marks onboarding done. The login page shows Log in as admin only when the GET succeeds.
 
 `ClusterController` at `/api/cluster` serves the review queue and `GET /api/cluster/watch` for an administrator session. A reader receives 403. `ClusterWatchDto` matches `ClusterWatch`: `enabled`, `lagAlert`, `driftAlert`, `unlabeled`, `oldestLagMs`, `corrections`, `decisions`, `correctionRate`, `reviewRate`, `recent`. A decision is `action`, `headline`, `occurredAt`. `ClusterWatchService` computes the snapshot. After ingest commits, `ClusterPipeline` calls `run()` when `news-rater.flags.cluster` is on. `news-rater.flags.management-writes` gates approve, reject, merge, split, and reassign. The actor is the account email.
 

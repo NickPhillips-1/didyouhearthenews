@@ -209,13 +209,13 @@ class AccountControllerTest {
         mvc.perform(put("/api/account/onboarding")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"topicIds\":[\"media\",\"business\",\"technology\",\"music\",\"economy\",\"economy\"]}"))
+                        .content("{\"topicIds\":[\"media\",\"business\",\"technology\",\"politics\",\"economy\",\"economy\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.onboarding").value("ready"))
                 .andExpect(jsonPath("$.topicIds[0]").value("technology"))
                 .andExpect(jsonPath("$.topicIds[1]").value("economy"))
                 .andExpect(jsonPath("$.topicIds[2]").value("business"))
-                .andExpect(jsonPath("$.topicIds[3]").value("music"))
+                .andExpect(jsonPath("$.topicIds[3]").value("politics"))
                 .andExpect(jsonPath("$.topicIds[4]").value("media"))
                 .andExpect(jsonPath("$.topicIds[5]").doesNotExist());
 

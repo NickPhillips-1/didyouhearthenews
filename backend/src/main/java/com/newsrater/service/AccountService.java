@@ -1,5 +1,7 @@
 package com.newsrater.service;
 
+import com.newsrater.config.AdminSettings;
+import com.newsrater.config.FeatureFlags;
 import com.newsrater.dto.AccountDto;
 import com.newsrater.dto.LoginRequest;
 import com.newsrater.dto.OnboardingRequest;
@@ -10,6 +12,8 @@ import com.newsrater.repository.ReaderAccountRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +29,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -43,7 +49,7 @@ public class AccountService {
             "technology",
             "economy",
             "business",
-            "music",
+            "politics",
             "media");
 
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
@@ -60,6 +66,10 @@ public class AccountService {
 
     private static final String BAD_DESK = "That desk is not on the list.";
 
+    private static final String LOCAL_ADMIN_OFF = "Local administrator login is off.";
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private final ReaderAccountRepository accounts;
 
     private final PasswordEncoder passwordEncoder;
@@ -68,17 +78,29 @@ public class AccountService {
 
     private final AdminGate adminGate;
 
+    private final FeatureFlags flags;
+
+    private final AdminSettings adminSettings;
+
+    private final UserDetailsService users;
+
     private final SecurityContextRepository securityContexts = new HttpSessionSecurityContextRepository();
 
     public AccountService(
             ReaderAccountRepository accounts,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
-            AdminGate adminGate) {
+            AdminGate adminGate,
+            FeatureFlags flags,
+            AdminSettings adminSettings,
+            UserDetailsService users) {
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.adminGate = adminGate;
+        this.flags = flags;
+        this.adminSettings = adminSettings;
+        this.users = users;
     }
 
     @Transactional
@@ -108,6 +130,32 @@ public class AccountService {
         Authentication authentication = authenticate(email, password);
         establish(authentication, http, response);
         return current().orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, BAD_LOGIN));
+    }
+
+    public boolean localAdminLoginAvailable() {
+        return flags.isLocalAdminLogin() && adminSettings.firstEmail().isPresent();
+    }
+
+    /**
+     * Signs in the first allowlisted administrator for local testing. Creates that
+     * account when it is missing, and skips the desk step.
+     */
+    @Transactional
+    public AccountDto localAdminLogin(HttpServletRequest http, HttpServletResponse response) {
+        if (!localAdminLoginAvailable()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, LOCAL_ADMIN_OFF);
+        }
+        String email = adminSettings.firstEmail().orElseThrow();
+        ReaderAccount account = accounts.findByEmail(email).orElseGet(() -> createLocalAdmin(email));
+        adminGate.apply(account);
+        account.setAdmin(true);
+        account.setOnboarding(Onboarding.DONE.wire());
+        accounts.save(account);
+        UserDetails details = users.loadUserByUsername(email);
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
+                details.getUsername(), null, details.getAuthorities());
+        establish(authentication, http, response);
+        return toDto(account);
     }
 
     @Transactional(readOnly = true)
@@ -211,6 +259,21 @@ public class AccountService {
         int length = password == null ? 0 : password.length();
         if (length < 8 || length > 72) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, BAD_PASSWORD);
+        }
+    }
+
+    private ReaderAccount createLocalAdmin(String email) {
+        byte[] bytes = new byte[18];
+        RANDOM.nextBytes(bytes);
+        String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        ReaderAccount created = new ReaderAccount(email, passwordEncoder.encode(secret));
+        created.setAdmin(true);
+        created.setOnboarding(Onboarding.DONE.wire());
+        try {
+            return accounts.saveAndFlush(created);
+        } catch (DataIntegrityViolationException ex) {
+            return accounts.findByEmail(email)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, DUPLICATE));
         }
     }
 }

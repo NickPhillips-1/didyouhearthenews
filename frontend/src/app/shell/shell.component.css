@@ -7,7 +7,9 @@
 .shell {
   display: flex;
   align-items: stretch;
+  gap: var(--chrome-inset);
   min-height: 100vh;
+  padding: var(--chrome-inset);
 }
 
 .shell.is-resizing-sidebar,
@@ -23,23 +25,23 @@
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
-  min-height: 100vh;
+  min-height: calc(100dvh - (var(--chrome-inset) * 2));
   padding-bottom: var(--tab-bar-space);
 }
 
 .site-header {
   position: sticky;
-  top: 0;
+  top: var(--chrome-inset);
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   min-height: 48px;
-  padding: 8px max(24px, env(safe-area-inset-right)) 8px
-    max(24px, env(safe-area-inset-left));
-  background: var(--color-bg-chrome);
-  border-bottom: 1px solid var(--color-hairline);
+  padding: 8px max(16px, env(safe-area-inset-right)) 8px
+    max(16px, env(safe-area-inset-left));
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-chrome);
 }
 
 .header-brand {
@@ -116,9 +118,8 @@
   flex-direction: column;
   min-width: 180px;
   padding: 4px;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-hairline);
-  border-radius: 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-menu);
 }
 
@@ -247,26 +248,30 @@
 
 @media (max-width: 860px) {
   :host {
-    --tab-bar-space: calc(46px + env(safe-area-inset-bottom, 0px));
+    --tab-bar-space: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .shell {
+    padding-bottom: 0;
   }
 
   .tab-bar {
     position: fixed;
     z-index: 50;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    right: var(--chrome-inset);
+    bottom: calc(var(--chrome-inset) + env(safe-area-inset-bottom, 0px));
+    left: var(--chrome-inset);
     display: flex;
     align-items: center;
     justify-content: space-around;
     box-sizing: border-box;
-    width: 100%;
-    max-width: 100%;
-    height: var(--tab-bar-space);
+    width: auto;
+    max-width: none;
+    height: 52px;
     overflow: hidden;
-    padding: 0 2px env(safe-area-inset-bottom, 0px);
-    background: color-mix(in srgb, var(--color-text) 3.5%, var(--color-bg-page));
-    border-top: 1px solid var(--color-hairline);
+    padding: 0 10px;
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius-capsule);
   }
 
   .tab {
@@ -291,8 +296,7 @@
 
 @media (max-width: 860px) {
   .site-header {
-    padding: 8px max(16px, env(safe-area-inset-right)) 8px
-      max(16px, env(safe-area-inset-left));
+    padding: 8px 14px;
   }
 }
 

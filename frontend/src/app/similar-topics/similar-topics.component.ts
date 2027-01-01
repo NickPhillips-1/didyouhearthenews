@@ -4,7 +4,7 @@ import { AccountApiService } from '../account-api.service';
 import { TopicMarkComponent } from '../topic-mark/topic-mark.component';
 import { toggleFollowedTopicIds, TOPICS, Topic } from '../topics';
 
-const SIMILAR_TOPIC_IDS = ['business', 'technology', 'economy', 'media'];
+const SIMILAR_TOPIC_IDS = ['business', 'technology', 'economy', 'politics', 'media'];
 
 @Component({
   selector: 'app-similar-topics',

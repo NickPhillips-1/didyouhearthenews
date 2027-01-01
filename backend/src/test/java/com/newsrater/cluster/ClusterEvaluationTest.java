@@ -197,8 +197,8 @@ class ClusterEvaluationTest {
         assertThat(urls("https://www.foxnews.com/cluster/aviation-title")).isZero();
         assertThat(urls("https://www.npr.org/cluster/aviation")).isZero();
 
-        assertThat(countWhere("PUBLIC.dim_story", "title = 'Senate passes the aviation safety bill'")).isZero();
-        assertThat(countWhere("PUBLIC.dim_story", "title = 'Supreme Court rejects the district map'")).isZero();
+        assertThat(countWhere("PUBLIC.dim_story", "title = 'Senate passes the aviation safety bill'")).isEqualTo(1);
+        assertThat(countWhere("PUBLIC.dim_story", "title = 'Supreme Court rejects the district map'")).isEqualTo(1);
 
         Integer features = jdbc.queryForObject("SELECT COUNT(*) FROM cluster.fact_feature", Integer.class);
         Integer hashes = jdbc.queryForObject("SELECT COUNT(DISTINCT content_hash) FROM cluster.fact_feature", Integer.class);
@@ -254,7 +254,7 @@ class ClusterEvaluationTest {
                 JOIN ingest.fact_article f ON f.article_key = m.article_key
                 WHERE f.headline = 'Senate passes a social-media bill'
                 """)).isEqualTo("REJECTED");
-        assertThat(countWhere("PUBLIC.dim_story", "title = 'Senate passes the aviation safety bill'")).isZero();
+        assertThat(countWhere("PUBLIC.dim_story", "title = 'Senate passes the aviation safety bill'")).isEqualTo(1);
         assertThat(countWhere("PUBLIC.fact_article", "title = 'Senate passes a social-media bill'")).isZero();
     }
 

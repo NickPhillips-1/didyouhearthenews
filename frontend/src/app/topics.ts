@@ -121,26 +121,18 @@ export const TOPICS: Topic[] = [
       ])
     ])
   ]),
-  topic('music', 'Music', [
-    group('Music', [
-      sub('new-music', 'New music and albums', [
-        'new music', 'music', 'album', 'albums', 'single release'
-      ]),
-      sub('concerts', 'Concerts and tours', [
-        'concert', 'concerts', 'concert tour', 'world tour', 'festival lineup'
-      ]),
-      sub('charts', 'Charts and streaming', [
-        'billboard', 'music chart', 'music charts', 'spotify', 'streaming numbers'
-      ]),
-      sub('artists', 'Artists', [
-        'singer', 'rapper', 'musician', 'music artist'
-      ]),
-      sub('music-industry', 'Music industry', [
-        'music industry', 'record label', 'record labels', 'music business'
-      ]),
-      sub('music-awards', 'Awards', [
-        'grammy', 'grammys', 'music award', 'music awards'
-      ])
+  topic('politics', 'Politics', [
+    group('Politics', [
+      sub('congress', 'Congress', ['congress', 'senate']),
+      sub('white-house', 'White House', ['white house']),
+      sub('elections', 'Elections', ['election', 'elections', 'campaign']),
+      sub('parties', 'Parties', ['democrat', 'republican']),
+      sub('administration', 'Administration', ['trump']),
+      sub('national-politics', 'National politics', ['politics']),
+      sub('supreme-court', 'Supreme Court', ['supreme court', 'scotus']),
+      sub('immigration', 'Immigration', ['immigration', 'deportation']),
+      sub('justice-department', 'Justice Department', ['justice department']),
+      sub('national-security', 'National security', ['pentagon', 'homeland security'])
     ])
   ]),
   topic('media', 'Media', [
@@ -170,9 +162,12 @@ export const TOPICS: Topic[] = [
  * `CatalogDesk` on the API.
  */
 const RETIRED_KEYWORDS = [
-  'congress', 'white house', 'senate',
-  'election', 'elections', 'campaign', 'democrat', 'republican', 'trump',
-  'politics', 'supreme court', 'scotus', 'immigration', 'pentagon',
+  'new music', 'music', 'album', 'albums', 'single release',
+  'concert', 'concerts', 'concert tour', 'world tour', 'festival lineup',
+  'billboard', 'music chart', 'music charts', 'spotify', 'streaming numbers',
+  'singer', 'rapper', 'musician', 'music artist',
+  'music industry', 'record label', 'record labels', 'music business',
+  'grammy', 'grammys', 'music award', 'music awards',
   'health', 'hospital', 'vaccine', 'fda', 'drug',
   'opinion', 'editorial', 'columnist', 'commentary', 'op-ed', 'oped',
   'science', 'research', 'scientist', 'mars', 'biology', 'genome',

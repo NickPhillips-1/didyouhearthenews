@@ -1,29 +1,25 @@
 # Story detail
 
-One story shows its title, the briefing, coverage after that reading, and numbered sources.
+One story shows its title, the briefing, coverage after that reading, and the article track.
 
 ## Sub-features
 
-- `story-title`: the page heading id `story-title` is the story title. The kicker is styled in capitals, so `innerText` sees "STORY BRIEFING".
+- `story-title`: the page heading id `story-title` is the story title.
 - `story-missing`: an unknown id shows an alert.
-- `story-track`: sources sit in the region named "Sources". The heading is "Sources and evidence", and the list is numbered.
-- `story-back`: "All stories" returns to the front page.
-- `story-coverage`: "How it’s being covered" follows the opening briefing.
+- `story-track`: sources sit in the region named "Sources" (the article track).
+- `story-coverage`: "How it’s being covered" follows the opening briefing. Coverage groups are All, Left, Center, and Right.
 - `story-more-like`: after the article, the page lists other briefings headed "More stories like this" when their titles share at least two content words. The block is absent when none do.
 
 ## How to get to it (user POV)
 
 - From the front page, open a story link.
 - Direct URL `/stories/:id`.
-- "All stories" goes back to `/`.
-
 ## Driving it with scripts/control-news-rater
 
 Preconditions: `up`, `doctor ok`, and a story id that `GET /api/stories/:id` returns. A fresh database has none. Stop if it does not.
 
-- Action: open the story. Command: `scripts/control-news-rater goto /stories/<id>`. Expect: `expect --text` of the title, `expect --text "STORY BRIEFING"`, `expect --text "How it’s being covered"`, `expect --text "Sources and evidence"`, and `aria` includes heading "story-title" text.
-- Action: return. Command: `scripts/control-news-rater click --name "All stories"`. Expect: `expect --text "Did you hear the news"` and the front page copy.
-- Action: screenshot the story before going back. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/story-<id>.png`.
+- Action: open the story. Command: `scripts/control-news-rater goto /stories/<id>`. Expect: `expect --text` of the title, `expect --text "How it’s being covered"`, radios All, Left, Center, and Right, a region named "Sources", and `aria` includes heading "story-title" text. The coverage radiogroup does not include Untracked.
+- Action: screenshot the story. Command: `scripts/control-news-rater screenshot artifacts/verify/evidence/story-<id>.png`.
 
 `story-missing`: `goto /stories/999999` expects an alert. That path does not prove a real story.
 

@@ -30,6 +30,9 @@ a {
   font-size: 22px;
   line-height: 1.25;
   text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 a:hover {

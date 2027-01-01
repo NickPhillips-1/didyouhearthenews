@@ -47,17 +47,6 @@
           @if (dek(note.lead); as copy) {
             <p class="briefing-dek">{{ copy.text }}</p>
           }
-          @if (note.others.length) {
-            <p class="briefing-also">
-              <span aria-hidden="true">+ </span>
-              @for (story of note.others; track story.id; let last = $last) {
-                <a [routerLink]="['/stories', story.id]">{{ story.title }}</a>@if (!last) {<span>; </span>}
-              }
-              @if (note.more) {
-                <span>; and more.</span>
-              }
-            </p>
-          }
         </article>
       </section>
       <section class="top-news" aria-labelledby="top-news-title">
@@ -102,15 +91,44 @@
               <img [src]="image" [alt]="lead.reading?.photo?.alt || ''" (error)="hideImage(lead.id)" />
             </a>
             @if (lead.reading?.photo; as caption) {
-              <figcaption>{{ caption.text }} <a [href]="caption.url">{{ caption.source }}</a></figcaption>
+              <figcaption class="glass-clear">{{ caption.text }} <a [href]="caption.url">{{ caption.source }}</a></figcaption>
             } @else if (lead.reading?.imageSource) {
-              <figcaption>
+              <figcaption class="glass-clear">
                 <a [href]="lead.reading?.imageArticleUrl || ''">{{ lead.reading?.imageSource }}</a>
               </figcaption>
             }
           </figure>
         }
       </article>
+      @if (supportingStories.length) {
+        <div class="support">
+          @for (story of supportingStories; track story.id) {
+            <article class="support-story">
+              @if (photo(story); as image) {
+                <a [routerLink]="['/stories', story.id]" tabindex="-1" aria-hidden="true">
+                  <img class="support-photo" [src]="image" alt="" (error)="hideImage(story.id)" />
+                </a>
+              }
+              <div class="support-copy">
+                @if (deskFor(story); as desk) {
+                  <p class="kicker-row support-kicker">
+                    <a class="kicker" [routerLink]="['/']" [queryParams]="{ topic: desk.id }">{{ desk.label }}</a>
+                  </p>
+                }
+                <h3><a [routerLink]="['/stories', story.id]">{{ story.title }}</a></h3>
+                <ng-container *ngTemplateOutlet="summary; context: { $implicit: story }" />
+                <ng-container *ngTemplateOutlet="meta; context: { $implicit: story }" />
+                <div class="support-coverage top-news-coverage">
+                  <app-bias-bar [distribution]="story.distribution" [compact]="true"></app-bias-bar>
+                  @if (coverageCaption(story); as caption) {
+                    <p>{{ caption }}</p>
+                  }
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
     </section>
     </div>
 
