@@ -196,7 +196,7 @@
 
   @if (selectedRow(); as row) {
     <button type="button" class="hl-scrim" [class.is-open]="drawerOpen()" [class.is-closing]="closing()" aria-label="Dismiss service panel" (click)="close()"></button>
-    <aside class="hl-drawer" [class.is-open]="drawerOpen()" [class.is-closing]="closing()" role="dialog" aria-labelledby="hl-panel-title">
+    <aside class="hl-drawer glass-overlay" [class.is-open]="drawerOpen()" [class.is-closing]="closing()" role="dialog" aria-labelledby="hl-panel-title">
       <button type="button" class="hl-close m-button m-button--quiet" aria-label="Close" (click)="close()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>

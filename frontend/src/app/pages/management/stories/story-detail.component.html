@@ -267,7 +267,7 @@
 }
 
 @if (toast(); as message) {
-  <div class="m-toast sd-toast">
+  <div class="m-toast sd-toast glass-overlay">
     <span>{{ message.message }}</span>
     @if (message.undoId !== null) {
       <button type="button" class="m-button m-button--small" [disabled]="undoing() || !writable()" (click)="undo(message.undoId)">Undo</button>

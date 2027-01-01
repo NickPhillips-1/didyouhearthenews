@@ -156,7 +156,7 @@
                     <td>
                       <details class="ns-menu">
                         <summary>Actions</summary>
-                        <div class="ns-menu-body">
+                        <div class="ns-menu-body glass-overlay">
                           @if (!readOnly() && view.source.approval === 'WAITING') {
                             <a [routerLink]="[view.source.code]" [queryParamsHandling]="'preserve'">Review approval</a>
                           }
@@ -190,14 +190,14 @@
   }
 
   @if (openCode(); as code) {
-    <div class="ns-panel" role="dialog" aria-label="News source">
+    <div class="ns-panel glass-overlay" role="dialog" aria-label="News source">
       <button type="button" class="m-button m-button--quiet ns-panel-close" (click)="closePanel()">Close</button>
       <app-mgmt-news-source-detail [sourceCode]="code" />
     </div>
   }
 
   @if (confirmReject(); as code) {
-    <div class="ns-dialog" role="dialog" aria-labelledby="ns-reject-title">
+    <div class="ns-dialog glass-overlay" role="dialog" aria-labelledby="ns-reject-title">
       <h2 id="ns-reject-title">Reject this news source?</h2>
       <p>Collection stops. Articles already on the website stay there.</p>
       <button type="button" class="m-button" (click)="reject(code)">Reject source</button>
@@ -206,7 +206,7 @@
   }
 
   @if (formOpen()) {
-    <div class="ns-dialog" role="dialog" aria-labelledby="ns-add-title">
+    <div class="ns-dialog glass-overlay" role="dialog" aria-labelledby="ns-add-title">
       <h2 id="ns-add-title">Add news source</h2>
       <form (submit)="$event.preventDefault(); checkDraft()">
         <label class="m-field">Name <input class="m-input" [value]="draft().name" (input)="updateDraft({ name: $any($event.target).value })" /></label>

@@ -6,8 +6,8 @@
   --m-text: 0.875rem;
   --m-text-md: 0.9375rem;
   --m-radius: 6px;
-  --m-radius-tile: 10px;
-  --m-radius-panel: 12px;
+  --m-radius-tile: var(--radius-lg);
+  --m-radius-panel: var(--radius-chrome);
   --m-ok: #1a7f37;
   --m-warn: #be185d;
   --m-bad: #c62828;

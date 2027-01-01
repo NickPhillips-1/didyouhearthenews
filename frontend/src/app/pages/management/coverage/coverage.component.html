@@ -212,7 +212,7 @@
   }
 
   @if (query().open) {
-    <aside class="cv-panel" role="dialog" aria-labelledby="cv-panel-title">
+    <aside class="cv-panel glass-overlay" role="dialog" aria-labelledby="cv-panel-title">
       <div class="cv-card-head">
         <h2 id="cv-panel-title">{{ panel()?.headline || 'Story' }}</h2>
         <button type="button" class="m-button m-button--small" (click)="closeStory()">Close</button>

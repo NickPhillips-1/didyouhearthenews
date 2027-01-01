@@ -225,7 +225,7 @@
                                 <span class="sl-cov-seg" [attr.data-side]="side.id" [style.flex-grow]="side.pct"></span>
                               }
                             }
-                            <span class="sl-cov-tip" role="tooltip">
+                            <span class="sl-cov-tip glass-overlay" role="tooltip">
                               @for (line of view.coverageTip; track line) {
                                 <span>{{ line }}</span>
                               }
@@ -258,7 +258,7 @@
                       <td>
                         <details class="sl-menu">
                           <summary>Actions</summary>
-                          <div class="sl-menu-list">
+                          <div class="sl-menu-list glass-overlay">
                             <button type="button" [disabled]="!writable()" (click)="previewRow('PUBLISH_STORY', view.row.ref)">Publish</button>
                             <button type="button" [disabled]="!writable()" (click)="previewRow('HIDE_STORY', view.row.ref)">Hide</button>
                             <a [appMgmtStoryLink]="view.row.ref" detailTab="grouping">Edit headline</a>
@@ -296,7 +296,7 @@
     [attr.aria-hidden]="drawerOpen() || closing() ? null : true"
     (click)="closeStory()"
   ></button>
-  <div class="sl-drawer" [class.is-open]="drawerOpen()" [class.is-closing]="closing()" [attr.inert]="openRef() === null ? '' : null">
+  <div class="sl-drawer glass-overlay" [class.is-open]="drawerOpen()" [class.is-closing]="closing()" [attr.inert]="openRef() === null ? '' : null">
     @if (openRef()) {
       <button type="button" class="sl-close m-button m-button--quiet" aria-label="Close" (click)="closeStory()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>

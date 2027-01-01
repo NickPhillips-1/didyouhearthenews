@@ -233,10 +233,9 @@
   min-width: 11rem;
   margin-top: 0.25rem;
   padding: 0.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--m-radius-tile, 10px);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-menu);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--m-radius-tile, 16px);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-menu);
 }
 
 .ns-menu-body button,
@@ -275,18 +274,18 @@
 
 .ns-panel {
   position: fixed;
-  top: 0;
-  right: 0;
+  top: 0.75rem;
+  right: 0.75rem;
   z-index: 20;
   display: grid;
   align-content: start;
   gap: 0.75rem;
-  width: min(36rem, 100%);
-  height: 100%;
+  width: min(36rem, calc(100vw - 1.5rem));
+  height: calc(100vh - 1.5rem);
   overflow: auto;
   padding: 1.15rem 1.25rem 2rem;
-  border-left: 1px solid var(--color-border);
-  background: var(--color-bg-surface);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--m-radius-panel, 20px);
 }
 
 .ns-panel-close {
@@ -303,10 +302,9 @@
   transform: translateX(-50%);
   width: min(32rem, calc(100% - 2rem));
   padding: 1.15rem 1.25rem 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--m-radius-panel, 12px);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-menu);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-card);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-menu);
 }
 
 .ns-dialog h2 {
@@ -332,4 +330,11 @@
 
 @media (max-width: 720px) {
   .ns-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .ns-panel {
+    top: var(--chrome-inset);
+    right: var(--chrome-inset);
+    width: calc(100vw - (var(--chrome-inset) * 2));
+    height: calc(100dvh - (var(--chrome-inset) * 2));
+  }
 }
